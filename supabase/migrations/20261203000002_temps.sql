@@ -11,6 +11,7 @@ create table public.reglages_temps (
   espace_id        uuid primary key references public.espaces (id) on delete cascade,
   arrondi_minutes  integer not null default 15 check (arrondi_minutes in (1, 5, 10, 15, 30, 60)),
   taux_horaire     numeric(10, 2),
+  objectif_jour_minutes integer not null default 180 check (objectif_jour_minutes between 0 and 1440), -- objectif facturable par jour
   updated_at       timestamptz not null default now()
 );
 
