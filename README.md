@@ -34,7 +34,8 @@ Application web qui relie des entreprises à leurs prestataires externalisés.
 
 ## Étapes de construction
 
-1. Fondations : connexion, espaces, membres, journal, règles d'accès ← **en cours**
+1. Fondations : connexion, espaces, membres, journal, règles d'accès
+1 bis. Version express gestion des temps : chrono, clients, projets, étiquettes, rapport ← **en cours**
 2. Contacts, entreprises, libellés
 3. Tâches, récurrences, agenda, justificatifs
 4. Notes @ # /, projets, choses à faire

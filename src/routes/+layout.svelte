@@ -10,6 +10,9 @@
 	// Pages accessibles sans être connecté
 	const PAGES_PUBLIQUES = ['/connexion', '/nouveau-mot-de-passe'];
 
+	// Rend l'application installable (Dock sur Mac, écran d'accueil sur téléphone)
+	if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+
 	$effect(() => {
 		if (!auth.pret) return;
 		const chemin = page.url.pathname;

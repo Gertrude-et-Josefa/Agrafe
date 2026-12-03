@@ -1,0 +1,278 @@
+<script>
+	import { supabase } from '#lib/supabase.js';
+	import { espaces } from '#lib/espace.svelte.js';
+	import { ref, chargerReferentiel, projetsDuClient, creerProjet } from '#lib/referentiel.svelte.js';
+	import { messageErreur } from '#lib/erreurs.js';
+
+	/** @type {any | null} client en cours de modification ({} = nouveau) */
+	let fiche = $state(null);
+	let erreur = $state('');
+	let occupe = $state(false);
+	let nouveauProjet = $state('');
+	let recherche = $state('');
+
+	let liste = $derived(
+		ref.clients.filter((c) =>
+			`${c.nom} ${c.entreprise ?? ''}`.toLowerCase().includes(recherche.trim().toLowerCase())
+		)
+	);
+
+	/** @param {any} c */
+	function ouvrir(c) {
+		erreur = '';
+		nouveauProjet = '';
+		fiche = c
+			? { ...c, distance_ar_km: c.distance_ar_km ?? '', taux_horaire: c.taux_horaire ?? '' }
+			: { nom: '', entreprise: '', adresse: '', distance_ar_km: '', taux_horaire: '', note: '' };
+	}
+
+	/** @param {SubmitEvent} e */
+	async function enregistrer(e) {
+		e.preventDefault();
+		occupe = true;
+		erreur = '';
+		const valeurs = {
+			nom: fiche.nom.trim(),
+			entreprise: fiche.entreprise?.trim() || null,
+			adresse: fiche.adresse?.trim() || null,
+			distance_ar_km: fiche.distance_ar_km === '' ? null : Number(fiche.distance_ar_km),
+			taux_horaire: fiche.taux_horaire === '' ? null : Number(fiche.taux_horaire),
+			note: fiche.note?.trim() || null
+		};
+		const requete = fiche.id
+			? supabase.from('clients').update(valeurs).eq('id', fiche.id).select().single()
+			: supabase.from('clients').insert({ ...valeurs, espace_id: espaces.actifId }).select().single();
+		const { data, error } = await requete;
+		occupe = false;
+		if (error) {
+			erreur = messageErreur(error);
+			return;
+		}
+		await chargerReferentiel(espaces.actifId);
+		fiche = { ...data, distance_ar_km: data.distance_ar_km ?? '', taux_horaire: data.taux_horaire ?? '' };
+	}
+
+	async function ajouterProjet() {
+		if (!nouveauProjet.trim() || !fiche?.id) return;
+		try {
+			await creerProjet(fiche.id, nouveauProjet);
+			nouveauProjet = '';
+		} catch (e) {
+			erreur = messageErreur(e);
+		}
+	}
+
+	/** @param {string} id */
+	async function archiverProjet(id) {
+		const { error } = await supabase.from('projets').update({ deleted_at: new Date().toISOString() }).eq('id', id);
+		if (error) erreur = messageErreur(error);
+		else ref.projets = ref.projets.filter((p) => p.id !== id);
+	}
+
+	async function archiverClient() {
+		const { error } = await supabase.from('clients').update({ deleted_at: new Date().toISOString() }).eq('id', fiche.id);
+		if (error) {
+			erreur = messageErreur(error);
+			return;
+		}
+		fiche = null;
+		await chargerReferentiel(espaces.actifId);
+	}
+</script>
+
+<div class="entete">
+	<h1>Clients</h1>
+	<button class="bouton" onclick={() => ouvrir(null)}>+ Nouveau client</button>
+</div>
+
+{#if ref.clients.length > 5}
+	<label for="recherche" class="visuellement-cache">Rechercher un client</label>
+	<input id="recherche" type="search" bind:value={recherche} placeholder="Rechercher un client" />
+{/if}
+
+{#if ref.clients.length === 0}
+	<p class="vide">Aucun client pour l'instant. Ajoutez votre premier client pour lui rattacher des temps.</p>
+{:else}
+	<ul class="liste">
+		{#each liste as c (c.id)}
+			<li>
+				<button onclick={() => ouvrir(c)}>
+					<strong>{c.nom}</strong>
+					{#if c.entreprise}<span>{c.entreprise}</span>{/if}
+					<span class="droite">
+						{projetsDuClient(c.id).length} projet{projetsDuClient(c.id).length > 1 ? 's' : ''}
+						{#if c.distance_ar_km}· {c.distance_ar_km} km A/R{/if}
+					</span>
+				</button>
+			</li>
+		{/each}
+	</ul>
+{/if}
+
+{#if fiche}
+	<div class="fond" role="presentation" onclick={(e) => e.target === e.currentTarget && (fiche = null)}>
+		<div class="fenetre" role="dialog" aria-modal="true" aria-labelledby="titre-client">
+			<h2 id="titre-client">{fiche.id ? fiche.nom : 'Nouveau client'}</h2>
+			<form onsubmit={enregistrer}>
+				<label for="c-nom">Nom du client</label>
+				<input id="c-nom" bind:value={fiche.nom} required />
+
+				<label for="c-entreprise">Entreprise</label>
+				<input id="c-entreprise" bind:value={fiche.entreprise} />
+
+				<label for="c-adresse">Adresse</label>
+				<input id="c-adresse" bind:value={fiche.adresse} />
+
+				<div class="deux">
+					<div>
+						<label for="c-km">Distance aller-retour (km)</label>
+						<input id="c-km" type="number" min="0" step="0.1" inputmode="decimal" bind:value={fiche.distance_ar_km} />
+					</div>
+					<div>
+						<label for="c-taux">Taux horaire (€), si différent</label>
+						<input id="c-taux" type="number" min="0" step="0.01" inputmode="decimal" bind:value={fiche.taux_horaire} />
+					</div>
+				</div>
+
+				<label for="c-note">Note</label>
+				<textarea id="c-note" rows="2" bind:value={fiche.note}></textarea>
+
+				{#if erreur}<p class="message erreur" role="alert">{erreur}</p>{/if}
+
+				<div class="actions">
+					{#if fiche.id}<button type="button" class="lien" onclick={archiverClient}>Archiver ce client</button>{/if}
+					<span class="espace"></span>
+					<button type="button" class="bouton secondaire" onclick={() => (fiche = null)}>Fermer</button>
+					<button type="submit" class="bouton" disabled={occupe}>Enregistrer</button>
+				</div>
+			</form>
+
+			{#if fiche.id}
+				<h3>Projets</h3>
+				<ul class="projets">
+					{#each projetsDuClient(fiche.id) as p (p.id)}
+						<li><span>#{p.nom}</span> <button class="lien" onclick={() => archiverProjet(p.id)}>Archiver</button></li>
+					{:else}
+						<li class="vide">Aucun projet.</li>
+					{/each}
+				</ul>
+				<form class="ajout-projet" onsubmit={(e) => (e.preventDefault(), ajouterProjet())}>
+					<label for="c-projet" class="visuellement-cache">Nouveau projet</label>
+					<input id="c-projet" bind:value={nouveauProjet} placeholder="#nouveau projet" />
+					<button class="bouton secondaire" type="submit" disabled={!nouveauProjet.trim()}>Ajouter</button>
+				</form>
+			{/if}
+		</div>
+	</div>
+{/if}
+
+<style>
+	.entete {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		margin-bottom: 1rem;
+	}
+	h1 {
+		margin: 0;
+	}
+	.liste {
+		list-style: none;
+		padding: 0;
+		margin: 1rem 0 0;
+		background: var(--carte);
+		border: 1px solid var(--bord);
+		border-radius: var(--rayon);
+	}
+	.liste li + li {
+		border-top: 1px solid var(--bord);
+	}
+	.liste button {
+		display: flex;
+		gap: 0.75rem;
+		flex-wrap: wrap;
+		width: 100%;
+		text-align: left;
+		background: none;
+		border: 0;
+		padding: 0.8rem 1rem;
+		font: inherit;
+		color: inherit;
+		cursor: pointer;
+	}
+	.liste button:hover {
+		background: var(--fond);
+	}
+	.liste span,
+	.vide {
+		color: var(--texte-doux);
+	}
+	.droite {
+		margin-left: auto;
+	}
+	.fond {
+		position: fixed;
+		inset: 0;
+		background: rgb(0 0 0 / 0.4);
+		display: grid;
+		place-items: center;
+		padding: 1rem;
+		z-index: 20;
+	}
+	.fenetre {
+		background: var(--carte);
+		border-radius: var(--rayon);
+		padding: 1.5rem;
+		width: 100%;
+		max-width: 560px;
+		max-height: 90vh;
+		overflow: auto;
+	}
+	h2 {
+		margin: 0;
+	}
+	h3 {
+		margin: 1.5rem 0 0.5rem;
+	}
+	.deux {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 0 1rem;
+	}
+	.actions {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		margin-top: 1.25rem;
+	}
+	.espace {
+		flex: 1;
+	}
+	.projets {
+		list-style: none;
+		padding: 0;
+		margin: 0;
+	}
+	.projets li {
+		display: flex;
+		justify-content: space-between;
+		padding: 0.35rem 0;
+	}
+	.ajout-projet {
+		display: flex;
+		gap: 0.5rem;
+		margin-top: 0.5rem;
+	}
+	.visuellement-cache {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip: rect(0 0 0 0);
+	}
+	@media (max-width: 480px) {
+		.deux {
+			grid-template-columns: 1fr;
+		}
+	}
+</style>

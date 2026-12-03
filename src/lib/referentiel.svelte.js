@@ -1,0 +1,60 @@
+import { supabase } from '#lib/supabase.js';
+
+/**
+ * Clients, projets, étiquettes et réglages de l'espace actif,
+ * chargés une fois et partagés par toutes les pages.
+ */
+export const ref = $state({
+	/** @type {any[]} */ clients: [],
+	/** @type {any[]} */ projets: [],
+	/** @type {any[]} */ etiquettes: [],
+	reglages: { arrondi_minutes: 15, objectif_jour_minutes: 180, taux_horaire: null },
+	/** @type {string | null} */ espaceId: null
+});
+
+/** @param {string | null} espaceId */
+export async function chargerReferentiel(espaceId) {
+	if (!espaceId) return;
+	const [c, p, e, r] = await Promise.all([
+		supabase.from('clients').select('*').eq('espace_id', espaceId).is('deleted_at', null).order('nom'),
+		supabase.from('projets').select('*').eq('espace_id', espaceId).is('deleted_at', null).order('nom'),
+		supabase.from('etiquettes').select('*').eq('espace_id', espaceId).is('deleted_at', null).order('nom'),
+		supabase.from('reglages_temps').select('*').eq('espace_id', espaceId).maybeSingle()
+	]);
+	for (const res of [c, p, e, r]) if (res.error) throw res.error;
+	ref.clients = c.data ?? [];
+	ref.projets = p.data ?? [];
+	ref.etiquettes = e.data ?? [];
+	ref.reglages = r.data ?? { arrondi_minutes: 15, objectif_jour_minutes: 180, taux_horaire: null };
+	ref.espaceId = espaceId;
+}
+
+/** @param {string | null} id */
+export function nomClient(id) {
+	return ref.clients.find((c) => c.id === id)?.nom ?? '';
+}
+
+/** @param {string | null} id */
+export function nomProjet(id) {
+	return ref.projets.find((p) => p.id === id)?.nom ?? '';
+}
+
+/** @param {string | null} clientId */
+export function projetsDuClient(clientId) {
+	return ref.projets.filter((p) => p.client_id === clientId);
+}
+
+/**
+ * Crée un projet pour un client et l'ajoute à la liste.
+ * @param {string} clientId @param {string} nom
+ */
+export async function creerProjet(clientId, nom) {
+	const { data, error } = await supabase
+		.from('projets')
+		.insert({ espace_id: ref.espaceId, client_id: clientId, nom: nom.replace(/^#/, '').trim() })
+		.select()
+		.single();
+	if (error) throw error;
+	ref.projets = [...ref.projets, data].sort((a, b) => a.nom.localeCompare(b.nom));
+	return data;
+}

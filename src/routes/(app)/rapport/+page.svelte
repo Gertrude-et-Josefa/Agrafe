@@ -1,0 +1,535 @@
+<script>
+	import { supabase } from '#lib/supabase.js';
+	import { espaces, espaceActif } from '#lib/espace.svelte.js';
+	import { ref, nomClient, nomProjet, projetsDuClient } from '#lib/referentiel.svelte.js';
+	import { secondes, minutesArrondies, hm, heure, jour, decimales, versChampJour } from '#lib/duree.js';
+	import { messageErreur } from '#lib/erreurs.js';
+
+	// --- Filtres (par défaut : le mois en cours) ---
+	const auj = new Date();
+	let du = $state(versChampJour(new Date(auj.getFullYear(), auj.getMonth(), 1)));
+	let au = $state(versChampJour(auj));
+	let clientId = $state('');
+	let projetId = $state('');
+	let etiquetteId = $state('');
+	/** @type {'tous' | 'a_facturer' | 'facture' | 'paye' | 'non_facturable'} */
+	let statut = $state('tous');
+
+	/** @type {any[]} */
+	let temps = $state([]);
+	/** @type {Set<string>} */
+	let selection = $state(new Set());
+	let erreur = $state('');
+	let info = $state('');
+	let chargement = $state(false);
+	/** @type {{ libelle: string, valeurs: Record<string, boolean> } | null} */
+	let confirmation = $state(null);
+
+	let pas = $derived(ref.reglages.arrondi_minutes ?? 15);
+
+	/** @param {'mois' | 'precedent'} p */
+	function periode(p) {
+		const d = new Date();
+		if (p === 'mois') {
+			du = versChampJour(new Date(d.getFullYear(), d.getMonth(), 1));
+			au = versChampJour(d);
+		} else {
+			du = versChampJour(new Date(d.getFullYear(), d.getMonth() - 1, 1));
+			au = versChampJour(new Date(d.getFullYear(), d.getMonth(), 0));
+		}
+	}
+
+	async function charger() {
+		if (!espaces.actifId) return;
+		chargement = true;
+		erreur = '';
+		const debut = new Date(`${du}T00:00:00`);
+		const fin = new Date(`${au}T00:00:00`);
+		fin.setDate(fin.getDate() + 1);
+		let requete = supabase
+			.from('temps')
+			.select('*, temps_etiquettes(etiquette_id)')
+			.eq('espace_id', espaces.actifId)
+			.is('deleted_at', null)
+			.not('fin', 'is', null)
+			.gte('debut', debut.toISOString())
+			.lt('debut', fin.toISOString())
+			.order('debut');
+		if (clientId) requete = requete.eq('client_id', clientId);
+		if (projetId) requete = requete.eq('projet_id', projetId);
+		if (statut === 'a_facturer') requete = requete.eq('facturable', true).eq('facture', false);
+		if (statut === 'facture') requete = requete.eq('facture', true).eq('paye', false);
+		if (statut === 'paye') requete = requete.eq('paye', true);
+		if (statut === 'non_facturable') requete = requete.eq('facturable', false);
+		const { data, error } = await requete;
+		chargement = false;
+		if (error) {
+			erreur = messageErreur(error);
+			return;
+		}
+		temps = (data ?? []).filter(
+			(t) => !etiquetteId || (t.temps_etiquettes ?? []).some((x) => x.etiquette_id === etiquetteId)
+		);
+		// Tous les temps du filtre sont cochés par défaut
+		selection = new Set(temps.map((t) => t.id));
+	}
+
+	$effect(() => {
+		espaces.actifId;
+		du;
+		au;
+		clientId;
+		projetId;
+		etiquetteId;
+		statut;
+		charger();
+	});
+
+	/** @param {any} t */
+	const minutes = (t) => minutesArrondies(secondes(t.debut, t.fin), pas);
+	/** @param {any} t */
+	const etiquettesDe = (t) => (t.temps_etiquettes ?? []).map((x) => ref.etiquettes.find((e) => e.id === x.etiquette_id)).filter(Boolean);
+	/** @param {any} t */
+	const estDeplacement = (t) => etiquettesDe(t).some((e) => e.compte_deplacement);
+
+	let totalMinutes = $derived(temps.reduce((s, t) => s + minutes(t), 0));
+	let totalFacturable = $derived(temps.filter((t) => t.facturable).reduce((s, t) => s + minutes(t), 0));
+
+	/** Synthèse par client : heures, déplacements, kilomètres, montant estimé */
+	let parClient = $derived.by(() => {
+		/** @type {Map<string, any>} */
+		const m = new Map();
+		for (const t of temps) {
+			const cle = t.client_id ?? '';
+			if (!m.has(cle)) {
+				const c = ref.clients.find((x) => x.id === t.client_id);
+				m.set(cle, { nom: c?.nom ?? 'Sans client', minutes: 0, facturables: 0, deplacements: 0, km: 0, taux: c?.taux_horaire ?? ref.reglages.taux_horaire, distance: c?.distance_ar_km ?? 0 });
+			}
+			const ligne = m.get(cle);
+			ligne.minutes += minutes(t);
+			if (t.facturable) ligne.facturables += minutes(t);
+			if (estDeplacement(t)) {
+				ligne.deplacements += 1;
+				ligne.km += Number(ligne.distance || 0);
+			}
+		}
+		return [...m.values()].sort((a, b) => a.nom.localeCompare(b.nom));
+	});
+
+	let selectionnes = $derived(temps.filter((t) => selection.has(t.id)));
+	let minutesSelection = $derived(selectionnes.reduce((s, t) => s + minutes(t), 0));
+	let toutCoche = $derived(temps.length > 0 && selection.size === temps.length);
+
+	/** @param {string} id */
+	function basculer(id) {
+		const s = new Set(selection);
+		s.has(id) ? s.delete(id) : s.add(id);
+		selection = s;
+	}
+	function basculerTout() {
+		selection = toutCoche ? new Set() : new Set(temps.map((t) => t.id));
+	}
+
+	/** @type {{ libelle: string, valeurs: Record<string, boolean> }[]} */
+	const ACTIONS = [
+		{ libelle: 'Facturable', valeurs: { facturable: true } },
+		{ libelle: 'Non facturable', valeurs: { facturable: false, facture: false, paye: false } },
+		{ libelle: 'Facturé', valeurs: { facturable: true, facture: true } },
+		{ libelle: 'Non facturé', valeurs: { facture: false, paye: false } },
+		{ libelle: 'Payé', valeurs: { facturable: true, facture: true, paye: true } },
+		{ libelle: 'Non payé', valeurs: { paye: false } }
+	];
+
+	async function appliquer() {
+		if (!confirmation) return;
+		const ids = [...selection];
+		const { error } = await supabase.from('temps').update(confirmation.valeurs).in('id', ids);
+		const libelle = confirmation.libelle;
+		confirmation = null;
+		if (error) {
+			erreur = messageErreur(error);
+			return;
+		}
+		info = `${ids.length} temps passés en « ${libelle} ».`;
+		await charger();
+	}
+
+	/** Export tableur (CSV lisible par Excel) */
+	function exporterCSV() {
+		const lignes = [
+			['Date', 'Début', 'Fin', 'Client', 'Projet', 'Note', 'Étiquettes', 'Durée (h)', 'Facturable', 'Facturé', 'Payé']
+		];
+		for (const t of temps) {
+			lignes.push([
+				jour(t.debut),
+				heure(t.debut),
+				heure(t.fin),
+				nomClient(t.client_id),
+				nomProjet(t.projet_id),
+				t.note ?? '',
+				etiquettesDe(t).map((e) => e.nom).join(', '),
+				decimales(minutes(t)),
+				t.facturable ? 'oui' : 'non',
+				t.facture ? 'oui' : 'non',
+				t.paye ? 'oui' : 'non'
+			]);
+		}
+		const csv = lignes.map((l) => l.map((v) => `"${String(v).replaceAll('"', '""')}"`).join(';')).join('\r\n');
+		const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' });
+		const a = document.createElement('a');
+		a.href = URL.createObjectURL(blob);
+		a.download = `rapport-temps-${du}-au-${au}.csv`;
+		a.click();
+		URL.revokeObjectURL(a.href);
+	}
+
+	function exporterPDF() {
+		// Le navigateur propose « Enregistrer au format PDF » ; la mise en page d'impression masque les menus
+		window.print();
+	}
+
+	let titreClient = $derived(clientId ? nomClient(clientId) : 'Tous les clients');
+</script>
+
+<div class="entete no-print">
+	<h1>Rapport</h1>
+	<div class="exports">
+		<button class="bouton secondaire" onclick={exporterCSV} disabled={!temps.length}>Exporter en Excel</button>
+		<button class="bouton" onclick={exporterPDF} disabled={!temps.length}>Exporter en PDF</button>
+	</div>
+</div>
+
+<section class="filtres no-print" aria-label="Filtres">
+	<div>
+		<label for="f-du">Du</label>
+		<input id="f-du" type="date" bind:value={du} />
+	</div>
+	<div>
+		<label for="f-au">Au</label>
+		<input id="f-au" type="date" bind:value={au} />
+	</div>
+	<div class="raccourcis">
+		<button class="lien" onclick={() => periode('mois')}>Ce mois</button>
+		<button class="lien" onclick={() => periode('precedent')}>Mois dernier</button>
+	</div>
+	<div>
+		<label for="f-client">Client</label>
+		<select id="f-client" bind:value={clientId} onchange={() => (projetId = '')}>
+			<option value="">Tous</option>
+			{#each ref.clients as c (c.id)}<option value={c.id}>{c.nom}</option>{/each}
+		</select>
+	</div>
+	<div>
+		<label for="f-projet">Projet</label>
+		<select id="f-projet" bind:value={projetId} disabled={!clientId}>
+			<option value="">Tous</option>
+			{#each projetsDuClient(clientId) as p (p.id)}<option value={p.id}>#{p.nom}</option>{/each}
+		</select>
+	</div>
+	<div>
+		<label for="f-etiquette">Étiquette</label>
+		<select id="f-etiquette" bind:value={etiquetteId}>
+			<option value="">Toutes</option>
+			{#each ref.etiquettes as e (e.id)}<option value={e.id}>{e.nom}</option>{/each}
+		</select>
+	</div>
+	<div>
+		<label for="f-statut">Statut</label>
+		<select id="f-statut" bind:value={statut}>
+			<option value="tous">Tous</option>
+			<option value="a_facturer">À facturer</option>
+			<option value="facture">Facturé, non payé</option>
+			<option value="paye">Payé</option>
+			<option value="non_facturable">Non facturable</option>
+		</select>
+	</div>
+</section>
+
+<!-- En-tête visible seulement à l'impression (PDF joint à la facture) -->
+<header class="impression">
+	<p class="emetteur">{espaceActif()?.nom}</p>
+	<h1>Relevé de temps</h1>
+	<p>{titreClient}{projetId ? ` · #${nomProjet(projetId)}` : ''}</p>
+	<p>Du {new Date(`${du}T00:00:00`).toLocaleDateString('fr-FR')} au {new Date(`${au}T00:00:00`).toLocaleDateString('fr-FR')}</p>
+</header>
+
+{#if erreur}<p class="message erreur" role="alert">{erreur}</p>{/if}
+{#if info}<p class="message succes no-print" role="status">{info}</p>{/if}
+
+<section class="synthese" aria-label="Synthèse">
+	<div><p class="titre">Total</p><p class="valeur">{hm(totalMinutes)}</p></div>
+	<div><p class="titre">Dont facturable</p><p class="valeur">{hm(totalFacturable)}</p></div>
+	<div><p class="titre">Temps</p><p class="valeur">{temps.length}</p></div>
+</section>
+
+{#if parClient.length > 0}
+	<table class="par-client">
+		<caption>Par client</caption>
+		<thead>
+			<tr><th scope="col">Client</th><th scope="col">Heures</th><th scope="col">Déplacements</th><th scope="col">Km A/R</th><th scope="col" class="no-print">Montant estimé</th></tr>
+		</thead>
+		<tbody>
+			{#each parClient as l (l.nom)}
+				<tr>
+					<td>{l.nom}</td>
+					<td class="nombre">{hm(l.minutes)}</td>
+					<td class="nombre">{l.deplacements}</td>
+					<td class="nombre">{l.km ? `${l.km.toLocaleString('fr-FR')} km` : '0'}</td>
+					<td class="nombre no-print">{l.taux ? `${((l.facturables / 60) * l.taux).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })}` : '–'}</td>
+				</tr>
+			{/each}
+		</tbody>
+	</table>
+{/if}
+
+{#if selection.size > 0}
+	<div class="actions-masse no-print" role="group" aria-label="Changer le statut des temps cochés">
+		<span>{selection.size} temps cochés ({hm(minutesSelection)}) :</span>
+		{#each ACTIONS as a (a.libelle)}
+			<button class="bouton secondaire petit" onclick={() => (confirmation = a)}>{a.libelle}</button>
+		{/each}
+	</div>
+{/if}
+
+{#if chargement}
+	<p class="doux">Chargement…</p>
+{:else if temps.length === 0}
+	<p class="doux">Aucun temps pour ces filtres.</p>
+{:else}
+	<table class="detail">
+		<caption>Détail des temps</caption>
+		<thead>
+			<tr>
+				<th scope="col" class="no-print"><input type="checkbox" checked={toutCoche} onchange={basculerTout} aria-label="Tout cocher" /></th>
+				<th scope="col">Date</th>
+				<th scope="col">Horaires</th>
+				{#if !clientId}<th scope="col">Client</th>{/if}
+				<th scope="col">Projet</th>
+				<th scope="col">Note</th>
+				<th scope="col">Durée</th>
+				<th scope="col" class="no-print">Statut</th>
+			</tr>
+		</thead>
+		<tbody>
+			{#each temps as t (t.id)}
+				<tr>
+					<td class="no-print"><input type="checkbox" checked={selection.has(t.id)} onchange={() => basculer(t.id)} aria-label="Cocher ce temps" /></td>
+					<td>{jour(t.debut)}</td>
+					<td class="nombre">{heure(t.debut)}–{heure(t.fin)}</td>
+					{#if !clientId}<td>{nomClient(t.client_id)}</td>{/if}
+					<td>{t.projet_id ? `#${nomProjet(t.projet_id)}` : ''}</td>
+					<td>
+						{t.note ?? ''}
+						{#if etiquettesDe(t).length}<span class="etiq">{etiquettesDe(t).map((e) => e.nom).join(', ')}</span>{/if}
+					</td>
+					<td class="nombre">{hm(minutes(t))}</td>
+					<td class="no-print">{!t.facturable ? 'Non facturable' : t.paye ? 'Payé' : t.facture ? 'Facturé' : 'À facturer'}</td>
+				</tr>
+			{/each}
+		</tbody>
+		<tfoot>
+			<tr>
+				<td class="no-print"></td>
+				<th scope="row" colspan={clientId ? 4 : 5}>Total</th>
+				<td class="nombre">{hm(totalMinutes)}</td>
+				<td class="no-print"></td>
+			</tr>
+		</tfoot>
+	</table>
+	<p class="mention">Durées arrondies par tranche de {pas} minutes entamée.</p>
+{/if}
+
+{#if confirmation}
+	<div class="fond" role="presentation">
+		<div class="fenetre" role="alertdialog" aria-modal="true" aria-labelledby="titre-conf">
+			<h2 id="titre-conf">Passer {selection.size} temps en « {confirmation.libelle} » ?</h2>
+			<p>Soit {hm(minutesSelection)} au total. Vous pourrez revenir en arrière de la même façon.</p>
+			<div class="boutons">
+				<button class="bouton secondaire" onclick={() => (confirmation = null)}>Annuler</button>
+				<button class="bouton" onclick={appliquer}>Confirmer</button>
+			</div>
+		</div>
+	</div>
+{/if}
+
+<style>
+	.entete {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: 1rem;
+		flex-wrap: wrap;
+	}
+	h1 {
+		margin: 0;
+	}
+	.exports {
+		display: flex;
+		gap: 0.5rem;
+	}
+	.filtres {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+		gap: 0 1rem;
+		background: var(--carte);
+		border: 1px solid var(--bord);
+		border-radius: var(--rayon);
+		padding: 0 1rem 1rem;
+		margin: 1rem 0;
+		align-items: end;
+	}
+	.raccourcis {
+		display: flex;
+		gap: 1rem;
+		padding-bottom: 0.7rem;
+	}
+	.synthese {
+		display: grid;
+		grid-template-columns: repeat(3, 1fr);
+		gap: 1rem;
+		margin-bottom: 1rem;
+	}
+	.synthese > div {
+		background: var(--carte);
+		border: 1px solid var(--bord);
+		border-radius: var(--rayon);
+		padding: 0.75rem 1rem;
+	}
+	.titre {
+		margin: 0;
+		font-size: 0.85rem;
+		color: var(--texte-doux);
+	}
+	.valeur {
+		margin: 0.2rem 0 0;
+		font-size: 1.4rem;
+		font-weight: 700;
+		font-variant-numeric: tabular-nums;
+	}
+	table {
+		width: 100%;
+		border-collapse: collapse;
+		background: var(--carte);
+		margin-bottom: 1rem;
+	}
+	caption {
+		text-align: left;
+		font-weight: 700;
+		padding: 0.5rem 0;
+	}
+	th,
+	td {
+		text-align: left;
+		padding: 0.5rem 0.6rem;
+		border-bottom: 1px solid var(--bord);
+		vertical-align: top;
+	}
+	thead th {
+		font-size: 0.85rem;
+		color: var(--texte-doux);
+	}
+	.nombre {
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+	}
+	td input {
+		width: auto;
+	}
+	.etiq {
+		display: block;
+		font-size: 0.85rem;
+		color: var(--texte-doux);
+		font-style: italic;
+	}
+	tfoot th,
+	tfoot td {
+		font-weight: 700;
+		border-bottom: 0;
+	}
+	.actions-masse {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.4rem;
+		align-items: center;
+		padding: 0.75rem;
+		background: var(--accent-clair);
+		border-radius: var(--rayon);
+		margin-bottom: 0.75rem;
+	}
+	.actions-masse span {
+		margin-right: 0.5rem;
+		font-weight: 600;
+	}
+	.petit {
+		padding: 0.35rem 0.7rem;
+		font-size: 0.9rem;
+	}
+	.mention,
+	.doux {
+		font-size: 0.85rem;
+		color: var(--texte-doux);
+	}
+	.impression {
+		display: none;
+	}
+	.fond {
+		position: fixed;
+		inset: 0;
+		background: rgb(0 0 0 / 0.4);
+		display: grid;
+		place-items: center;
+		padding: 1rem;
+		z-index: 20;
+	}
+	.fenetre {
+		background: var(--carte);
+		border-radius: var(--rayon);
+		padding: 1.5rem;
+		max-width: 440px;
+	}
+	.fenetre h2 {
+		margin: 0 0 0.5rem;
+		font-size: 1.15rem;
+	}
+	.boutons {
+		display: flex;
+		justify-content: flex-end;
+		gap: 0.5rem;
+		margin-top: 1rem;
+	}
+	@media (max-width: 640px) {
+		.detail {
+			font-size: 0.85rem;
+		}
+		.synthese {
+			grid-template-columns: 1fr 1fr 1fr;
+			gap: 0.5rem;
+		}
+	}
+	@media print {
+		.no-print {
+			display: none !important;
+		}
+		.impression {
+			display: block;
+			margin-bottom: 1rem;
+		}
+		.impression h1 {
+			font-size: 1.4rem;
+			margin: 0.25rem 0;
+		}
+		.impression p {
+			margin: 0.1rem 0;
+		}
+		.emetteur {
+			font-weight: 700;
+		}
+		.synthese > div,
+		table {
+			border-color: #999;
+		}
+		tr {
+			break-inside: avoid;
+		}
+	}
+</style>
