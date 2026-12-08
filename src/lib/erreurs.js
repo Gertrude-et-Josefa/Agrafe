@@ -3,8 +3,13 @@
  * @param {unknown} erreur
  */
 export function messageErreur(erreur) {
-	const brut = erreur instanceof Error ? erreur.message : String(erreur ?? '');
+	const brut =
+		erreur instanceof Error ? erreur.message : typeof erreur === 'object' && erreur && 'message' in erreur ? String(erreur.message) : String(erreur ?? '');
 	const texte = brut.toLowerCase();
+	if (texte.includes('paye_si_facture'))
+		return "Payé sans être facturé : la base n'est pas encore à jour (migration 3 à passer dans Supabase).";
+	if (texte.includes('archived_at'))
+		return "Archives : la base n'est pas encore à jour (migration 4 à passer dans Supabase).";
 	if (texte.includes('invalid login credentials')) return 'E-mail ou mot de passe incorrect.';
 	if (texte.includes('email not confirmed'))
 		return "Votre adresse n'est pas encore confirmée : cliquez sur le lien reçu par e-mail.";

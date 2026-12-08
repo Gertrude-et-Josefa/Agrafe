@@ -126,7 +126,6 @@
 	/** @param {any} t */
 	const etiquettesDe = (t) => (t.temps_etiquettes ?? []).map((x) => ref.etiquettes.find((e) => e.id === x.etiquette_id)).filter(Boolean);
 	/** @param {any} t */
-	const estDeplacement = (t) => etiquettesDe(t).some((e) => e.compte_deplacement);
 
 	let totalMinutes = $derived(temps.reduce((s, t) => s + minutes(t), 0));
 	let totalFacturable = $derived(temps.filter((t) => t.facturable).reduce((s, t) => s + minutes(t), 0));
@@ -147,6 +146,23 @@
 			for (const { etiquette_id } of t.temps_etiquettes ?? []) {
 				const nom = ref.etiquettes.find((e) => e.id === etiquette_id)?.nom;
 				if (nom) ligne.etiquettes.set(nom, (ligne.etiquettes.get(nom) ?? 0) + 1);
+			}
+		}
+		return [...m.values()].sort((a, b) => a.nom.localeCompare(b.nom));
+	});
+
+	/** Synthèse par étiquette : nombre de fois et heures */
+	let parEtiquette = $derived.by(() => {
+		/** @type {Map<string, { nom: string, nombre: number, minutes: number }>} */
+		const m = new Map();
+		for (const t of temps) {
+			for (const { etiquette_id } of t.temps_etiquettes ?? []) {
+				const nom = ref.etiquettes.find((e) => e.id === etiquette_id)?.nom;
+				if (!nom) continue;
+				const l = m.get(nom) ?? { nom, nombre: 0, minutes: 0 };
+				l.nombre += 1;
+				l.minutes += minutes(t);
+				m.set(nom, l);
 			}
 		}
 		return [...m.values()].sort((a, b) => a.nom.localeCompare(b.nom));
@@ -355,6 +371,24 @@
 					<td class="nombre">{hm(l.minutes)}</td>
 					<td>{listeEtiquettes(l.etiquettes)}</td>
 					{#if avecTaux}<td class="nombre no-print">{l.taux ? `${((l.facturables / 60) * l.taux).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })}` : '–'}</td>{/if}
+				</tr>
+			{/each}
+		</tbody>
+	</table>
+{/if}
+
+{#if parEtiquette.length > 0}
+	<table class="par-client">
+		<caption>Par étiquette</caption>
+		<thead>
+			<tr><th scope="col">Étiquette</th><th scope="col">Nombre</th><th scope="col">Heures</th></tr>
+		</thead>
+		<tbody>
+			{#each parEtiquette as l (l.nom)}
+				<tr>
+					<td>{l.nom}</td>
+					<td class="nombre">{l.nombre}</td>
+					<td class="nombre">{hm(l.minutes)}</td>
 				</tr>
 			{/each}
 		</tbody>

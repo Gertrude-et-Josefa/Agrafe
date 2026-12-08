@@ -42,10 +42,17 @@
 	let clients = $derived([...clientsActifs(), ...ref.clients.filter((c) => c.id === chrono.enCours?.client_id && c.archived_at)]);
 	// Interrupteur « appel » : coche l'étiquette téléphone (créée au premier usage)
 	let etiquetteTel = $derived(ref.etiquettes.find((e) => /^(t[ée]l[ée]phone|appel)$/i.test(e.nom.trim())));
-	let estAppel = $derived(!!etiquetteTel && chrono.etiquettes.includes(etiquetteTel.id));
-	function basculerAppel() {
+	// Interrupteur « déplacement » : l'étiquette qui compte les déplacements (créée au premier usage)
+	let etiquetteDep = $derived(ref.etiquettes.find((e) => e.compte_deplacement && !e.archived_at));
+	/** @param {any} e */
+	const cochee = (e) => !!e && chrono.etiquettes.includes(e.id);
+	/** @param {'appel' | 'deplacement'} quoi */
+	function basculerSpeciale(quoi) {
 		agir(async () => {
-			const e = etiquetteTel ?? (await creerEtiquette('téléphone'));
+			const e =
+				quoi === 'appel'
+					? (etiquetteTel ?? (await creerEtiquette('téléphone')))
+					: (etiquetteDep ?? (await creerEtiquette('déplacement', true)));
 			await basculerEtiquette(e.id);
 		});
 	}
@@ -102,10 +109,20 @@
 		<div class="ligne">
 			<span class="temps" aria-live="off">{hms(ecoule)}</span>
 			<span class="depuis">depuis {heure(chrono.enCours.debut)}</span>
-			<button type="button" class="interrupteur" role="switch" aria-checked={estAppel} aria-label="Appel téléphonique" title="Appel téléphonique" onclick={basculerAppel}>
-				<span class="icone" aria-hidden="true">📞</span>
-				<span class="glissiere"><span class="bouton-rond"></span></span>
-			</button>
+			{#each [{ quoi: 'appel', icone: '📞', titre: 'Appel téléphonique', e: etiquetteTel }, { quoi: 'deplacement', icone: '🚗', titre: 'Déplacement', e: etiquetteDep }] as b (b.quoi)}
+				<button
+					type="button"
+					class="interrupteur"
+					role="switch"
+					aria-checked={cochee(b.e)}
+					aria-label={b.titre}
+					title={b.titre}
+					onclick={() => basculerSpeciale(/** @type {'appel' | 'deplacement'} */ (b.quoi))}
+				>
+					<span class="icone" aria-hidden="true">{b.icone}</span>
+					<span class="glissiere"><span class="bouton-rond"></span></span>
+				</button>
+			{/each}
 			<button class="bouton arreter" disabled={occupe} onclick={() => agir(() => arreter())}>■ Arrêter</button>
 		</div>
 
@@ -158,7 +175,7 @@
 			</label>
 		</div>
 
-		<EtiquettesChoix selection={chrono.etiquettes} exclure={etiquetteTel?.id} onbascule={(id) => agir(() => basculerEtiquette(id))} />
+		<EtiquettesChoix selection={chrono.etiquettes} exclure={[etiquetteTel?.id, etiquetteDep?.id]} onbascule={(id) => agir(() => basculerEtiquette(id))} />
 
 		{#if rappel}
 			<div class="rappel" role="alertdialog" aria-label="Le chrono tourne toujours">

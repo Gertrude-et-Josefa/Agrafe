@@ -112,12 +112,12 @@ export async function creerClient(nom) {
 
 /**
  * Crée une étiquette et l'ajoute à la liste.
- * @param {string} nom
+ * @param {string} nom @param {boolean} [deplacement]
  */
-export async function creerEtiquette(nom) {
+export async function creerEtiquette(nom, deplacement = false) {
 	const { data, error } = await supabase
 		.from('etiquettes')
-		.insert({ espace_id: ref.espaceId, nom: nom.replace(/^\+/, '').trim() })
+		.insert({ espace_id: ref.espaceId, nom: nom.replace(/^\+/, '').trim(), compte_deplacement: deplacement })
 		.select()
 		.single();
 	if (error) throw error;

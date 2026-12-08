@@ -11,7 +11,6 @@
 	let info = $state('');
 	let erreur = $state('');
 	let nomEtiquette = $state('');
-	let deplacement = $state(false);
 
 	$effect(() => {
 		arrondi = ref.reglages.arrondi_minutes ?? 15;
@@ -49,21 +48,13 @@
 		erreur = '';
 		const { error } = await supabase
 			.from('etiquettes')
-			.insert({ espace_id: espaces.actifId, nom: nomEtiquette.trim(), compte_deplacement: deplacement });
+			.insert({ espace_id: espaces.actifId, nom: nomEtiquette.trim() });
 		if (error) {
 			erreur = error.code === '23505' ? 'Cette étiquette existe déjà.' : messageErreur(error);
 			return;
 		}
 		nomEtiquette = '';
-		deplacement = false;
 		await chargerReferentiel(espaces.actifId);
-	}
-
-	/** @param {any} et */
-	async function basculerDeplacement(et) {
-		const { error } = await supabase.from('etiquettes').update({ compte_deplacement: !et.compte_deplacement }).eq('id', et.id);
-		if (error) erreur = messageErreur(error);
-		else await chargerReferentiel(espaces.actifId);
 	}
 
 	/** @param {string} id @param {boolean} [oui] */
@@ -129,7 +120,6 @@
 		{#each etiquettesActives() as et (et.id)}
 			<li>
 				<span>{et.nom}</span>
-				<label class="case"><input type="checkbox" checked={et.compte_deplacement} onchange={() => basculerDeplacement(et)} /> Déplacement</label>
 				<button class="lien" onclick={() => archiverEtiquette(et.id)}>Archiver</button>
 				<button class="lien danger" onclick={() => supprimerEtiquette(et)}>Supprimer</button>
 			</li>
@@ -152,7 +142,6 @@
 	<form class="ajout" onsubmit={ajouterEtiquette}>
 		<label for="e-nom" class="visuellement-cache">Nouvelle étiquette</label>
 		<input id="e-nom" bind:value={nomEtiquette} placeholder="Nouvelle étiquette" required />
-		<label class="case"><input type="checkbox" bind:checked={deplacement} /> Déplacement</label>
 		<button class="bouton secondaire" type="submit">Ajouter</button>
 	</form>
 </section>
