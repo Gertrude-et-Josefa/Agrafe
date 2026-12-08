@@ -6,6 +6,8 @@
 
 	/** @type {any | null} client en cours de modification ({} = nouveau) */
 	let fiche = $state(null);
+	/** @type {'fiche' | 'projets'} */
+	let onglet = $state('fiche');
 	let erreur = $state('');
 	let occupe = $state(false);
 	let nouveauProjet = $state('');
@@ -21,6 +23,7 @@
 	function ouvrir(c) {
 		erreur = '';
 		nouveauProjet = '';
+		onglet = 'fiche';
 		fiche = c
 			? { ...c, distance_ar_km: c.distance_ar_km ?? '', taux_horaire: c.taux_horaire ?? '' }
 			: { nom: '', entreprise: '', adresse: '', distance_ar_km: '', taux_horaire: '', note: '' };
@@ -113,6 +116,15 @@
 	<div class="fond" role="presentation" onclick={(e) => e.target === e.currentTarget && (fiche = null)}>
 		<div class="fenetre" role="dialog" aria-modal="true" aria-labelledby="titre-client">
 			<h2 id="titre-client">{fiche.id ? fiche.nom : 'Nouveau client'}</h2>
+			{#if fiche.id}
+				<div class="onglets" role="tablist" aria-label="Fiche client">
+					<button type="button" role="tab" aria-selected={onglet === 'fiche'} onclick={() => (onglet = 'fiche')}>Fiche</button>
+					<button type="button" role="tab" aria-selected={onglet === 'projets'} onclick={() => (onglet = 'projets')}>
+						Projets <span class="compte">{projetsDuClient(fiche.id).length}</span>
+					</button>
+				</div>
+			{/if}
+			{#if onglet === 'fiche' || !fiche.id}
 			<form onsubmit={enregistrer}>
 				<label for="c-nom">Nom du client</label>
 				<input id="c-nom" bind:value={fiche.nom} required />
@@ -146,9 +158,7 @@
 					<button type="submit" class="bouton" disabled={occupe}>Enregistrer</button>
 				</div>
 			</form>
-
-			{#if fiche.id}
-				<h3>Projets</h3>
+			{:else}
 				<ul class="projets">
 					{#each projetsDuClient(fiche.id) as p (p.id)}
 						<li><span>#{p.nom}</span> <button class="lien" onclick={() => archiverProjet(p.id)}>Archiver</button></li>
@@ -161,12 +171,44 @@
 					<input id="c-projet" bind:value={nouveauProjet} placeholder="#nouveau projet" />
 					<button class="bouton secondaire" type="submit" disabled={!nouveauProjet.trim()}>Ajouter</button>
 				</form>
+				<div class="actions">
+					<span class="espace"></span>
+					<button type="button" class="bouton secondaire" onclick={() => (fiche = null)}>Fermer</button>
+				</div>
 			{/if}
 		</div>
 	</div>
 {/if}
 
 <style>
+	.onglets {
+		display: flex;
+		gap: 0.25rem;
+		margin: 0.75rem 0 0.5rem;
+		border-bottom: 1px solid var(--bord);
+	}
+	.onglets button {
+		font: inherit;
+		background: none;
+		border: 0;
+		border-bottom: 3px solid transparent;
+		margin-bottom: -1px;
+		padding: 0.5rem 0.8rem;
+		color: var(--texte-doux);
+		cursor: pointer;
+	}
+	.onglets button[aria-selected='true'] {
+		color: var(--encre);
+		font-weight: 600;
+		border-bottom-color: var(--citron);
+	}
+	.compte {
+		font-size: 0.8rem;
+		background: var(--gris-bleute);
+		border-radius: 999px;
+		padding: 0.05rem 0.45rem;
+		margin-left: 0.2rem;
+	}
 	.entete {
 		display: flex;
 		justify-content: space-between;
