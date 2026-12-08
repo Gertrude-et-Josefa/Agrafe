@@ -85,6 +85,7 @@ export async function supprimer(table, id) {
  * @param {string} clientId @param {string} nom
  */
 export async function creerProjet(clientId, nom) {
+	if (!nom.replace(/^#/, '').trim()) throw new Error('Le nom du projet est vide.');
 	const { data, error } = await supabase
 		.from('projets')
 		.insert({ espace_id: ref.espaceId, client_id: clientId, nom: nom.replace(/^#/, '').trim() })

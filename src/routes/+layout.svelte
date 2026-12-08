@@ -117,6 +117,14 @@
 		background: var(--succes-fond);
 		color: var(--succes);
 	}
+	:global(.visuellement-cache) {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip: rect(0 0 0 0);
+		white-space: nowrap;
+	}
 	.chargement {
 		text-align: center;
 		margin-top: 30vh;

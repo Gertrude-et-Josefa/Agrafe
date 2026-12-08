@@ -1,5 +1,6 @@
 <script>
 	import StatutTemps from '#lib/StatutTemps.svelte';
+	import TempsFormulaire from '#lib/TempsFormulaire.svelte';
 
 	const MENTION = 'Application Agrafe créée et éditée par Gertrude & Josefa';
 	import { supabase } from '#lib/supabase.js';
@@ -168,6 +169,9 @@
 		return [...m.values()].sort((a, b) => a.nom.localeCompare(b.nom));
 	});
 
+	/** Sur le PDF, la colonne Statut n'apparaît que si les temps n'ont pas tous le même statut */
+	let statutsVaries = $derived(new Set(temps.map((t) => `${t.facturable}${t.facture}${t.paye}`)).size > 1);
+
 	let avecTaux = $derived(parClient.some((l) => l.taux));
 
 	/** @param {Map<string, number>} m */
@@ -193,6 +197,8 @@
 
 	/** @typedef {{ titre: string, libelle: string, valeurs: Record<string, boolean> }} Action */
 	let menuStatut = $state(false);
+	/** @type {{ temps: any, etiquettes: string[] } | null} */
+	let edition = $state(null);
 	/** @param {Action} a */
 	function choisir(a) {
 		menuStatut = false;
@@ -433,6 +439,8 @@
 				<th scope="col">Description</th>
 				<th scope="col">Durée</th>
 				<th scope="col" class="no-print">Statut</th>
+				{#if statutsVaries}<th scope="col" class="seulement-impression">Statut</th>{/if}
+				<th scope="col" class="no-print"><span class="visuellement-cache">Modifier</span></th>
 			</tr>
 		</thead>
 		<tbody>
@@ -442,13 +450,25 @@
 					<td>{jour(t.debut)}</td>
 					<td class="nombre">{heure(t.debut)}–{heure(t.fin)}</td>
 					{#if !clientId}<td>{nomClient(t.client_id)}</td>{/if}
-					<td>{t.projet_id ? `#${nomProjet(t.projet_id)}` : ''}</td>
+					<td>{nomProjet(t.projet_id) ? `#${nomProjet(t.projet_id)}` : ''}</td>
 					<td>
 						{t.note ?? ''}
 						{#if etiquettesDe(t).length}<span class="etiq">{etiquettesDe(t).map((e) => e.nom).join(', ')}</span>{/if}
 					</td>
 					<td class="nombre">{hm(minutes(t))}</td>
 					<td class="no-print"><StatutTemps {t} onchange={(champs) => changerStatut(t, champs)} /></td>
+					{#if statutsVaries}<td class="seulement-impression"><StatutTemps {t} /></td>{/if}
+					<td class="no-print">
+						<button
+							type="button"
+							class="stylo"
+							aria-label="Modifier ce temps"
+							title="Modifier"
+							onclick={() => (edition = { temps: t, etiquettes: (t.temps_etiquettes ?? []).map((x) => x.etiquette_id) })}
+						>
+							<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+						</button>
+					</td>
 				</tr>
 			{/each}
 		</tbody>
@@ -457,6 +477,8 @@
 				<td class="no-print"></td>
 				<th scope="row" colspan={clientId ? 4 : 5}>Total</th>
 				<td class="nombre">{hm(totalMinutes)}</td>
+				{#if statutsVaries}<td class="seulement-impression"></td>{/if}
+				<td class="no-print"></td>
 				<td class="no-print"></td>
 			</tr>
 		</tfoot>
@@ -464,6 +486,18 @@
 {/if}
 
 <p class="mention-editeur">{MENTION}</p>
+
+{#if edition && espaces.actifId}
+	<TempsFormulaire
+		espaceId={espaces.actifId}
+		temps={edition.temps}
+		etiquettesDuTemps={edition.etiquettes}
+		fermer={(change) => {
+			edition = null;
+			if (change) charger();
+		}}
+	/>
+{/if}
 
 {#if confirmation}
 	<div class="fond" role="presentation">
@@ -701,11 +735,39 @@
 	.mention-editeur {
 		display: none;
 	}
+	.seulement-impression {
+		display: none;
+	}
 	@media print {
+		.seulement-impression {
+			display: table-cell;
+		}
+	}
+	.stylo {
+		display: grid;
+		place-items: center;
+		width: 2rem;
+		height: 2rem;
+		border-radius: 50%;
+		border: 0;
+		background: none;
+		color: var(--texte-doux);
+		cursor: pointer;
+	}
+	.stylo:hover {
+		background: var(--accent-clair);
+		color: var(--petrole);
+	}
+	@media print {
+		/* En bas de chaque page */
 		.mention-editeur {
 			display: block;
-			margin-top: 2rem;
-			font-size: 0.7rem;
+			position: fixed;
+			left: 0;
+			right: 0;
+			bottom: 0;
+			margin: 0;
+			font-size: 0.65rem;
 			color: var(--texte-doux);
 			text-align: center;
 		}

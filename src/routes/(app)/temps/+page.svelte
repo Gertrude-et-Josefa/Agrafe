@@ -189,7 +189,7 @@
 					<span class="heures">{heure(t.debut)} à {heure(t.fin)}</span>
 					<span class="quoi">
 						<strong>{nomClient(t.client_id) || 'Sans client'}</strong>
-						{#if t.projet_id}<span class="projet">#{nomProjet(t.projet_id)}</span>{/if}
+						{#if nomProjet(t.projet_id)}<span class="projet">#{nomProjet(t.projet_id)}</span>{/if}
 						{#if t.note}<span class="note">{t.note}</span>{/if}
 						{#if nomsEtiquettes(t)}<span class="etiq">{nomsEtiquettes(t)}</span>{/if}
 					</span>

@@ -26,7 +26,7 @@
 		<span class="principal">{t.facturable ? 'Facturable' : 'Non facturable'}</span>
 	{/if}
 	{#if t.facturable}
-		<span class="sous">
+		<span class="sous" class:decale={!!onchange}>
 			{#if onchange}
 				<button type="button" class="pastille" class:oui={t.facture} aria-pressed={t.facture} onclick={() => onchange({ facture: !t.facture })}>
 					{t.facture ? 'Facturé' : 'Non facturé'}
@@ -94,12 +94,16 @@
 		color: var(--texte-doux);
 	}
 	.sous {
-		padding-left: 2.55rem;
 		display: flex;
 		flex-wrap: wrap;
 		gap: 0.25rem;
 	}
+	.sous.decale {
+		padding-left: 2.55rem;
+	}
 	.pastille {
+		-webkit-print-color-adjust: exact;
+		print-color-adjust: exact;
 		font: inherit;
 		font-size: 0.75rem;
 		padding: 0.05rem 0.5rem;
