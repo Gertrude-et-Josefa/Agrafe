@@ -199,6 +199,14 @@
 		}
 	];
 
+	/** Bascule directe d'un sous-statut sur une ligne @param {any} t @param {Record<string, boolean>} champs */
+	async function changerStatut(t, champs) {
+		erreur = '';
+		const { error } = await supabase.from('temps').update(champs).eq('id', t.id);
+		if (error) erreur = messageErreur(error);
+		else Object.assign(t, champs);
+	}
+
 	async function appliquer() {
 		if (!confirmation) return;
 		const ids = [...selection];
@@ -396,7 +404,7 @@
 						{#if etiquettesDe(t).length}<span class="etiq">{etiquettesDe(t).map((e) => e.nom).join(', ')}</span>{/if}
 					</td>
 					<td class="nombre">{hm(minutes(t))}</td>
-					<td class="no-print"><StatutTemps {t} /></td>
+					<td class="no-print"><StatutTemps {t} onchange={(champs) => changerStatut(t, champs)} /></td>
 				</tr>
 			{/each}
 		</tbody>
