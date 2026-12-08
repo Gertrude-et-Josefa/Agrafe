@@ -3,7 +3,7 @@
 	"short_name": "Agrafe",
 	"description": "Le lien opérationnel entre entreprises et prestataires",
 	"lang": "fr",
-	"start_url": "/",
+	"start_url": "/temps",
 	"scope": "/",
 	"display": "standalone",
 	"background_color": "#F7F7F2",
@@ -30,7 +30,7 @@
 		{
 			"name": "Ajouter un appel",
 			"short_name": "Appel",
-			"url": "/?appel=1",
+			"url": "/temps?appel=1",
 			"icons": [
 				{
 					"src": "/icones/icon-192.png",

@@ -16,8 +16,7 @@
 	let actif = $derived(espaceActif());
 
 	const MENU = [
-		{ href: '/', libelle: 'Chrono' },
-		{ href: '/rapport', libelle: 'Rapport' },
+		{ href: '/temps', libelle: 'Gestion des temps' },
 		{ href: '/clients', libelle: 'Clients' },
 		{ href: '/reglages', libelle: 'Réglages' }
 	];
@@ -56,7 +55,7 @@
 	<CreationEspace premier={true} />
 {:else}
 	<header>
-		<a href="/" class="marque">Agrafe</a>
+		<a href="/temps" class="marque">Agrafe</a>
 		{#if espaces.liste.length > 1}
 			<select aria-label="Espace" value={espaces.actifId} onchange={(e) => choisirEspace(e.currentTarget.value)}>
 				{#each espaces.liste as esp (esp.id)}<option value={esp.id}>{esp.nom}</option>{/each}
@@ -64,15 +63,15 @@
 		{:else}
 			<span class="espace-nom">{actif.nom}</span>
 		{/if}
-		{#if chrono.enCours && page.url.pathname !== '/'}
-			<a href="/" class="chrono-mini" aria-label="Chrono en cours, revenir au chrono">● {hms(secondes(chrono.enCours.debut, new Date(chrono.maintenant)))}</a>
+		{#if chrono.enCours && page.url.pathname !== '/temps'}
+			<a href="/temps" class="chrono-mini" aria-label="Chrono en cours, revenir au chrono">● {hms(secondes(chrono.enCours.debut, new Date(chrono.maintenant)))}</a>
 		{/if}
 		<button class="lien" onclick={deconnexion}>Se déconnecter</button>
 	</header>
 
 	<nav aria-label="Menu principal">
 		{#each MENU as m (m.href)}
-			<a href={m.href} aria-current={page.url.pathname === m.href ? 'page' : undefined}>{m.libelle}</a>
+			<a href={m.href} aria-current={page.url.pathname === m.href || page.url.pathname.startsWith(m.href + '/') ? 'page' : undefined}>{m.libelle}</a>
 		{/each}
 	</nav>
 
