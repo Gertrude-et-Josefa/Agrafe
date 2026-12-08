@@ -1,6 +1,6 @@
 {
 	"name": "agrafe",
-	"version": "0.2.3",
+	"version": "0.3.0",
 	"private": true,
 	"type": "module",
 	"imports": {
@@ -9,7 +9,7 @@
 	},
 	"scripts": {
 		"dev": "vite dev",
-		"build": "vite build",
+		"build": "vite build && node scripts/version.js",
 		"preview": "vite preview",
 		"prepare": "svelte-kit sync || echo ''",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./jsconfig.json",

@@ -1,25 +1,29 @@
 <script>
 	import { supabase } from '#lib/supabase.js';
 	import { espaces } from '#lib/espace.svelte.js';
-	import { ref, chargerReferentiel, projetsDuClient, creerProjet, clientsActifs, archiver, supprimer } from '#lib/referentiel.svelte.js';
+	import { ref, chargerReferentiel, projetsDuClient, creerProjet, clientsActifs, archiver, supprimer, entreprisesDuClient, creerEntreprise } from '#lib/referentiel.svelte.js';
 	import { messageErreur } from '#lib/erreurs.js';
 
 	/** @type {any | null} client en cours de modification ({} = nouveau) */
 	let fiche = $state(null);
-	/** @type {'fiche' | 'projets'} */
+	/** @type {'fiche' | 'entreprises' | 'projets'} */
 	let onglet = $state('fiche');
 	let erreur = $state('');
 	let occupe = $state(false);
 	let nouveauProjet = $state('');
+	let nouvelleEntreprise = $state({ nom: '', siret: '' });
 	let recherche = $state('');
 
 	let voirArchives = $state(false);
 	let archives = $derived(ref.clients.filter((c) => c.archived_at));
 	let liste = $derived(
 		clientsActifs().filter((c) =>
-			`${c.nom} ${c.entreprise ?? ''}`.toLowerCase().includes(recherche.trim().toLowerCase())
+			`${c.nom} ${nomsEntreprises(c.id)}`.toLowerCase().includes(recherche.trim().toLowerCase())
 		)
 	);
+
+	/** @param {string} clientId */
+	const nomsEntreprises = (clientId) => entreprisesDuClient(clientId).map((e) => e.nom).join(', ');
 
 	/** @param {any} c */
 	function ouvrir(c) {
@@ -46,9 +50,10 @@
 		}
 		occupe = true;
 		erreur = '';
+		const nouveau = !fiche.id;
+		const entreprise = nouveau ? fiche.entreprise?.trim() : '';
 		const valeurs = {
 			nom: fiche.nom.trim(),
-			entreprise: fiche.entreprise?.trim() || null,
 			adresse: fiche.adresse?.trim() || null,
 			distance_ar_km: fiche.distance_ar_km === '' ? null : Number(fiche.distance_ar_km),
 			taux_horaire: fiche.taux_horaire === '' ? null : Number(fiche.taux_horaire),
@@ -62,6 +67,14 @@
 		if (error) {
 			erreur = messageErreur(error);
 			return false;
+		}
+		// À la création, l'entreprise saisie devient la première entreprise du client
+		if (entreprise) {
+			try {
+				await creerEntreprise(data.id, entreprise, { adresse: valeurs.adresse });
+			} catch (e) {
+				erreur = messageErreur(e);
+			}
 		}
 		await chargerReferentiel(espaces.actifId);
 		fiche = { ...data, distance_ar_km: data.distance_ar_km ?? '', taux_horaire: data.taux_horaire ?? '' };
@@ -99,12 +112,27 @@
 		});
 	}
 
+	async function ajouterEntreprise() {
+		if (!nouvelleEntreprise.nom.trim() || !fiche?.id) return;
+		await agir(async () => {
+			await creerEntreprise(fiche.id, nouvelleEntreprise.nom, { siret: nouvelleEntreprise.siret });
+			nouvelleEntreprise = { nom: '', siret: '' };
+		});
+	}
+
+	/** @param {any} e */
+	function supprimerEntreprise(e) {
+		if (!confirm(`Supprimer l'entreprise « ${e.nom} » ? Elle part dans la corbeille pendant 30 jours.`)) return;
+		agir(() => supprimer('entreprises', e.id));
+	}
+
 	/** @param {any} p */
 	function supprimerProjet(p) {
 		if (!confirm(`Supprimer le projet « #${p.nom} » ? Il part dans la corbeille pendant 30 jours.`)) return;
 		agir(() => supprimer('projets', p.id));
 	}
 
+	let entreprisesArchivees = $derived(fiche?.id ? ref.entreprises.filter((e) => e.client_id === fiche.id && e.archived_at) : []);
 	let projetsArchives = $derived(fiche?.id ? ref.projets.filter((p) => p.client_id === fiche.id && p.archived_at) : []);
 </script>
 
@@ -126,7 +154,7 @@
 			<li>
 				<button onclick={() => ouvrir(c)}>
 					<strong>{c.nom}</strong>
-					{#if c.entreprise}<span>{c.entreprise}</span>{/if}
+					{#if nomsEntreprises(c.id)}<span>{nomsEntreprises(c.id)}</span>{/if}
 					<span class="droite">
 						{projetsDuClient(c.id).length} projet{projetsDuClient(c.id).length > 1 ? 's' : ''}
 						{#if c.distance_ar_km}· {c.distance_ar_km} km A/R{/if}
@@ -161,6 +189,11 @@
 			{#if fiche}
 				<div class="onglets" role="tablist" aria-label="Fiche client">
 					<button type="button" role="tab" aria-selected={onglet === 'fiche'} onclick={() => (onglet = 'fiche')}>Fiche</button>
+					{#if fiche.id}
+						<button type="button" role="tab" aria-selected={onglet === 'entreprises'} onclick={() => (onglet = 'entreprises')}>
+							Entreprises <span class="compte">{entreprisesDuClient(fiche.id).length}</span>
+						</button>
+					{/if}
 					<button type="button" role="tab" aria-selected={onglet === 'projets'} onclick={() => (onglet = 'projets')}>
 						Projets <span class="compte">{fiche.id ? projetsDuClient(fiche.id).length : 0}</span>
 					</button>
@@ -171,8 +204,10 @@
 				<label for="c-nom">Nom du client</label>
 				<input id="c-nom" bind:value={fiche.nom} required />
 
-				<label for="c-entreprise">Entreprise</label>
-				<input id="c-entreprise" bind:value={fiche.entreprise} />
+				{#if !fiche.id}
+					<label for="c-entreprise">Entreprise</label>
+					<input id="c-entreprise" bind:value={fiche.entreprise} />
+				{/if}
 
 				<label for="c-adresse">Adresse</label>
 				<input id="c-adresse" bind:value={fiche.adresse} />
@@ -207,6 +242,42 @@
 					<button type="submit" class="bouton" disabled={occupe}>Enregistrer</button>
 				</div>
 			</form>
+			{:else if onglet === 'entreprises'}
+				<ul class="projets">
+					{#each entreprisesDuClient(fiche.id) as e (e.id)}
+						<li>
+							<span>{e.nom}{#if e.siret} <span class="doux">· {e.siret}</span>{/if}</span>
+							<button class="lien" onclick={() => agir(() => archiver('entreprises', e.id))}>Archiver</button>
+						</li>
+					{:else}
+						<li class="vide">Aucune entreprise.</li>
+					{/each}
+				</ul>
+				{#if entreprisesArchivees.length}
+					<p class="sous-titre">Archivées</p>
+					<ul class="projets">
+						{#each entreprisesArchivees as e (e.id)}
+							<li>
+								<span class="doux">{e.nom}</span>
+								<span>
+									<button class="lien" onclick={() => agir(() => archiver('entreprises', e.id, false))}>Désarchiver</button>
+									<button class="lien danger" onclick={() => supprimerEntreprise(e)}>Supprimer</button>
+								</span>
+							</li>
+						{/each}
+					</ul>
+				{/if}
+				<form class="ajout-projet ajout-entreprise" onsubmit={(ev) => (ev.preventDefault(), ajouterEntreprise())}>
+					<label for="c-ent-nom" class="visuellement-cache">Nouvelle entreprise</label>
+					<input id="c-ent-nom" bind:value={nouvelleEntreprise.nom} placeholder="Nom de l'entreprise" />
+					<label for="c-ent-siret" class="visuellement-cache">SIRET</label>
+					<input id="c-ent-siret" bind:value={nouvelleEntreprise.siret} placeholder="SIRET" inputmode="numeric" />
+					<button class="bouton secondaire" type="submit" disabled={!nouvelleEntreprise.nom.trim()}>+ Ajouter</button>
+				</form>
+				<div class="actions">
+					<span class="espace"></span>
+					<button type="button" class="bouton secondaire" onclick={() => (fiche = null)}>Fermer</button>
+				</div>
 			{:else}
 				<ul class="projets">
 					{#each projetsDuClient(fiche.id) as p (p.id)}
@@ -389,6 +460,12 @@
 		display: flex;
 		justify-content: space-between;
 		padding: 0.35rem 0;
+	}
+	.ajout-entreprise input:nth-of-type(2) {
+		max-width: 9rem;
+	}
+	.ajout-projet .bouton {
+		white-space: nowrap;
 	}
 	.ajout-projet {
 		display: flex;

@@ -1,6 +1,6 @@
 <script>
 	import { chrono, demarrer, arreter, modifier, basculerEtiquette, confirmer } from '#lib/chrono.svelte.js';
-	import { ref, projetsDuClient, creerProjet, creerClient, creerEtiquette, clientsActifs } from '#lib/referentiel.svelte.js';
+	import { ref, projetsDuClient, creerProjet, creerClient, creerEtiquette, clientsActifs, entreprisesDuClient } from '#lib/referentiel.svelte.js';
 	import ChoixCreation from '#lib/ChoixCreation.svelte';
 	import { secondes, hms, hm, heure } from '#lib/duree.js';
 	import { messageErreur } from '#lib/erreurs.js';
@@ -43,6 +43,15 @@
 			? [...projetsDuClient(chrono.enCours.client_id), ...ref.projets.filter((p) => p.id === chrono.enCours?.projet_id && p.archived_at)]
 			: []
 	);
+	// Entreprise : proposée seulement si le client en a plusieurs
+	let entreprises = $derived(
+		chrono.enCours?.client_id
+			? [...entreprisesDuClient(chrono.enCours.client_id), ...ref.entreprises.filter((e) => e.id === chrono.enCours?.entreprise_id && e.archived_at)]
+			: []
+	);
+	/** En changeant de client, on vide projet (et entreprise si la base la connaît) */
+	const changementClient = (/** @type {string | null} */ id) =>
+		ref.avecEntreprises ? { client_id: id, projet_id: null, entreprise_id: null } : { client_id: id, projet_id: null };
 	let clients = $derived([...clientsActifs(), ...ref.clients.filter((c) => c.id === chrono.enCours?.client_id && c.archived_at)]);
 	// Interrupteur « appel » : coche l'étiquette téléphone (créée au premier usage)
 	let etiquetteTel = $derived(ref.etiquettes.find((e) => /^(t[ée]l[ée]phone|appel)$/i.test(e.nom.trim())));
@@ -140,7 +149,7 @@
 					vide="Choisir…"
 					nouveau="Nouveau client"
 					oncreer={async (nom) => (await creerClient(nom)).id}
-					onchoix={(id) => agir(() => modifier({ client_id: id || null, projet_id: null }))}
+					onchoix={(id) => agir(() => modifier(changementClient(id || null)))}
 				/>
 			</div>
 
@@ -158,6 +167,20 @@
 				/>
 			</div>
 
+			{#if entreprises.length > 1}
+				<div>
+					<label for="chrono-entreprise">Entreprise</label>
+					<select
+						id="chrono-entreprise"
+						value={chrono.enCours.entreprise_id ?? ''}
+						onchange={(e) => agir(() => modifier({ entreprise_id: e.currentTarget.value || null }))}
+					>
+						<option value="">Non précisée</option>
+						{#each entreprises as en (en.id)}<option value={en.id}>{en.nom}</option>{/each}
+					</select>
+				</div>
+			{/if}
+
 			<label class="note">
 				Description
 				<NoteRapide
@@ -165,13 +188,13 @@
 					bind:value={saisieNote}
 					clientId={chrono.enCours.client_id}
 					etiquettes={chrono.etiquettes}
-					onclient={(id) => agir(() => modifier({ client_id: id, projet_id: null }))}
+					onclient={(id) => agir(() => modifier(changementClient(id)))}
 					onprojet={(id) => agir(() => modifier({ projet_id: id }))}
 					onnouveauprojet={projetDepuisNote}
 					onnouveauclient={(nom) =>
 						agir(async () => {
 							const c = await creerClient(nom);
-							await modifier({ client_id: c.id, projet_id: null });
+							await modifier(changementClient(c.id));
 						})}
 					onetiquette={(id) => agir(() => basculerEtiquette(id))}
 					onmodifie={noteModifiee}

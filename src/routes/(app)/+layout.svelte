@@ -4,9 +4,10 @@
 	import { auth, deconnexion } from '#lib/session.svelte.js';
 	import { espaces, espaceActif, chargerEspaces, choisirEspace } from '#lib/espace.svelte.js';
 	import { chargerReferentiel } from '#lib/referentiel.svelte.js';
-	import { chrono, chargerChrono, demarrer, annulerRemplacement } from '#lib/chrono.svelte.js';
+	import { chrono, chargerChrono, demarrer, annulerRemplacement, reprendre } from '#lib/chrono.svelte.js';
 	import { goto } from '$app/navigation';
 	import { secondes, hms } from '#lib/duree.js';
+	import { nomClient } from '#lib/referentiel.svelte.js';
 	import { messageErreur } from '#lib/erreurs.js';
 	import CreationEspace from '#lib/CreationEspace.svelte';
 	import { VERSION } from '#lib/version.js';
@@ -151,6 +152,14 @@
 		{:else if enregistrement.erreur}⚠ Non enregistré
 		{:else}✓ Enregistré{/if}
 	</div>
+
+	{#if chrono.reprise}
+		<div class="annulation" role="alertdialog" aria-label="Reprendre le chrono">
+			Reprendre le chrono {chrono.reprise.client_id ? `de ${nomClient(chrono.reprise.client_id)}` : 'précédent'} ?
+			<button class="lien" onclick={() => reprendre().catch((e) => (erreur = messageErreur(e)))}>Reprendre</button>
+			<button class="lien" onclick={() => (chrono.reprise = null)}>Non</button>
+		</div>
+	{/if}
 
 	{#if chrono.remplace}
 		<div class="annulation" role="status">

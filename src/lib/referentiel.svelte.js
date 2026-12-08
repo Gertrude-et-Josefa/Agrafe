@@ -8,6 +8,9 @@ import { supabase } from '#lib/supabase.js';
 export const ref = $state({
 	/** @type {any[]} */ clients: [],
 	/** @type {any[]} */ projets: [],
+	/** @type {any[]} */ entreprises: [],
+	/** la base connaît-elle les entreprises (migration 6 passée) ? */
+	avecEntreprises: false,
 	/** @type {any[]} */ etiquettes: [],
 	reglages: { arrondi_minutes: 15, objectif_jour_minutes: 180, taux_horaire: null },
 	/** @type {string | null} */ espaceId: null
@@ -16,13 +19,17 @@ export const ref = $state({
 /** @param {string | null} espaceId */
 export async function chargerReferentiel(espaceId) {
 	if (!espaceId) return;
-	const [c, p, e, r] = await Promise.all([
+	const [c, p, e, r, en] = await Promise.all([
 		supabase.from('clients').select('*').eq('espace_id', espaceId).is('deleted_at', null).order('nom'),
 		supabase.from('projets').select('*').eq('espace_id', espaceId).is('deleted_at', null).order('nom'),
 		supabase.from('etiquettes').select('*').eq('espace_id', espaceId).is('deleted_at', null).order('nom'),
-		supabase.from('reglages_temps').select('*').eq('espace_id', espaceId).maybeSingle()
+		supabase.from('reglages_temps').select('*').eq('espace_id', espaceId).maybeSingle(),
+		supabase.from('entreprises').select('*').eq('espace_id', espaceId).is('deleted_at', null).order('nom')
 	]);
 	for (const res of [c, p, e, r]) if (res.error) throw res.error;
+	// Avant la migration 6, la table n'existe pas encore : liste vide
+	ref.entreprises = en.error ? [] : (en.data ?? []);
+	ref.avecEntreprises = !en.error;
 	ref.clients = c.data ?? [];
 	ref.projets = p.data ?? [];
 	ref.etiquettes = e.data ?? [];
@@ -58,9 +65,35 @@ export function projetsDuClient(clientId) {
 	return ref.projets.filter((p) => p.client_id === clientId && actif(p));
 }
 
+/** Entreprises proposées pour un client (non archivées) @param {string | null} clientId */
+export function entreprisesDuClient(clientId) {
+	return ref.entreprises.filter((x) => x.client_id === clientId && actif(x));
+}
+
+/** @param {string | null} id */
+export function nomEntreprise(id) {
+	return ref.entreprises.find((x) => x.id === id)?.nom ?? '';
+}
+
+/**
+ * Crée une entreprise pour un client et l'ajoute à la liste.
+ * @param {string} clientId @param {string} nom @param {{ siret?: string | null, adresse?: string | null }} [infos]
+ */
+export async function creerEntreprise(clientId, nom, infos = {}) {
+	if (!nom.trim()) throw new Error("Le nom de l'entreprise est vide.");
+	const { data, error } = await supabase
+		.from('entreprises')
+		.insert({ espace_id: ref.espaceId, client_id: clientId, nom: nom.trim(), siret: infos.siret?.trim() || null, adresse: infos.adresse ?? null })
+		.select()
+		.single();
+	if (error) throw error;
+	ref.entreprises = [...ref.entreprises, data].sort((a, b) => a.nom.localeCompare(b.nom));
+	return data;
+}
+
 /**
  * Archiver (réversible) ou désarchiver un client, un projet ou une étiquette.
- * @param {'clients' | 'projets' | 'etiquettes'} table @param {string} id @param {boolean} archiver
+ * @param {'clients' | 'projets' | 'etiquettes' | 'entreprises'} table @param {string} id @param {boolean} archiver
  */
 export async function archiver(table, id, archiver = true) {
 	const archived_at = archiver ? new Date().toISOString() : null;
@@ -72,7 +105,7 @@ export async function archiver(table, id, archiver = true) {
 
 /**
  * Supprimer : part dans la corbeille (30 jours), disparaît des listes.
- * @param {'clients' | 'projets' | 'etiquettes'} table @param {string} id
+ * @param {'clients' | 'projets' | 'etiquettes' | 'entreprises'} table @param {string} id
  */
 export async function supprimer(table, id) {
 	const { error } = await supabase.from(table).update({ deleted_at: new Date().toISOString() }).eq('id', id);

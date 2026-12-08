@@ -6,37 +6,11 @@
 	import { messageErreur } from '#lib/erreurs.js';
 	import { VERSION } from '#lib/version.js';
 	import ChampMotDePasse from '#lib/ChampMotDePasse.svelte';
+	import { miseAJour, verifierMiseAJour, installerMiseAJour } from '#lib/miseajour.svelte.js';
 
 	let actif = $derived(espaceActif());
 
-	/** @type {'inconnu' | 'verification' | 'a-jour' | 'disponible' | 'erreur'} */
-	let miseAJour = $state('inconnu');
-
-	async function rechercher() {
-		miseAJour = 'verification';
-		try {
-			// La page publiée charge-t-elle les mêmes fichiers que celle ouverte ?
-			const html = await (await fetch('/', { cache: 'no-store' })).text();
-			const fichiers = [...document.querySelectorAll('script[src], link[href]')]
-				.map((e) => e.getAttribute('src') ?? e.getAttribute('href') ?? '')
-				.filter((f) => f.includes('/_app/immutable/entry/'));
-			miseAJour = fichiers.length && fichiers.every((f) => html.includes(f.split('/').pop() ?? '')) ? 'a-jour' : 'disponible';
-		} catch {
-			miseAJour = 'erreur';
-		}
-	}
-	rechercher();
-
-	async function forcer() {
-		try {
-			const enregistrements = (await navigator.serviceWorker?.getRegistrations()) ?? [];
-			await Promise.all(enregistrements.map((e) => e.update()));
-			if ('caches' in window) await Promise.all((await caches.keys()).map((c) => caches.delete(c)));
-		} catch {
-			// rien à nettoyer
-		}
-		location.reload();
-	}
+	verifierMiseAJour(false);
 
 	// Changer le mot de passe
 	let changement = $state(false);
@@ -84,16 +58,20 @@
 	</div>
 	<div class="ligne">
 		<span>Mise à jour</span>
-		{#if miseAJour === 'verification'}<span class="doux">Vérification…</span>
-		{:else if miseAJour === 'a-jour'}<span class="ok">À jour</span>
-		{:else if miseAJour === 'disponible'}<span class="alerte">Nouvelle version disponible</span>
-		{:else if miseAJour === 'erreur'}<span class="doux">Vérification impossible</span>
+		{#if miseAJour.etat === 'verification'}<span class="doux">Vérification…</span>
+		{:else if miseAJour.etat === 'a-jour'}<span class="ok">À jour</span>
+		{:else if miseAJour.etat === 'disponible'}<span class="alerte">Nouvelle version disponible ({miseAJour.disponible})</span>
+		{:else if miseAJour.etat === 'erreur'}<span class="doux">Vérification impossible pour le moment</span>
 		{:else}<span class="doux">…</span>{/if}
 	</div>
-	<button class="bouton secondaire large" onclick={miseAJour === 'disponible' ? forcer : rechercher}>
-		{miseAJour === 'disponible' ? 'Installer la mise à jour' : 'Rechercher une mise à jour'}
+	<button
+		class="bouton secondaire large"
+		disabled={miseAJour.enCours}
+		onclick={() => (miseAJour.etat === 'disponible' ? installerMiseAJour() : verifierMiseAJour(false))}
+	>
+		{miseAJour.enCours ? 'Mise à jour…' : miseAJour.etat === 'disponible' ? 'Mettre à jour' : 'Rechercher une mise à jour'}
 	</button>
-	<button class="lien centre" onclick={forcer}>Forcer la mise à jour</button>
+	<button class="lien centre" onclick={installerMiseAJour}>Forcer la mise à jour</button>
 </section>
 
 <section class="carte">

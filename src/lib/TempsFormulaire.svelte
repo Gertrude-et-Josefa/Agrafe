@@ -1,6 +1,6 @@
 <script>
 	import { supabase } from '#lib/supabase.js';
-	import { ref, projetsDuClient, creerProjet, creerClient, clientsActifs } from '#lib/referentiel.svelte.js';
+	import { ref, projetsDuClient, creerProjet, creerClient, clientsActifs, entreprisesDuClient } from '#lib/referentiel.svelte.js';
 	import ChoixCreation from '#lib/ChoixCreation.svelte';
 	import NoteRapide from '#lib/NoteRapide.svelte';
 	import EtiquettesChoix from '#lib/EtiquettesChoix.svelte';
@@ -21,6 +21,7 @@
 	let fin = $state(temps?.fin ? versChampDate(temps.fin) : versChampDate(maintenant));
 	let clientId = $state(temps?.client_id ?? '');
 	let projetId = $state(temps?.projet_id ?? '');
+	let entrepriseId = $state(temps?.entreprise_id ?? '');
 	let note = $state(temps?.note ?? '');
 	let facturable = $state(temps?.facturable ?? true);
 	let facture = $state(temps?.facture ?? false);
@@ -49,6 +50,9 @@
 	// Proposés : les actifs, plus la valeur déjà choisie si elle a été archivée depuis
 	let projets = $derived(
 		clientId ? [...projetsDuClient(clientId), ...ref.projets.filter((p) => p.id === projetId && p.archived_at)] : []
+	);
+	let entreprises = $derived(
+		clientId ? [...entreprisesDuClient(clientId), ...ref.entreprises.filter((e) => e.id === entrepriseId && e.archived_at)] : []
 	);
 	let clients = $derived([...clientsActifs(), ...ref.clients.filter((c) => c.id === clientId && c.archived_at)]);
 
@@ -81,6 +85,7 @@
 				fin: f.toISOString(),
 				client_id: clientId || null,
 				projet_id: projetId || null,
+				...(ref.avecEntreprises ? { entreprise_id: entreprises.some((e) => e.id === entrepriseId) ? entrepriseId : null } : {}),
 				note: note.trim() || null,
 				facturable,
 				facture,
@@ -158,7 +163,7 @@
 						vide="Aucun"
 						nouveau="Nouveau client"
 						oncreer={async (nom) => (await creerClient(nom)).id}
-						onchoix={() => (projetId = '')}
+						onchoix={() => ((projetId = ''), (entrepriseId = ''))}
 					/>
 				</div>
 				<div>
@@ -174,6 +179,14 @@
 					/>
 				</div>
 			</div>
+
+			{#if entreprises.length > 1}
+				<label for="t-entreprise">Entreprise</label>
+				<select id="t-entreprise" bind:value={entrepriseId}>
+					<option value="">Non précisée</option>
+					{#each entreprises as en (en.id)}<option value={en.id}>{en.nom}</option>{/each}
+				</select>
+			{/if}
 
 			<label for="t-note">Description</label>
 			<NoteRapide

@@ -13,8 +13,31 @@ export const chrono = $state({
 	/** demande de placer le curseur dans la description (démarrage depuis le bouton +) */
 	saisie: false,
 	/** chrono arrêté automatiquement par le démarrage d'un nouveau (pour pouvoir annuler) */
-	/** @type {{ id: string, nouveau: string, espaceId: string } | null} */ remplace: null
+	/** @type {{ id: string, nouveau: string, espaceId: string } | null} */ remplace: null,
+	/** chrono interrompu, à proposer de reprendre quand on arrêtera celui qui l'a remplacé */
+	/** @type {{ pour: string, espaceId: string, client_id: string | null, projet_id: string | null, entreprise_id?: string | null, note: string | null, etiquettes: string[] } | null} */
+	interrompu: lireInterrompu(),
+	/** proposition affichée : reprendre le chrono interrompu */
+	/** @type {any | null} */ reprise: null
 });
+
+function lireInterrompu() {
+	try {
+		return JSON.parse(localStorage.getItem('agrafe.interrompu') ?? 'null');
+	} catch {
+		return null;
+	}
+}
+/** @param {any} v */
+function garderInterrompu(v) {
+	chrono.interrompu = v;
+	try {
+		if (v) localStorage.setItem('agrafe.interrompu', JSON.stringify(v));
+		else localStorage.removeItem('agrafe.interrompu');
+	} catch {
+		// stockage indisponible : la proposition ne survivra pas à un rechargement
+	}
+}
 
 let minuteur = null;
 function demarrerHorloge() {
@@ -46,6 +69,16 @@ export async function chargerChrono(espaceId) {
 /** @param {string} espaceId @param {{client_id?: string|null, projet_id?: string|null, note?: string|null}} [valeurs] */
 export async function demarrer(espaceId, valeurs = {}) {
 	const precedent = chrono.enCours?.id ?? null;
+	const avant = chrono.enCours
+		? {
+				espaceId,
+				client_id: chrono.enCours.client_id ?? null,
+				projet_id: chrono.enCours.projet_id ?? null,
+				...('entreprise_id' in chrono.enCours ? { entreprise_id: chrono.enCours.entreprise_id ?? null } : {}),
+				note: chrono.enCours.note ?? null,
+				etiquettes: [...chrono.etiquettes]
+			}
+		: null;
 	const { error } = await supabase.rpc('demarrer_chrono', {
 		p_espace: espaceId,
 		p_client: valeurs.client_id ?? null,
@@ -56,6 +89,7 @@ export async function demarrer(espaceId, valeurs = {}) {
 	await chargerChrono(espaceId);
 	chrono.version++;
 	chrono.remplace = precedent && chrono.enCours ? { id: precedent, nouveau: chrono.enCours.id, espaceId } : null;
+	if (avant && chrono.enCours) garderInterrompu({ ...avant, pour: chrono.enCours.id });
 }
 
 /** Annule le remplacement : le nouveau chrono part à la corbeille, le précédent repart. */
@@ -63,6 +97,7 @@ export async function annulerRemplacement() {
 	const r = chrono.remplace;
 	if (!r) return;
 	chrono.remplace = null;
+	garderInterrompu(null);
 	const a = await supabase.from('temps').update({ deleted_at: new Date().toISOString() }).eq('id', r.nouveau);
 	if (a.error) throw a.error;
 	const b = await supabase.from('temps').update({ fin: null }).eq('id', r.id);
@@ -77,9 +112,26 @@ export async function arreter(a) {
 	const fin = a ?? new Date();
 	const { error } = await supabase.from('temps').update({ fin: fin.toISOString() }).eq('id', chrono.enCours.id);
 	if (error) throw error;
+	const id = chrono.enCours.id;
 	chrono.enCours = null;
 	chrono.etiquettes = [];
 	chrono.version++;
+	// Ce chrono en avait interrompu un autre : on propose de le reprendre
+	if (chrono.interrompu?.pour === id) {
+		chrono.reprise = chrono.interrompu;
+		garderInterrompu(null);
+	}
+}
+
+/** Reprend le chrono interrompu : nouveau temps avec le même client, projet, description et étiquettes. */
+export async function reprendre() {
+	const r = chrono.reprise;
+	chrono.reprise = null;
+	if (!r) return;
+	await demarrer(r.espaceId, r);
+	chrono.remplace = null;
+	if (r.entreprise_id) await modifier({ entreprise_id: r.entreprise_id });
+	for (const e of r.etiquettes ?? []) if (!chrono.etiquettes.includes(e)) await basculerEtiquette(e);
 }
 
 /** Met à jour le chrono en cours (client, projet, note…). @param {Record<string, any>} champs */

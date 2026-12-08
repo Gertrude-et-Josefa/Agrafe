@@ -3,6 +3,8 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { auth } from '#lib/session.svelte.js';
+	import { miseAJour, surveillerMisesAJour } from '#lib/miseajour.svelte.js';
+	import FenetreMiseAJour from '#lib/FenetreMiseAJour.svelte';
 
 	/** @type {{children: import('svelte').Snippet}} */
 	let { children } = $props();
@@ -12,6 +14,8 @@
 
 	// Rend l'application installable (Dock sur Mac, écran d'accueil sur téléphone)
 	if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+
+	surveillerMisesAJour();
 
 	$effect(() => {
 		if (!auth.pret) return;
@@ -25,6 +29,10 @@
 		}
 	});
 </script>
+
+{#if miseAJour.disponible && !miseAJour.reportee && !PAGES_PUBLIQUES.includes(page.url.pathname)}
+	<FenetreMiseAJour />
+{/if}
 
 {#if auth.pret}
 	{@render children()}

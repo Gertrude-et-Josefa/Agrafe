@@ -5,7 +5,7 @@
 	const MENTION = 'Application Agrafe créée et éditée par Gertrude & Josefa';
 	import { supabase } from '#lib/supabase.js';
 	import { espaces, espaceActif } from '#lib/espace.svelte.js';
-	import { ref, nomClient, nomProjet, projetsDuClient } from '#lib/referentiel.svelte.js';
+	import { ref, nomClient, nomProjet, projetsDuClient, nomEntreprise } from '#lib/referentiel.svelte.js';
 	import { secondes, minutesArrondies, hm, heure, jour, decimales, versChampJour } from '#lib/duree.js';
 	import { messageErreur } from '#lib/erreurs.js';
 
@@ -139,10 +139,11 @@
 			const cle = t.client_id ?? '';
 			if (!m.has(cle)) {
 				const c = ref.clients.find((x) => x.id === t.client_id);
-				m.set(cle, { nom: c?.nom ?? 'Sans client', minutes: 0, facturables: 0, etiquettes: new Map(), taux: c?.taux_horaire ?? ref.reglages.taux_horaire });
+				m.set(cle, { nom: c?.nom ?? 'Sans client', minutes: 0, facturables: 0, etiquettes: new Map(), taux: c?.taux_horaire ?? ref.reglages.taux_horaire, distance: Number(c?.distance_ar_km || 0), deplacements: 0 });
 			}
 			const ligne = m.get(cle);
 			ligne.minutes += minutes(t);
+			if ((t.temps_etiquettes ?? []).some((x) => ref.etiquettes.find((e) => e.id === x.etiquette_id)?.compte_deplacement)) ligne.deplacements += 1;
 			if (t.facturable) ligne.facturables += minutes(t);
 			for (const { etiquette_id } of t.temps_etiquettes ?? []) {
 				const nom = ref.etiquettes.find((e) => e.id === etiquette_id)?.nom;
@@ -154,6 +155,8 @@
 
 	/** Sur le PDF, la colonne Statut n'apparaît que si les temps n'ont pas tous le même statut */
 	let statutsVaries = $derived(new Set(temps.map((t) => `${t.facturable}${t.facture}${t.paye}`)).size > 1);
+
+	let avecDeplacements = $derived(parClient.some((l) => l.deplacements > 0));
 
 	let avecTaux = $derived(parClient.some((l) => l.taux));
 
@@ -242,7 +245,7 @@
 	/** Export tableur (CSV lisible par Excel) */
 	function exporterCSV() {
 		const lignes = [
-			['Date', 'Début', 'Fin', 'Client', 'Projet', 'Description', 'Étiquettes', 'Durée (h)', 'Facturable', 'Facturé', 'Payé']
+			['Date', 'Début', 'Fin', 'Client', 'Entreprise', 'Projet', 'Description', 'Étiquettes', 'Durée (h)', 'Facturable', 'Facturé', 'Payé']
 		];
 		for (const t of temps) {
 			lignes.push([
@@ -250,6 +253,7 @@
 				heure(t.debut),
 				heure(t.fin),
 				nomClient(t.client_id),
+				nomEntreprise(t.entreprise_id),
 				nomProjet(t.projet_id),
 				t.note ?? '',
 				etiquettesDe(t).map((e) => e.nom).join(', '),
@@ -358,6 +362,7 @@
 			<tr>
 				<th scope="col">Client</th>
 				{#if parClient.length > 1}<th scope="col">Heures</th>{/if}
+				{#if avecDeplacements}<th scope="col" class="no-print">Déplacements</th>{/if}
 				<th scope="col">Étiquettes</th>
 				{#if avecTaux}<th scope="col" class="no-print">Montant estimé</th>{/if}
 			</tr>
@@ -367,6 +372,11 @@
 				<tr>
 					<td>{l.nom}</td>
 					{#if parClient.length > 1}<td class="nombre">{hm(l.minutes)}</td>{/if}
+					{#if avecDeplacements}
+						<td class="nombre no-print">
+							{#if l.deplacements}{l.deplacements} × {l.distance.toLocaleString('fr-FR')} km = {(l.deplacements * l.distance).toLocaleString('fr-FR')} km{/if}
+						</td>
+					{/if}
 					<td>{listeEtiquettes(l.etiquettes)}</td>
 					{#if avecTaux}<td class="nombre no-print">{l.taux ? `${((l.facturables / 60) * l.taux).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })}` : '–'}</td>{/if}
 				</tr>
@@ -423,7 +433,9 @@
 					<td class="no-print"><input type="checkbox" checked={selection.has(t.id)} onchange={() => basculer(t.id)} aria-label="Cocher ce temps" /></td>
 					<td>{jour(t.debut)}</td>
 					<td class="nombre">{heure(t.debut)}–{heure(t.fin)}</td>
-					{#if !clientId}<td>{nomClient(t.client_id)}</td>{/if}
+					{#if !clientId}
+						<td>{nomClient(t.client_id)}{#if nomEntreprise(t.entreprise_id)}<span class="etiq">{nomEntreprise(t.entreprise_id)}</span>{/if}</td>
+					{/if}
 					<td>{nomProjet(t.projet_id) ? `#${nomProjet(t.projet_id)}` : ''}</td>
 					<td>
 						{t.note ?? ''}
