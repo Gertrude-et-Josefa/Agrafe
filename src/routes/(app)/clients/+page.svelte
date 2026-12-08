@@ -1,7 +1,7 @@
 <script>
 	import { supabase } from '#lib/supabase.js';
 	import { espaces } from '#lib/espace.svelte.js';
-	import { ref, chargerReferentiel, projetsDuClient, creerProjet } from '#lib/referentiel.svelte.js';
+	import { ref, chargerReferentiel, projetsDuClient, creerProjet, clientsActifs, archiver, supprimer } from '#lib/referentiel.svelte.js';
 	import { messageErreur } from '#lib/erreurs.js';
 
 	/** @type {any | null} client en cours de modification ({} = nouveau) */
@@ -13,8 +13,10 @@
 	let nouveauProjet = $state('');
 	let recherche = $state('');
 
+	let voirArchives = $state(false);
+	let archives = $derived(ref.clients.filter((c) => c.archived_at));
 	let liste = $derived(
-		ref.clients.filter((c) =>
+		clientsActifs().filter((c) =>
 			`${c.nom} ${c.entreprise ?? ''}`.toLowerCase().includes(recherche.trim().toLowerCase())
 		)
 	);
@@ -65,22 +67,32 @@
 		}
 	}
 
-	/** @param {string} id */
-	async function archiverProjet(id) {
-		const { error } = await supabase.from('projets').update({ deleted_at: new Date().toISOString() }).eq('id', id);
-		if (error) erreur = messageErreur(error);
-		else ref.projets = ref.projets.filter((p) => p.id !== id);
+	/** @param {() => Promise<any>} action */
+	async function agir(action) {
+		erreur = '';
+		try {
+			await action();
+		} catch (e) {
+			erreur = messageErreur(e);
+		}
 	}
 
-	async function archiverClient() {
-		const { error } = await supabase.from('clients').update({ deleted_at: new Date().toISOString() }).eq('id', fiche.id);
-		if (error) {
-			erreur = messageErreur(error);
-			return;
-		}
-		fiche = null;
-		await chargerReferentiel(espaces.actifId);
+	/** @param {any} c */
+	function supprimerClient(c) {
+		if (!confirm(`Supprimer « ${c.nom} » ? Il part dans la corbeille pendant 30 jours.`)) return;
+		agir(async () => {
+			await supprimer('clients', c.id);
+			if (fiche?.id === c.id) fiche = null;
+		});
 	}
+
+	/** @param {any} p */
+	function supprimerProjet(p) {
+		if (!confirm(`Supprimer le projet « #${p.nom} » ? Il part dans la corbeille pendant 30 jours.`)) return;
+		agir(() => supprimer('projets', p.id));
+	}
+
+	let projetsArchives = $derived(fiche?.id ? ref.projets.filter((p) => p.client_id === fiche.id && p.archived_at) : []);
 </script>
 
 <div class="entete">
@@ -88,12 +100,12 @@
 	<button class="bouton" onclick={() => ouvrir(null)}>+ Nouveau client</button>
 </div>
 
-{#if ref.clients.length > 5}
+{#if clientsActifs().length > 5}
 	<label for="recherche" class="visuellement-cache">Rechercher un client</label>
 	<input id="recherche" type="search" bind:value={recherche} placeholder="Rechercher un client" />
 {/if}
 
-{#if ref.clients.length === 0}
+{#if liste.length === 0 && !recherche}
 	<p class="vide">Aucun client.</p>
 {:else}
 	<ul class="liste">
@@ -110,6 +122,23 @@
 			</li>
 		{/each}
 	</ul>
+{/if}
+
+{#if archives.length}
+	<button class="lien voir-archives" onclick={() => (voirArchives = !voirArchives)}>
+		{voirArchives ? 'Masquer' : 'Voir'} les clients archivés ({archives.length})
+	</button>
+	{#if voirArchives}
+		<ul class="liste archives">
+			{#each archives as c (c.id)}
+				<li class="ligne-archive">
+					<span>{c.nom}</span>
+					<button class="lien" onclick={() => agir(() => archiver('clients', c.id, false))}>Désarchiver</button>
+					<button class="lien danger" onclick={() => supprimerClient(c)}>Supprimer</button>
+				</li>
+			{/each}
+		</ul>
+	{/if}
 {/if}
 
 {#if fiche}
@@ -152,7 +181,14 @@
 				{#if erreur}<p class="message erreur" role="alert">{erreur}</p>{/if}
 
 				<div class="actions">
-					{#if fiche.id}<button type="button" class="lien" onclick={archiverClient}>Archiver ce client</button>{/if}
+					{#if fiche.id}
+						{#if fiche.archived_at}
+							<button type="button" class="lien" onclick={() => agir(async () => { await archiver('clients', fiche.id, false); fiche.archived_at = null; })}>Désarchiver</button>
+						{:else}
+							<button type="button" class="lien" onclick={() => agir(async () => { await archiver('clients', fiche.id); fiche = null; })}>Archiver</button>
+						{/if}
+						<button type="button" class="lien danger" onclick={() => supprimerClient(fiche)}>Supprimer</button>
+					{/if}
 					<span class="espace"></span>
 					<button type="button" class="bouton secondaire" onclick={() => (fiche = null)}>Fermer</button>
 					<button type="submit" class="bouton" disabled={occupe}>Enregistrer</button>
@@ -161,11 +197,25 @@
 			{:else}
 				<ul class="projets">
 					{#each projetsDuClient(fiche.id) as p (p.id)}
-						<li><span>#{p.nom}</span> <button class="lien" onclick={() => archiverProjet(p.id)}>Archiver</button></li>
+						<li><span>#{p.nom}</span> <button class="lien" onclick={() => agir(() => archiver('projets', p.id))}>Archiver</button></li>
 					{:else}
 						<li class="vide">Aucun projet.</li>
 					{/each}
 				</ul>
+				{#if projetsArchives.length}
+					<p class="sous-titre">Archivés</p>
+					<ul class="projets">
+						{#each projetsArchives as p (p.id)}
+							<li>
+								<span class="doux">#{p.nom}</span>
+								<span>
+									<button class="lien" onclick={() => agir(() => archiver('projets', p.id, false))}>Désarchiver</button>
+									<button class="lien danger" onclick={() => supprimerProjet(p)}>Supprimer</button>
+								</span>
+							</li>
+						{/each}
+					</ul>
+				{/if}
 				<form class="ajout-projet" onsubmit={(e) => (e.preventDefault(), ajouterProjet())}>
 					<label for="c-projet" class="visuellement-cache">Nouveau projet</label>
 					<input id="c-projet" bind:value={nouveauProjet} placeholder="#nouveau projet" />
@@ -181,6 +231,33 @@
 {/if}
 
 <style>
+	.voir-archives {
+		margin-top: 1rem;
+		font-size: 0.9rem;
+		color: var(--texte-doux);
+	}
+	.ligne-archive {
+		display: flex;
+		gap: 1rem;
+		align-items: center;
+		padding: 0.7rem 1rem;
+		color: var(--texte-doux);
+	}
+	.ligne-archive span {
+		margin-right: auto;
+	}
+	.danger {
+		color: var(--erreur);
+	}
+	.sous-titre {
+		margin: 1rem 0 0.25rem;
+		font-size: 0.85rem;
+		font-weight: 600;
+		color: var(--texte-doux);
+	}
+	.doux {
+		color: var(--texte-doux);
+	}
 	.onglets {
 		display: flex;
 		gap: 0.25rem;

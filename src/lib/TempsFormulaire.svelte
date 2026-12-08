@@ -1,6 +1,6 @@
 <script>
 	import { supabase } from '#lib/supabase.js';
-	import { ref, projetsDuClient, creerProjet, creerClient } from '#lib/referentiel.svelte.js';
+	import { ref, projetsDuClient, creerProjet, creerClient, clientsActifs } from '#lib/referentiel.svelte.js';
 	import ChoixCreation from '#lib/ChoixCreation.svelte';
 	import NoteRapide from '#lib/NoteRapide.svelte';
 	import EtiquettesChoix from '#lib/EtiquettesChoix.svelte';
@@ -46,7 +46,11 @@
 		else debut = versChampDate(new Date(new Date(fin).getTime() - m * 60_000));
 	}
 
-	let projets = $derived(clientId ? projetsDuClient(clientId) : []);
+	// Proposés : les actifs, plus la valeur déjà choisie si elle a été archivée depuis
+	let projets = $derived(
+		clientId ? [...projetsDuClient(clientId), ...ref.projets.filter((p) => p.id === projetId && p.archived_at)] : []
+	);
+	let clients = $derived([...clientsActifs(), ...ref.clients.filter((c) => c.id === clientId && c.archived_at)]);
 
 	$effect(() => {
 		if (!facturable) {
@@ -150,7 +154,7 @@
 					<ChoixCreation
 						id="t-client"
 						bind:value={clientId}
-						options={ref.clients.map((c) => ({ id: c.id, libelle: c.nom }))}
+						options={clients.map((c) => ({ id: c.id, libelle: c.nom }))}
 						vide="Aucun"
 						nouveau="Nouveau client"
 						oncreer={async (nom) => (await creerClient(nom)).id}

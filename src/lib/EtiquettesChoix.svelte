@@ -1,6 +1,6 @@
 <script>
 	import { tick } from 'svelte';
-	import { ref, creerEtiquette } from '#lib/referentiel.svelte.js';
+	import { ref, creerEtiquette, archiver } from '#lib/referentiel.svelte.js';
 	import { messageErreur } from '#lib/erreurs.js';
 
 	/**
@@ -27,6 +27,7 @@
 		erreur = '';
 		try {
 			const existante = ref.etiquettes.find((e) => e.nom.toLowerCase() === n.toLowerCase());
+			if (existante?.archived_at) await archiver('etiquettes', existante.id, false);
 			const e = existante ?? (await creerEtiquette(n));
 			if (!selection.includes(e.id)) await onbascule(e.id);
 			nom = '';
@@ -49,7 +50,7 @@
 </script>
 
 <div class="etiquettes" role="group" aria-label="Étiquettes">
-	{#each ref.etiquettes.filter((e) => e.id !== exclure) as et (et.id)}
+	{#each ref.etiquettes.filter((e) => e.id !== exclure && (!e.archived_at || selection.includes(e.id))) as et (et.id)}
 		<button type="button" class="etiquette" aria-pressed={selection.includes(et.id)} onclick={() => onbascule(et.id)}>
 			{selection.includes(et.id) ? '✓ ' : ''}{et.nom}
 		</button>

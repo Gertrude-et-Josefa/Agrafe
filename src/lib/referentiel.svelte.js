@@ -1,7 +1,8 @@
 import { supabase } from '#lib/supabase.js';
 
 /**
- * Clients, projets, étiquettes et réglages de l'espace actif,
+ * Clients, projets, étiquettes et réglages de l'espace actif (archivés compris,
+ * pour garder leur nom sur les temps passés ; seuls les actifs sont proposés),
  * chargés une fois et partagés par toutes les pages.
  */
 export const ref = $state({
@@ -39,9 +40,44 @@ export function nomProjet(id) {
 	return ref.projets.find((p) => p.id === id)?.nom ?? '';
 }
 
-/** @param {string | null} clientId */
+/** @param {{ archived_at?: string | null }} x */
+export const actif = (x) => !x.archived_at;
+
+/** Clients proposés à la saisie (non archivés) */
+export function clientsActifs() {
+	return ref.clients.filter(actif);
+}
+
+/** Étiquettes proposées à la saisie (non archivées) */
+export function etiquettesActives() {
+	return ref.etiquettes.filter(actif);
+}
+
+/** Projets proposés pour un client (non archivés) @param {string | null} clientId */
 export function projetsDuClient(clientId) {
-	return ref.projets.filter((p) => p.client_id === clientId);
+	return ref.projets.filter((p) => p.client_id === clientId && actif(p));
+}
+
+/**
+ * Archiver (réversible) ou désarchiver un client, un projet ou une étiquette.
+ * @param {'clients' | 'projets' | 'etiquettes'} table @param {string} id @param {boolean} archiver
+ */
+export async function archiver(table, id, archiver = true) {
+	const archived_at = archiver ? new Date().toISOString() : null;
+	const { error } = await supabase.from(table).update({ archived_at }).eq('id', id);
+	if (error) throw error;
+	const ligne = ref[table].find((x) => x.id === id);
+	if (ligne) ligne.archived_at = archived_at;
+}
+
+/**
+ * Supprimer : part dans la corbeille (30 jours), disparaît des listes.
+ * @param {'clients' | 'projets' | 'etiquettes'} table @param {string} id
+ */
+export async function supprimer(table, id) {
+	const { error } = await supabase.from(table).update({ deleted_at: new Date().toISOString() }).eq('id', id);
+	if (error) throw error;
+	ref[table] = ref[table].filter((x) => x.id !== id);
 }
 
 /**

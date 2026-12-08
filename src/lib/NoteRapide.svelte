@@ -1,6 +1,6 @@
 <script>
 	import { tick } from 'svelte';
-	import { ref, projetsDuClient, creerEtiquette } from '#lib/referentiel.svelte.js';
+	import { ref, projetsDuClient, creerEtiquette, clientsActifs, etiquettesActives } from '#lib/referentiel.svelte.js';
 
 	/**
 	 * Champ de note avec raccourcis :
@@ -65,7 +65,7 @@
 		const garde = (nom) => !q || sansAccent(nom).includes(q);
 		if (jeton.signe === '@') {
 			/** @type {Proposition[]} */
-			const liste = ref.clients.filter((c) => garde(c.nom)).slice(0, 8).map((c) => ({ type: 'client', id: c.id, libelle: '@' + c.nom }));
+			const liste = clientsActifs().filter((c) => garde(c.nom)).slice(0, 8).map((c) => ({ type: 'client', id: c.id, libelle: '@' + c.nom }));
 			const nom = jeton.requete.trim();
 			if (onnouveauclient && nom && !ref.clients.some((c) => sansAccent(c.nom) === q)) {
 				liste.push({ type: 'nouveauclient', nom, libelle: `Créer le client @${nom}` });
@@ -86,7 +86,7 @@
 			return liste;
 		}
 		/** @type {Proposition[]} */
-		const liste = ref.etiquettes
+		const liste = etiquettesActives()
 			.filter((e) => garde(e.nom))
 			.slice(0, 8)
 			.map((e) => ({ type: 'etiquette', id: e.id, libelle: (etiquettes.includes(e.id) ? '✓ +' : '+') + e.nom }));

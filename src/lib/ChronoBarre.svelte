@@ -1,6 +1,6 @@
 <script>
 	import { chrono, demarrer, arreter, modifier, basculerEtiquette, confirmer } from '#lib/chrono.svelte.js';
-	import { ref, projetsDuClient, creerProjet, creerClient, creerEtiquette } from '#lib/referentiel.svelte.js';
+	import { ref, projetsDuClient, creerProjet, creerClient, creerEtiquette, clientsActifs } from '#lib/referentiel.svelte.js';
 	import ChoixCreation from '#lib/ChoixCreation.svelte';
 	import { secondes, hms, hm, heure } from '#lib/duree.js';
 	import { messageErreur } from '#lib/erreurs.js';
@@ -34,7 +34,12 @@
 	}
 
 	let ecoule = $derived(chrono.enCours ? secondes(chrono.enCours.debut, new Date(chrono.maintenant)) : 0);
-	let projets = $derived(chrono.enCours?.client_id ? projetsDuClient(chrono.enCours.client_id) : []);
+	let projets = $derived(
+		chrono.enCours?.client_id
+			? [...projetsDuClient(chrono.enCours.client_id), ...ref.projets.filter((p) => p.id === chrono.enCours?.projet_id && p.archived_at)]
+			: []
+	);
+	let clients = $derived([...clientsActifs(), ...ref.clients.filter((c) => c.id === chrono.enCours?.client_id && c.archived_at)]);
 	// Interrupteur « appel » : coche l'étiquette téléphone (créée au premier usage)
 	let etiquetteTel = $derived(ref.etiquettes.find((e) => /^(t[ée]l[ée]phone|appel)$/i.test(e.nom.trim())));
 	let estAppel = $derived(!!etiquetteTel && chrono.etiquettes.includes(etiquetteTel.id));
@@ -110,7 +115,7 @@
 				<ChoixCreation
 					id="chrono-client"
 					value={chrono.enCours.client_id ?? ''}
-					options={ref.clients.map((c) => ({ id: c.id, libelle: c.nom }))}
+					options={clients.map((c) => ({ id: c.id, libelle: c.nom }))}
 					vide="Choisir…"
 					nouveau="Nouveau client"
 					oncreer={async (nom) => (await creerClient(nom)).id}
@@ -246,8 +251,8 @@
 		transition: transform 0.15s ease;
 	}
 	.interrupteur[aria-checked='true'] .glissiere {
-		background: var(--citron);
-		border-color: var(--petrole);
+		background: var(--corail);
+		border-color: var(--corail);
 	}
 	.interrupteur[aria-checked='true'] .bouton-rond {
 		transform: translateX(1.1rem);

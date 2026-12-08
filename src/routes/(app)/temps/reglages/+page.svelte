@@ -1,7 +1,7 @@
 <script>
 	import { supabase } from '#lib/supabase.js';
 	import { espaces } from '#lib/espace.svelte.js';
-	import { ref, chargerReferentiel } from '#lib/referentiel.svelte.js';
+	import { ref, chargerReferentiel, archiver, supprimer, etiquettesActives } from '#lib/referentiel.svelte.js';
 	import { messageErreur } from '#lib/erreurs.js';
 
 	let arrondi = $state(15);
@@ -66,12 +66,26 @@
 		else await chargerReferentiel(espaces.actifId);
 	}
 
-	/** @param {string} id */
-	async function archiver(id) {
-		const { error } = await supabase.from('etiquettes').update({ deleted_at: new Date().toISOString() }).eq('id', id);
-		if (error) erreur = messageErreur(error);
-		else await chargerReferentiel(espaces.actifId);
+	/** @param {string} id @param {boolean} [oui] */
+	async function archiverEtiquette(id, oui = true) {
+		try {
+			await archiver('etiquettes', id, oui);
+		} catch (e) {
+			erreur = messageErreur(e);
+		}
 	}
+
+	/** @param {any} et */
+	async function supprimerEtiquette(et) {
+		if (!confirm(`Supprimer l'étiquette « ${et.nom} » ? Elle part dans la corbeille pendant 30 jours.`)) return;
+		try {
+			await supprimer('etiquettes', et.id);
+		} catch (e) {
+			erreur = messageErreur(e);
+		}
+	}
+
+	let archivees = $derived(ref.etiquettes.filter((e) => e.archived_at));
 </script>
 
 <h1>Réglages des temps</h1>
@@ -112,16 +126,29 @@
 <section class="carte">
 	<h2>Étiquettes</h2>
 	<ul class="etiquettes">
-		{#each ref.etiquettes as et (et.id)}
+		{#each etiquettesActives() as et (et.id)}
 			<li>
 				<span>{et.nom}</span>
 				<label class="case"><input type="checkbox" checked={et.compte_deplacement} onchange={() => basculerDeplacement(et)} /> Déplacement</label>
-				<button class="lien" onclick={() => archiver(et.id)}>Archiver</button>
+				<button class="lien" onclick={() => archiverEtiquette(et.id)}>Archiver</button>
+				<button class="lien danger" onclick={() => supprimerEtiquette(et)}>Supprimer</button>
 			</li>
 		{:else}
 			<li class="aide">Aucune étiquette.</li>
 		{/each}
 	</ul>
+	{#if archivees.length}
+		<p class="sous-titre">Archivées</p>
+		<ul class="etiquettes">
+			{#each archivees as et (et.id)}
+				<li>
+					<span class="doux">{et.nom}</span>
+					<button class="lien" onclick={() => archiverEtiquette(et.id, false)}>Désarchiver</button>
+					<button class="lien danger" onclick={() => supprimerEtiquette(et)}>Supprimer</button>
+				</li>
+			{/each}
+		</ul>
+	{/if}
 	<form class="ajout" onsubmit={ajouterEtiquette}>
 		<label for="e-nom" class="visuellement-cache">Nouvelle étiquette</label>
 		<input id="e-nom" bind:value={nomEtiquette} placeholder="Nouvelle étiquette" required />
@@ -133,6 +160,18 @@
 {#if erreur}<p class="message erreur" role="alert">{erreur}</p>{/if}
 
 <style>
+	.danger {
+		color: var(--erreur);
+	}
+	.sous-titre {
+		margin: 1rem 0 0.25rem;
+		font-size: 0.85rem;
+		font-weight: 600;
+		color: var(--texte-doux);
+	}
+	.doux {
+		color: var(--texte-doux);
+	}
 	h1 {
 		margin: 0 0 1rem;
 	}
