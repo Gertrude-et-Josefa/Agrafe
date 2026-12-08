@@ -1,5 +1,5 @@
 <script>
-	import { libelleStatut } from '#lib/statut.js';
+	import StatutTemps from '#lib/StatutTemps.svelte';
 	import { supabase } from '#lib/supabase.js';
 	import { espaces, espaceActif } from '#lib/espace.svelte.js';
 	import { ref, nomClient, nomProjet, projetsDuClient } from '#lib/referentiel.svelte.js';
@@ -174,20 +174,28 @@
 	}
 
 	/** @typedef {{ libelle: string, valeurs: Record<string, boolean> }} Action */
-	/** Premier niveau */
-	const FACTURABLE = /** @type {Action[]} */ ([
-		{ libelle: 'Facturable', valeurs: { facturable: true } },
-		{ libelle: 'Non facturable', valeurs: { facturable: false, facture: false, paye: false } }
-	]);
-	/** Sous-statuts d'un temps facturable (choisir l'un rend le temps facturable) */
-	const FACTURE = /** @type {Action[]} */ ([
-		{ libelle: 'Non facturé', valeurs: { facture: false } },
-		{ libelle: 'Facturé', valeurs: { facturable: true, facture: true } }
-	]);
-	const PAIEMENT = /** @type {Action[]} */ ([
-		{ libelle: 'Non payé', valeurs: { paye: false } },
-		{ libelle: 'Payé', valeurs: { facturable: true, paye: true } }
-	]);
+	/**
+	 * Statut principal, puis sous-statuts d'un temps facturable.
+	 * Choisir « Facturé » ou « Payé » rend aussi le temps facturable.
+	 * @type {{ nom: string, oui: Action, non: Action }[]}
+	 */
+	const GROUPES = [
+		{
+			nom: 'Facturable',
+			oui: { libelle: 'facturables', valeurs: { facturable: true } },
+			non: { libelle: 'non facturables', valeurs: { facturable: false, facture: false, paye: false } }
+		},
+		{
+			nom: 'Facturé',
+			oui: { libelle: 'facturés', valeurs: { facturable: true, facture: true } },
+			non: { libelle: 'non facturés', valeurs: { facture: false } }
+		},
+		{
+			nom: 'Payé',
+			oui: { libelle: 'payés', valeurs: { facturable: true, paye: true } },
+			non: { libelle: 'non payés', valeurs: { paye: false } }
+		}
+	];
 
 	async function appliquer() {
 		if (!confirmation) return;
@@ -199,7 +207,7 @@
 			erreur = messageErreur(error);
 			return;
 		}
-		info = `${ids.length} temps passés en « ${libelle} ».`;
+		info = `${ids.length} temps marqués comme ${libelle}.`;
 		await charger();
 	}
 
@@ -338,18 +346,17 @@
 
 {#if selection.size > 0}
 	<div class="actions-masse no-print" role="group" aria-label="Changer le statut des temps cochés">
-		<span class="compte">{selection.size} coché{selection.size > 1 ? 's' : ''} · {hm(minutesSelection)}</span>
-		<div class="segment" role="group" aria-label="Facturable">
-			{#each FACTURABLE as a (a.libelle)}<button type="button" onclick={() => (confirmation = a)}>{a.libelle}</button>{/each}
-		</div>
-		<span class="fleche" aria-hidden="true">›</span>
-		<div class="sous">
-			<div class="segment" role="group" aria-label="Facture">
-				{#each FACTURE as a (a.libelle)}<button type="button" onclick={() => (confirmation = a)}>{a.libelle}</button>{/each}
-			</div>
-			<div class="segment" role="group" aria-label="Paiement">
-				{#each PAIEMENT as a (a.libelle)}<button type="button" onclick={() => (confirmation = a)}>{a.libelle}</button>{/each}
-			</div>
+		<p class="compte">{selection.size} temps coché{selection.size > 1 ? 's' : ''} · {hm(minutesSelection)}</p>
+		<div class="groupes">
+			{#each GROUPES as g (g.nom)}
+				<div class="groupe">
+					<span class="nom">{g.nom}</span>
+					<div class="segment" role="group" aria-label={g.nom}>
+						<button type="button" onclick={() => (confirmation = g.oui)}>Oui</button>
+						<button type="button" onclick={() => (confirmation = g.non)}>Non</button>
+					</div>
+				</div>
+			{/each}
 		</div>
 	</div>
 {/if}
@@ -386,7 +393,7 @@
 						{#if etiquettesDe(t).length}<span class="etiq">{etiquettesDe(t).map((e) => e.nom).join(', ')}</span>{/if}
 					</td>
 					<td class="nombre">{hm(minutes(t))}</td>
-					<td class="no-print">{libelleStatut(t)}</td>
+					<td class="no-print"><StatutTemps {t} /></td>
 				</tr>
 			{/each}
 		</tbody>
@@ -404,7 +411,7 @@
 {#if confirmation}
 	<div class="fond" role="presentation">
 		<div class="fenetre" role="alertdialog" aria-modal="true" aria-labelledby="titre-conf">
-			<h2 id="titre-conf">Passer {selection.size} temps en « {confirmation.libelle} » ?</h2>
+			<h2 id="titre-conf">Marquer {selection.size} temps comme {confirmation.libelle} ?</h2>
 			<p>Soit {hm(minutesSelection)} au total.</p>
 			<div class="boutons">
 				<button class="bouton secondaire" onclick={() => (confirmation = null)}>Annuler</button>
@@ -569,26 +576,37 @@
 	.actions-masse {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.6rem 0.75rem;
 		align-items: center;
-		padding: 0.75rem;
+		justify-content: space-between;
+		gap: 0.6rem 1.5rem;
+		padding: 0.75rem 1rem;
 		background: var(--accent-clair);
 		border-radius: var(--rayon);
 		margin-bottom: 0.75rem;
 	}
 	.compte {
+		margin: 0;
 		font-weight: 600;
-		margin-right: 0.25rem;
 	}
-	.sous {
+	.groupes {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.6rem;
+		align-items: center;
+		gap: 0.6rem 1.25rem;
 	}
-	.fleche {
-		color: var(--texte-doux);
-		font-size: 1.3rem;
-		line-height: 1;
+	.groupe {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+	}
+	/* Les sous-statuts sont rattachés au statut Facturable */
+	.groupe:nth-child(2) {
+		padding-left: 1.25rem;
+		border-left: 1px solid var(--petrole);
+	}
+	.nom {
+		font-size: 0.9rem;
+		font-weight: 600;
 	}
 	.segment {
 		display: inline-flex;
@@ -600,8 +618,7 @@
 	.segment button {
 		font: inherit;
 		font-size: 0.9rem;
-		font-weight: 600;
-		padding: 0.4rem 0.8rem;
+		padding: 0.3rem 0.75rem;
 		border: 0;
 		background: none;
 		color: var(--petrole);
