@@ -27,15 +27,24 @@
 
 	let pas = $derived(ref.reglages.arrondi_minutes ?? 15);
 
-	/** @param {'mois' | 'precedent'} p */
+	/** @param {'semaine' | 'mois' | 'precedent' | 'annee'} p */
 	function periode(p) {
 		const d = new Date();
-		if (p === 'mois') {
-			du = versChampJour(new Date(d.getFullYear(), d.getMonth(), 1));
-			au = versChampJour(d);
+		const a = d.getFullYear();
+		const m = d.getMonth();
+		if (p === 'semaine') {
+			const lundi = new Date(a, m, d.getDate() - ((d.getDay() + 6) % 7));
+			du = versChampJour(lundi);
+			au = versChampJour(new Date(lundi.getFullYear(), lundi.getMonth(), lundi.getDate() + 6));
+		} else if (p === 'mois') {
+			du = versChampJour(new Date(a, m, 1));
+			au = versChampJour(new Date(a, m + 1, 0));
+		} else if (p === 'precedent') {
+			du = versChampJour(new Date(a, m - 1, 1));
+			au = versChampJour(new Date(a, m, 0));
 		} else {
-			du = versChampJour(new Date(d.getFullYear(), d.getMonth() - 1, 1));
-			au = versChampJour(new Date(d.getFullYear(), d.getMonth(), 0));
+			du = versChampJour(new Date(a, 0, 1));
+			au = versChampJour(new Date(a, 11, 31));
 		}
 	}
 
@@ -209,8 +218,10 @@
 		<input id="f-au" type="date" bind:value={au} />
 	</div>
 	<div class="raccourcis">
+		<button class="lien" onclick={() => periode('semaine')}>Cette semaine</button>
 		<button class="lien" onclick={() => periode('mois')}>Ce mois</button>
 		<button class="lien" onclick={() => periode('precedent')}>Mois dernier</button>
+		<button class="lien" onclick={() => periode('annee')}>Cette année</button>
 	</div>
 	<div>
 		<label for="f-client">Client</label>
@@ -379,7 +390,8 @@
 	}
 	.raccourcis {
 		display: flex;
-		gap: 1rem;
+		flex-wrap: wrap;
+		gap: 0.4rem 1rem;
 		padding-bottom: 0.7rem;
 	}
 	.synthese {
