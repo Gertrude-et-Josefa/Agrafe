@@ -1,7 +1,7 @@
 <script>
 	import { supabase } from '#lib/supabase.js';
 	import { espaces } from '#lib/espace.svelte.js';
-	import { ref, chargerReferentiel, archiver, supprimer, etiquettesActives } from '#lib/referentiel.svelte.js';
+	import { ref, chargerReferentiel, archiver, supprimer, etiquettesActives, etiquetteSpeciale } from '#lib/referentiel.svelte.js';
 	import { messageErreur } from '#lib/erreurs.js';
 
 	let arrondi = $state(15);
@@ -120,8 +120,12 @@
 		{#each etiquettesActives() as et (et.id)}
 			<li>
 				<span>{et.nom}</span>
-				<button class="lien" onclick={() => archiverEtiquette(et.id)}>Archiver</button>
-				<button class="lien danger" onclick={() => supprimerEtiquette(et)}>Supprimer</button>
+				{#if etiquetteSpeciale(et)}
+					<span class="speciale" title="Liée à un interrupteur du chrono">{etiquetteSpeciale(et)}</span>
+				{:else}
+					<button class="lien" onclick={() => archiverEtiquette(et.id)}>Archiver</button>
+					<button class="lien danger" onclick={() => supprimerEtiquette(et)}>Supprimer</button>
+				{/if}
 			</li>
 		{:else}
 			<li class="aide">Aucune étiquette.</li>
@@ -149,6 +153,9 @@
 {#if erreur}<p class="message erreur" role="alert">{erreur}</p>{/if}
 
 <style>
+	.etiquettes li .speciale {
+		flex: none;
+	}
 	.danger {
 		color: var(--erreur);
 	}

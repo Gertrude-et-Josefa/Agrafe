@@ -125,3 +125,10 @@ export async function creerEtiquette(nom, deplacement = false) {
 	ref.etiquettes = [...ref.etiquettes, data].sort((a, b) => a.nom.localeCompare(b.nom));
 	return data;
 }
+
+/** Étiquette liée à l'interrupteur Appel (📞) ou Déplacement (🚗) : ni archivable ni supprimable. @param {any} e */
+export function etiquetteSpeciale(e) {
+	if (/^(t[ée]l[ée]phone|appel)$/i.test(e.nom.trim())) return '📞';
+	if (e.compte_deplacement) return '🚗';
+	return null;
+}

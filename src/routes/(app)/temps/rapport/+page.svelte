@@ -152,23 +152,6 @@
 		return [...m.values()].sort((a, b) => a.nom.localeCompare(b.nom));
 	});
 
-	/** Synthèse par étiquette : nombre de fois et heures */
-	let parEtiquette = $derived.by(() => {
-		/** @type {Map<string, { nom: string, nombre: number, minutes: number }>} */
-		const m = new Map();
-		for (const t of temps) {
-			for (const { etiquette_id } of t.temps_etiquettes ?? []) {
-				const nom = ref.etiquettes.find((e) => e.id === etiquette_id)?.nom;
-				if (!nom) continue;
-				const l = m.get(nom) ?? { nom, nombre: 0, minutes: 0 };
-				l.nombre += 1;
-				l.minutes += minutes(t);
-				m.set(nom, l);
-			}
-		}
-		return [...m.values()].sort((a, b) => a.nom.localeCompare(b.nom));
-	});
-
 	/** Sur le PDF, la colonne Statut n'apparaît que si les temps n'ont pas tous le même statut */
 	let statutsVaries = $derived(new Set(temps.map((t) => `${t.facturable}${t.facture}${t.paye}`)).size > 1);
 
@@ -368,12 +351,12 @@
 	<div><p class="titre">Dont facturable</p><p class="valeur">{hm(totalFacturable)}</p></div>
 </section>
 
-{#if parClient.length > 1}
+{#if parClient.length > 0}
 	<table class="par-client">
 		<caption>Par client</caption>
 		<thead>
 			<tr>
-				<th scope="col">Client</th><th scope="col">Heures</th><th scope="col">Étiquettes</th>
+				<th scope="col">Client</th><th scope="col">Étiquettes</th>
 				{#if avecTaux}<th scope="col" class="no-print">Montant estimé</th>{/if}
 			</tr>
 		</thead>
@@ -381,27 +364,8 @@
 			{#each parClient as l (l.nom)}
 				<tr>
 					<td>{l.nom}</td>
-					<td class="nombre">{hm(l.minutes)}</td>
 					<td>{listeEtiquettes(l.etiquettes)}</td>
 					{#if avecTaux}<td class="nombre no-print">{l.taux ? `${((l.facturables / 60) * l.taux).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })}` : '–'}</td>{/if}
-				</tr>
-			{/each}
-		</tbody>
-	</table>
-{/if}
-
-{#if parEtiquette.length > 0}
-	<table class="par-client">
-		<caption>Par étiquette</caption>
-		<thead>
-			<tr><th scope="col">Étiquette</th><th scope="col">Nombre</th><th scope="col">Heures</th></tr>
-		</thead>
-		<tbody>
-			{#each parEtiquette as l (l.nom)}
-				<tr>
-					<td>{l.nom}</td>
-					<td class="nombre">{l.nombre}</td>
-					<td class="nombre">{hm(l.minutes)}</td>
 				</tr>
 			{/each}
 		</tbody>
