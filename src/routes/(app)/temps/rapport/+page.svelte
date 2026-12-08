@@ -1,4 +1,5 @@
 <script>
+	import { libelleStatut } from '#lib/statut.js';
 	import { supabase } from '#lib/supabase.js';
 	import { espaces, espaceActif } from '#lib/espace.svelte.js';
 	import { ref, nomClient, nomProjet, projetsDuClient } from '#lib/referentiel.svelte.js';
@@ -12,7 +13,7 @@
 	let clientId = $state('');
 	let projetId = $state('');
 	let etiquetteId = $state('');
-	/** @type {'tous' | 'a_facturer' | 'facture' | 'paye' | 'non_facturable'} */
+	/** @type {'tous' | 'a_facturer' | 'facture' | 'non_paye' | 'paye' | 'non_facturable'} */
 	let statut = $state('tous');
 
 	/** @type {any[]} */
@@ -90,7 +91,8 @@
 		if (clientId) requete = requete.eq('client_id', clientId);
 		if (projetId) requete = requete.eq('projet_id', projetId);
 		if (statut === 'a_facturer') requete = requete.eq('facturable', true).eq('facture', false);
-		if (statut === 'facture') requete = requete.eq('facture', true).eq('paye', false);
+		if (statut === 'facture') requete = requete.eq('facture', true);
+		if (statut === 'non_paye') requete = requete.eq('facturable', true).eq('paye', false);
 		if (statut === 'paye') requete = requete.eq('paye', true);
 		if (statut === 'non_facturable') requete = requete.eq('facturable', false);
 		const { data, error } = await requete;
@@ -162,15 +164,21 @@
 		selection = toutCoche ? new Set() : new Set(temps.map((t) => t.id));
 	}
 
-	/** @type {{ libelle: string, valeurs: Record<string, boolean> }[]} */
-	const ACTIONS = [
+	/** @typedef {{ libelle: string, valeurs: Record<string, boolean> }} Action */
+	/** Premier niveau */
+	const FACTURABLE = /** @type {Action[]} */ ([
 		{ libelle: 'Facturable', valeurs: { facturable: true } },
-		{ libelle: 'Non facturable', valeurs: { facturable: false, facture: false, paye: false } },
-		{ libelle: 'Facturé', valeurs: { facturable: true, facture: true } },
-		{ libelle: 'Non facturé', valeurs: { facture: false, paye: false } },
-		{ libelle: 'Payé', valeurs: { facturable: true, facture: true, paye: true } },
-		{ libelle: 'Non payé', valeurs: { paye: false } }
-	];
+		{ libelle: 'Non facturable', valeurs: { facturable: false, facture: false, paye: false } }
+	]);
+	/** Sous-statuts d'un temps facturable (choisir l'un rend le temps facturable) */
+	const FACTURE = /** @type {Action[]} */ ([
+		{ libelle: 'Non facturé', valeurs: { facture: false } },
+		{ libelle: 'Facturé', valeurs: { facturable: true, facture: true } }
+	]);
+	const PAIEMENT = /** @type {Action[]} */ ([
+		{ libelle: 'Non payé', valeurs: { paye: false } },
+		{ libelle: 'Payé', valeurs: { facturable: true, paye: true } }
+	]);
 
 	async function appliquer() {
 		if (!confirmation) return;
@@ -189,7 +197,7 @@
 	/** Export tableur (CSV lisible par Excel) */
 	function exporterCSV() {
 		const lignes = [
-			['Date', 'Début', 'Fin', 'Client', 'Projet', 'Note', 'Étiquettes', 'Durée (h)', 'Facturable', 'Facturé', 'Payé']
+			['Date', 'Début', 'Fin', 'Client', 'Projet', 'Description', 'Étiquettes', 'Durée (h)', 'Facturable', 'Facturé', 'Payé']
 		];
 		for (const t of temps) {
 			lignes.push([
@@ -272,7 +280,8 @@
 		<select id="f-statut" bind:value={statut}>
 			<option value="tous">Tous</option>
 			<option value="a_facturer">À facturer</option>
-			<option value="facture">Facturé, non payé</option>
+			<option value="facture">Facturé</option>
+			<option value="non_paye">Non payé</option>
 			<option value="paye">Payé</option>
 			<option value="non_facturable">Non facturable</option>
 		</select>
@@ -318,10 +327,19 @@
 
 {#if selection.size > 0}
 	<div class="actions-masse no-print" role="group" aria-label="Changer le statut des temps cochés">
-		<span>{selection.size} temps cochés ({hm(minutesSelection)}) :</span>
-		{#each ACTIONS as a (a.libelle)}
-			<button class="bouton secondaire petit" onclick={() => (confirmation = a)}>{a.libelle}</button>
-		{/each}
+		<span class="compte">{selection.size} coché{selection.size > 1 ? 's' : ''} · {hm(minutesSelection)}</span>
+		<div class="segment" role="group" aria-label="Facturable">
+			{#each FACTURABLE as a (a.libelle)}<button type="button" onclick={() => (confirmation = a)}>{a.libelle}</button>{/each}
+		</div>
+		<span class="fleche" aria-hidden="true">›</span>
+		<div class="sous">
+			<div class="segment" role="group" aria-label="Facture">
+				{#each FACTURE as a (a.libelle)}<button type="button" onclick={() => (confirmation = a)}>{a.libelle}</button>{/each}
+			</div>
+			<div class="segment" role="group" aria-label="Paiement">
+				{#each PAIEMENT as a (a.libelle)}<button type="button" onclick={() => (confirmation = a)}>{a.libelle}</button>{/each}
+			</div>
+		</div>
 	</div>
 {/if}
 
@@ -339,7 +357,7 @@
 				<th scope="col">Horaires</th>
 				{#if !clientId}<th scope="col">Client</th>{/if}
 				<th scope="col">Projet</th>
-				<th scope="col">Note</th>
+				<th scope="col">Description</th>
 				<th scope="col">Durée</th>
 				<th scope="col" class="no-print">Statut</th>
 			</tr>
@@ -357,7 +375,7 @@
 						{#if etiquettesDe(t).length}<span class="etiq">{etiquettesDe(t).map((e) => e.nom).join(', ')}</span>{/if}
 					</td>
 					<td class="nombre">{hm(minutes(t))}</td>
-					<td class="no-print">{!t.facturable ? 'Non facturable' : t.paye ? 'Payé' : t.facture ? 'Facturé' : 'À facturer'}</td>
+					<td class="no-print">{libelleStatut(t)}</td>
 				</tr>
 			{/each}
 		</tbody>
@@ -540,16 +558,49 @@
 	.actions-masse {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.4rem;
+		gap: 0.6rem 0.75rem;
 		align-items: center;
 		padding: 0.75rem;
 		background: var(--accent-clair);
 		border-radius: var(--rayon);
 		margin-bottom: 0.75rem;
 	}
-	.actions-masse span {
-		margin-right: 0.5rem;
+	.compte {
 		font-weight: 600;
+		margin-right: 0.25rem;
+	}
+	.sous {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.6rem;
+	}
+	.fleche {
+		color: var(--texte-doux);
+		font-size: 1.3rem;
+		line-height: 1;
+	}
+	.segment {
+		display: inline-flex;
+		border: 1px solid var(--petrole);
+		border-radius: var(--rayon-champ);
+		overflow: hidden;
+		background: var(--carte);
+	}
+	.segment button {
+		font: inherit;
+		font-size: 0.9rem;
+		font-weight: 600;
+		padding: 0.4rem 0.8rem;
+		border: 0;
+		background: none;
+		color: var(--petrole);
+		cursor: pointer;
+	}
+	.segment button + button {
+		border-left: 1px solid var(--petrole);
+	}
+	.segment button:hover {
+		background: var(--citron);
 	}
 	.petit {
 		padding: 0.35rem 0.7rem;

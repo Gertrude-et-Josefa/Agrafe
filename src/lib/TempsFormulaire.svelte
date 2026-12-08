@@ -49,8 +49,10 @@
 	let projets = $derived(clientId ? projetsDuClient(clientId) : []);
 
 	$effect(() => {
-		if (!facturable) facture = false;
-		if (!facture) paye = false;
+		if (!facturable) {
+			facture = false;
+			paye = false;
+		}
 	});
 
 	/** @param {string} id */
@@ -208,7 +210,7 @@
 				<legend>Facturation</legend>
 				<label class="case"><input type="checkbox" bind:checked={facturable} /> Facturable</label>
 				{#if facturable}<label class="case"><input type="checkbox" bind:checked={facture} /> Facturé</label>{/if}
-				{#if facture}<label class="case"><input type="checkbox" bind:checked={paye} /> Payé</label>{/if}
+				{#if facturable}<label class="case"><input type="checkbox" bind:checked={paye} /> Payé</label>{/if}
 			</fieldset>
 
 			{#if erreur}<p class="message erreur" role="alert">{erreur}</p>{/if}

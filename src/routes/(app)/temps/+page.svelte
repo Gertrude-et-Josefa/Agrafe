@@ -1,4 +1,5 @@
 <script>
+	import { libelleStatut } from '#lib/statut.js';
 	import { supabase } from '#lib/supabase.js';
 	import { espaces } from '#lib/espace.svelte.js';
 	import { ref, nomClient, nomProjet } from '#lib/referentiel.svelte.js';
@@ -198,7 +199,7 @@
 					</span>
 					<span class="duree">
 						{hm(minutesArrondies(secondes(t.debut, t.fin), pas))}
-						{#if !t.facturable}<small>non facturable</small>{:else if t.paye}<small>payé</small>{:else if t.facture}<small>facturé</small>{/if}
+						{#if libelleStatut(t) !== 'À facturer'}<small>{libelleStatut(t).toLowerCase()}</small>{/if}
 					</span>
 					</span>
 				</LigneGlissable>
