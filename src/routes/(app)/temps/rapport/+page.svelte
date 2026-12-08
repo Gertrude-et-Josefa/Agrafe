@@ -294,7 +294,6 @@
 <section class="synthese" aria-label="Synthèse">
 	<div><p class="titre">Total</p><p class="valeur">{hm(totalMinutes)}</p></div>
 	<div><p class="titre">Dont facturable</p><p class="valeur">{hm(totalFacturable)}</p></div>
-	<div><p class="titre">Temps</p><p class="valeur">{temps.length}</p></div>
 </section>
 
 {#if parClient.length > 0}
@@ -477,7 +476,7 @@
 	}
 	.synthese {
 		display: grid;
-		grid-template-columns: repeat(3, 1fr);
+		grid-template-columns: repeat(2, 1fr);
 		gap: 1rem;
 		margin-bottom: 1rem;
 	}
