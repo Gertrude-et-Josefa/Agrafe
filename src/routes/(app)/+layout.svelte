@@ -3,7 +3,8 @@
 	import { auth, deconnexion } from '#lib/session.svelte.js';
 	import { espaces, espaceActif, chargerEspaces, choisirEspace } from '#lib/espace.svelte.js';
 	import { chargerReferentiel } from '#lib/referentiel.svelte.js';
-	import { chrono, chargerChrono } from '#lib/chrono.svelte.js';
+	import { chrono, chargerChrono, demarrer } from '#lib/chrono.svelte.js';
+	import { goto } from '$app/navigation';
 	import { secondes, hms } from '#lib/duree.js';
 	import { messageErreur } from '#lib/erreurs.js';
 	import CreationEspace from '#lib/CreationEspace.svelte';
@@ -20,6 +21,24 @@
 		{ href: '/clients', libelle: 'Clients' },
 		{ href: '/reglages', libelle: 'Réglages' }
 	];
+
+	// Bouton + : démarrer un suivi depuis n'importe quelle page
+	let menuPlus = $state(false);
+	async function demarrerSuivi() {
+		menuPlus = false;
+		try {
+			await demarrer(/** @type {string} */ (espaces.actifId));
+			chrono.saisie = true;
+			if (page.url.pathname !== '/temps') await goto('/temps');
+		} catch (e) {
+			erreur = messageErreur(e);
+		}
+	}
+	/** @param {string} quoi */
+	function ouvrirSaisie(quoi) {
+		menuPlus = false;
+		goto(`/temps?${quoi}=1`);
+	}
 
 	async function initialiser() {
 		try {
@@ -83,6 +102,20 @@
 			{@render children()}
 		</main>
 	</div>
+
+	<div class="plus">
+		{#if menuPlus}
+			<div class="menu-plus" role="menu">
+				<button role="menuitem" onclick={demarrerSuivi}>▶ {chrono.enCours ? 'Nouveau chrono' : 'Démarrer le chrono'}</button>
+				<button role="menuitem" onclick={() => ouvrirSaisie('appel')}>📞 Ajouter un appel</button>
+				<button role="menuitem" onclick={() => ouvrirSaisie('ajout')}>+ Ajouter un temps</button>
+			</div>
+		{/if}
+		<button class="rond" aria-label="Nouveau suivi" aria-expanded={menuPlus} onclick={() => (menuPlus = !menuPlus)}>
+			<span class:ouvert={menuPlus}>+</span>
+		</button>
+	</div>
+	{#if menuPlus}<div class="voile" role="presentation" onclick={() => (menuPlus = false)}></div>{/if}
 {/if}
 
 <style>
@@ -181,6 +214,65 @@
 	.doux {
 		color: var(--texte-doux);
 	}
+	.plus {
+		position: fixed;
+		right: 1.5rem;
+		bottom: 1.5rem;
+		z-index: 16;
+		display: flex;
+		flex-direction: column;
+		align-items: flex-end;
+		gap: 0.6rem;
+	}
+	.voile {
+		position: fixed;
+		inset: 0;
+		z-index: 15;
+	}
+	.rond {
+		width: 3.5rem;
+		height: 3.5rem;
+		border-radius: 50%;
+		border: 0;
+		background: var(--citron);
+		color: var(--petrole);
+		font-size: 2rem;
+		line-height: 1;
+		cursor: pointer;
+		box-shadow: 0 4px 14px rgb(3 45 50 / 0.25);
+		display: grid;
+		place-items: center;
+	}
+	.rond span {
+		display: block;
+		transition: transform 0.15s ease;
+	}
+	.rond span.ouvert {
+		transform: rotate(45deg);
+	}
+	.menu-plus {
+		display: flex;
+		flex-direction: column;
+		background: var(--carte);
+		border: 1px solid var(--bord);
+		border-radius: var(--rayon);
+		box-shadow: 0 6px 20px rgb(3 45 50 / 0.15);
+		padding: 0.3rem;
+		min-width: 13rem;
+	}
+	.menu-plus button {
+		font: inherit;
+		text-align: left;
+		background: none;
+		border: 0;
+		padding: 0.6rem 0.8rem;
+		border-radius: var(--rayon-champ);
+		color: var(--texte);
+		cursor: pointer;
+	}
+	.menu-plus button:hover {
+		background: var(--accent-clair);
+	}
 	@media (max-width: 900px) {
 		.cadre {
 			display: block;
@@ -223,7 +315,8 @@
 		}
 	}
 	@media print {
-		.navigation {
+		.navigation,
+		.plus {
 			display: none;
 		}
 		.cadre {

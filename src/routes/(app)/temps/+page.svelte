@@ -21,6 +21,10 @@
 	let ajout = $state(false);
 	// Ouvert par le bouton, ou directement par le raccourci de l'application (?appel=1)
 	let appel = $state(page.url.searchParams.has('appel'));
+	$effect(() => {
+		if (page.url.searchParams.has('appel')) appel = true;
+		if (page.url.searchParams.has('ajout')) ajout = true;
+	});
 
 	function debutDuMois() {
 		const d = new Date();
@@ -136,10 +140,8 @@
 	function fermer(change) {
 		edition = null;
 		ajout = false;
-		if (appel) {
-			appel = false;
-			if (page.url.searchParams.has('appel')) goto('/temps', { replaceState: true });
-		}
+		appel = false;
+		if (page.url.search) goto('/temps', { replaceState: true });
 		if (change) charger();
 	}
 

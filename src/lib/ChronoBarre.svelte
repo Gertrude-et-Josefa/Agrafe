@@ -18,6 +18,14 @@
 	/** @type {HTMLInputElement | undefined} */
 	let champNote = $state();
 
+	// Démarré depuis le bouton + : le curseur va dans la description
+	$effect(() => {
+		if (chrono.saisie && champNote) {
+			chrono.saisie = false;
+			champNote.focus();
+		}
+	});
+
 	// Au démarrage, le curseur va directement dans la note : on peut taper sans cliquer
 	async function lancer() {
 		await agir(() => demarrer(espaceId));

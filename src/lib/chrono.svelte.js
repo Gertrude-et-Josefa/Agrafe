@@ -9,7 +9,9 @@ export const chrono = $state({
 	/** @type {string[]} étiquettes cochées du chrono en cours */ etiquettes: [],
 	maintenant: Date.now(),
 	/** incrémenté à chaque enregistrement, pour rafraîchir les listes */
-	version: 0
+	version: 0,
+	/** demande de placer le curseur dans la description (démarrage depuis le bouton +) */
+	saisie: false
 });
 
 let minuteur = null;

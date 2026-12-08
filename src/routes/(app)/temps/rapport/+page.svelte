@@ -129,7 +129,7 @@
 	let totalMinutes = $derived(temps.reduce((s, t) => s + minutes(t), 0));
 	let totalFacturable = $derived(temps.filter((t) => t.facturable).reduce((s, t) => s + minutes(t), 0));
 
-	/** Synthèse par client : heures, déplacements, kilomètres, montant estimé */
+	/** Synthèse par client : heures, étiquettes, montant estimé */
 	let parClient = $derived.by(() => {
 		/** @type {Map<string, any>} */
 		const m = new Map();
@@ -137,18 +137,27 @@
 			const cle = t.client_id ?? '';
 			if (!m.has(cle)) {
 				const c = ref.clients.find((x) => x.id === t.client_id);
-				m.set(cle, { nom: c?.nom ?? 'Sans client', minutes: 0, facturables: 0, deplacements: 0, km: 0, taux: c?.taux_horaire ?? ref.reglages.taux_horaire, distance: c?.distance_ar_km ?? 0 });
+				m.set(cle, { nom: c?.nom ?? 'Sans client', minutes: 0, facturables: 0, etiquettes: new Map(), taux: c?.taux_horaire ?? ref.reglages.taux_horaire });
 			}
 			const ligne = m.get(cle);
 			ligne.minutes += minutes(t);
 			if (t.facturable) ligne.facturables += minutes(t);
-			if (estDeplacement(t)) {
-				ligne.deplacements += 1;
-				ligne.km += Number(ligne.distance || 0);
+			for (const { etiquette_id } of t.temps_etiquettes ?? []) {
+				const nom = ref.etiquettes.find((e) => e.id === etiquette_id)?.nom;
+				if (nom) ligne.etiquettes.set(nom, (ligne.etiquettes.get(nom) ?? 0) + 1);
 			}
 		}
 		return [...m.values()].sort((a, b) => a.nom.localeCompare(b.nom));
 	});
+
+	let avecTaux = $derived(parClient.some((l) => l.taux));
+
+	/** @param {Map<string, number>} m */
+	const listeEtiquettes = (m) =>
+		[...m.entries()]
+			.sort((a, b) => a[0].localeCompare(b[0]))
+			.map(([nom, n]) => `${nom} (${n})`)
+			.join(', ');
 
 	let selectionnes = $derived(temps.filter((t) => selection.has(t.id)));
 	let minutesSelection = $derived(selectionnes.reduce((s, t) => s + minutes(t), 0));
@@ -305,20 +314,22 @@
 	<div><p class="titre">Dont facturable</p><p class="valeur">{hm(totalFacturable)}</p></div>
 </section>
 
-{#if parClient.length > 0}
+{#if parClient.length > 1}
 	<table class="par-client">
 		<caption>Par client</caption>
 		<thead>
-			<tr><th scope="col">Client</th><th scope="col">Heures</th><th scope="col">Déplacements</th><th scope="col">Km A/R</th><th scope="col" class="no-print">Montant estimé</th></tr>
+			<tr>
+				<th scope="col">Client</th><th scope="col">Heures</th><th scope="col">Étiquettes</th>
+				{#if avecTaux}<th scope="col" class="no-print">Montant estimé</th>{/if}
+			</tr>
 		</thead>
 		<tbody>
 			{#each parClient as l (l.nom)}
 				<tr>
 					<td>{l.nom}</td>
 					<td class="nombre">{hm(l.minutes)}</td>
-					<td class="nombre">{l.deplacements}</td>
-					<td class="nombre">{l.km ? `${l.km.toLocaleString('fr-FR')} km` : '0'}</td>
-					<td class="nombre no-print">{l.taux ? `${((l.facturables / 60) * l.taux).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })}` : '–'}</td>
+					<td>{listeEtiquettes(l.etiquettes)}</td>
+					{#if avecTaux}<td class="nombre no-print">{l.taux ? `${((l.facturables / 60) * l.taux).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })}` : '–'}</td>{/if}
 				</tr>
 			{/each}
 		</tbody>
