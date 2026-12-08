@@ -146,6 +146,7 @@
 	}
 </script>
 
+<div class="haut" class:chrono-actif={!!chrono.enCours}>
 <section class="objectifs" aria-label="Objectifs">
 	<div class="objectif">
 		<p class="titre">Aujourd'hui</p>
@@ -164,8 +165,9 @@
 </section>
 
 {#if espaces.actifId}
-	<ChronoBarre espaceId={espaces.actifId} />
+	<div class="place-chrono"><ChronoBarre espaceId={espaces.actifId} /></div>
 {/if}
+</div>
 
 
 <div class="entete-journal">
@@ -215,6 +217,16 @@
 {/if}
 
 <style>
+	.haut {
+		display: flex;
+		flex-direction: column;
+	}
+	@media (max-width: 900px) {
+		.haut.chrono-actif .place-chrono {
+			order: -1;
+			margin-bottom: 1rem;
+		}
+	}
 	.objectifs {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
@@ -328,11 +340,12 @@
 		transform: translateX(-50%);
 		background: var(--encre);
 		color: #fff;
-		padding: 0.7rem 1.1rem;
-		border-radius: var(--rayon);
+		padding: 0.55rem 1.1rem;
 		display: flex;
 		gap: 1rem;
 		align-items: center;
+		white-space: nowrap;
+		border-radius: 999px;
 		z-index: 30;
 	}
 	.annulation .lien {

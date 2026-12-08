@@ -6,6 +6,7 @@
 	import { messageErreur } from '#lib/erreurs.js';
 	import { tick } from 'svelte';
 	import NoteRapide from '#lib/NoteRapide.svelte';
+	import { ouvrirClavier } from '#lib/clavier.js';
 	import EtiquettesChoix from '#lib/EtiquettesChoix.svelte';
 
 	/** @type {{ espaceId: string }} */
@@ -23,14 +24,17 @@
 		if (chrono.saisie && champNote) {
 			chrono.saisie = false;
 			champNote.focus();
+			document.querySelectorAll('input[aria-hidden="true"]').forEach((e) => e !== champNote && e.remove());
 		}
 	});
 
 	// Au démarrage, le curseur va directement dans la note : on peut taper sans cliquer
 	async function lancer() {
+		const retirer = ouvrirClavier();
 		await agir(() => demarrer(espaceId));
 		await tick();
 		champNote?.focus();
+		retirer();
 	}
 
 	let ecoule = $derived(chrono.enCours ? secondes(chrono.enCours.debut, new Date(chrono.maintenant)) : 0);

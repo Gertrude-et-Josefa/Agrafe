@@ -66,6 +66,12 @@
 		background: #fff;
 		color: var(--texte);
 	}
+	/* iPhone : 16 px minimum dans les champs, sinon Safari zoome à la saisie */
+	@media (max-width: 900px) {
+		:global(input, select, textarea) {
+			font-size: 16px !important;
+		}
+	}
 	/* Cases à cocher aux couleurs de la charte */
 	:global(input[type='checkbox']) {
 		appearance: none;

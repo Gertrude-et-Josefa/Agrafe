@@ -10,6 +10,7 @@
 	import { messageErreur } from '#lib/erreurs.js';
 	import CreationEspace from '#lib/CreationEspace.svelte';
 	import { VERSION } from '#lib/version.js';
+	import { ouvrirClavier } from '#lib/clavier.js';
 	import { enregistrement } from '#lib/enregistrement.svelte.js';
 
 	/** @type {{children: import('svelte').Snippet}} */
@@ -29,6 +30,7 @@
 	let demarrage = $state(false);
 	async function demarrerSuivi() {
 		if (demarrage || !espaces.actifId) return;
+		ouvrirClavier();
 		demarrage = true;
 		try {
 			await demarrer(espaces.actifId);
@@ -306,8 +308,9 @@
 		display: flex;
 		gap: 1rem;
 		align-items: center;
-		padding: 0.7rem 1.1rem;
-		border-radius: var(--rayon);
+		white-space: nowrap;
+		padding: 0.55rem 1.1rem;
+		border-radius: 999px;
 		background: var(--petrole);
 		color: #fff;
 	}
@@ -346,14 +349,14 @@
 			flex-direction: row;
 			flex-wrap: wrap;
 			align-items: center;
-			gap: 0.5rem 1rem;
-			padding: 0.75rem 1rem;
+			gap: 0.75rem 1rem;
+			padding: 1rem 1rem 0.75rem;
 		}
 		.logo {
 			padding: 0;
 		}
 		.logo img {
-			width: 110px;
+			width: 140px;
 		}
 		.espace {
 			margin: 0;
