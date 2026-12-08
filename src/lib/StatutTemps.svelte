@@ -11,7 +11,20 @@
 </script>
 
 <span class="statut">
-	<span class="principal">{t.facturable ? 'Facturable' : 'Non facturable'}</span>
+	{#if onchange}
+		<button
+			type="button"
+			class="interrupteur"
+			role="switch"
+			aria-checked={t.facturable}
+			onclick={() => onchange(t.facturable ? { facturable: false, facture: false, paye: false } : { facturable: true })}
+		>
+			<span class="glissiere"><span class="rond"></span></span>
+			<span class="principal">{t.facturable ? 'Facturable' : 'Non facturable'}</span>
+		</button>
+	{:else}
+		<span class="principal">{t.facturable ? 'Facturable' : 'Non facturable'}</span>
+	{/if}
 	{#if t.facturable}
 		<span class="sous">
 			{#if onchange}
@@ -38,7 +51,50 @@
 	.principal {
 		font-weight: 500;
 	}
+	.interrupteur {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.45rem;
+		font: inherit;
+		background: none;
+		border: 0;
+		padding: 0;
+		cursor: pointer;
+		color: var(--texte);
+	}
+	.glissiere {
+		position: relative;
+		flex: none;
+		width: 2.1rem;
+		height: 1.2rem;
+		border-radius: 999px;
+		background: var(--gris-bleute);
+		border: 1px solid var(--bord);
+		transition: background 0.15s ease;
+	}
+	.rond {
+		position: absolute;
+		top: 2px;
+		left: 2px;
+		width: calc(1.2rem - 6px);
+		height: calc(1.2rem - 6px);
+		border-radius: 50%;
+		background: #fff;
+		box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+		transition: transform 0.15s ease;
+	}
+	.interrupteur[aria-checked='true'] .glissiere {
+		background: var(--citron);
+		border-color: var(--petrole);
+	}
+	.interrupteur[aria-checked='true'] .rond {
+		transform: translateX(0.9rem);
+	}
+	.interrupteur[aria-checked='false'] .principal {
+		color: var(--texte-doux);
+	}
 	.sous {
+		padding-left: 2.55rem;
 		display: flex;
 		flex-wrap: wrap;
 		gap: 0.25rem;

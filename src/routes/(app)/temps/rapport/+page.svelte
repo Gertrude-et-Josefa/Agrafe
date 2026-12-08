@@ -175,7 +175,13 @@
 		selection = toutCoche ? new Set() : new Set(temps.map((t) => t.id));
 	}
 
-	/** @typedef {{ libelle: string, valeurs: Record<string, boolean> }} Action */
+	/** @typedef {{ titre: string, libelle: string, valeurs: Record<string, boolean> }} Action */
+	let menuStatut = $state(false);
+	/** @param {Action} a */
+	function choisir(a) {
+		menuStatut = false;
+		confirmation = a;
+	}
 	/**
 	 * Statut principal, puis sous-statuts d'un temps facturable.
 	 * Choisir « Facturé » ou « Payé » rend aussi le temps facturable.
@@ -184,18 +190,18 @@
 	const GROUPES = [
 		{
 			nom: 'Facturable',
-			oui: { libelle: 'facturables', valeurs: { facturable: true } },
-			non: { libelle: 'non facturables', valeurs: { facturable: false, facture: false, paye: false } }
+			oui: { titre: 'Facturable', libelle: 'facturables', valeurs: { facturable: true } },
+			non: { titre: 'Non facturable', libelle: 'non facturables', valeurs: { facturable: false, facture: false, paye: false } }
 		},
 		{
 			nom: 'Facturé',
-			oui: { libelle: 'facturés', valeurs: { facturable: true, facture: true } },
-			non: { libelle: 'non facturés', valeurs: { facture: false } }
+			oui: { titre: 'Facturé', libelle: 'facturés', valeurs: { facturable: true, facture: true } },
+			non: { titre: 'Non facturé', libelle: 'non facturés', valeurs: { facture: false } }
 		},
 		{
 			nom: 'Payé',
-			oui: { libelle: 'payés', valeurs: { facturable: true, paye: true } },
-			non: { libelle: 'non payés', valeurs: { paye: false } }
+			oui: { titre: 'Payé', libelle: 'payés', valeurs: { facturable: true, paye: true } },
+			non: { titre: 'Non payé', libelle: 'non payés', valeurs: { paye: false } }
 		}
 	];
 
@@ -358,16 +364,20 @@
 {#if selection.size > 0}
 	<div class="actions-masse no-print" role="group" aria-label="Changer le statut des temps cochés">
 		<p class="compte">{selection.size} temps coché{selection.size > 1 ? 's' : ''} · {hm(minutesSelection)}</p>
-		<div class="groupes">
-			{#each GROUPES as g (g.nom)}
-				<div class="groupe">
-					<span class="nom">{g.nom}</span>
-					<div class="segment" role="group" aria-label={g.nom}>
-						<button type="button" onclick={() => (confirmation = g.oui)}>Oui</button>
-						<button type="button" onclick={() => (confirmation = g.non)}>Non</button>
-					</div>
+		<div class="menu-statut">
+			<button type="button" class="bouton secondaire petit" aria-expanded={menuStatut} onclick={() => (menuStatut = !menuStatut)}>
+				Changer le statut ▾
+			</button>
+			{#if menuStatut}
+				<div class="voile" role="presentation" onclick={() => (menuStatut = false)}></div>
+				<div class="liste-statut" role="menu">
+					{#each GROUPES as g, i (g.nom)}
+						{#if i > 0}<hr />{/if}
+						<button type="button" role="menuitem" onclick={() => choisir(g.oui)}>{g.oui.titre}</button>
+						<button type="button" role="menuitem" onclick={() => choisir(g.non)}>{g.non.titre}</button>
+					{/each}
 				</div>
-			{/each}
+			{/if}
 		</div>
 	</div>
 {/if}
@@ -601,47 +611,46 @@
 		margin: 0;
 		font-weight: 600;
 	}
-	.groupes {
+	.menu-statut {
+		position: relative;
+	}
+	.voile {
+		position: fixed;
+		inset: 0;
+		z-index: 9;
+	}
+	.liste-statut {
+		position: absolute;
+		right: 0;
+		top: calc(100% + 0.3rem);
+		z-index: 10;
 		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.6rem 1.25rem;
-	}
-	.groupe {
-		display: flex;
-		align-items: center;
-		gap: 0.5rem;
-	}
-	/* Les sous-statuts sont rattachés au statut Facturable */
-	.groupe:nth-child(2) {
-		padding-left: 1.25rem;
-		border-left: 1px solid var(--petrole);
-	}
-	.nom {
-		font-size: 0.9rem;
-		font-weight: 600;
-	}
-	.segment {
-		display: inline-flex;
-		border: 1px solid var(--petrole);
-		border-radius: var(--rayon-champ);
-		overflow: hidden;
+		flex-direction: column;
+		min-width: 12rem;
+		padding: 0.3rem;
 		background: var(--carte);
+		border: 1px solid var(--bord);
+		border-radius: var(--rayon);
+		box-shadow: 0 6px 20px rgb(3 45 50 / 0.15);
 	}
-	.segment button {
+	.liste-statut button {
 		font: inherit;
-		font-size: 0.9rem;
-		padding: 0.3rem 0.75rem;
-		border: 0;
+		text-align: left;
 		background: none;
-		color: var(--petrole);
+		border: 0;
+		padding: 0.5rem 0.75rem;
+		border-radius: var(--rayon-champ);
+		color: var(--texte);
 		cursor: pointer;
 	}
-	.segment button + button {
-		border-left: 1px solid var(--petrole);
+	.liste-statut button:hover {
+		background: var(--accent-clair);
 	}
-	.segment button:hover {
-		background: var(--citron);
+	.liste-statut hr {
+		width: 100%;
+		border: 0;
+		border-top: 1px solid var(--bord);
+		margin: 0.25rem 0;
 	}
 	.petit {
 		padding: 0.35rem 0.7rem;
