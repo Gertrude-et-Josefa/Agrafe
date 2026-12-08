@@ -1,5 +1,6 @@
 <script>
 	import { page } from '$app/state';
+	import { supabase } from '#lib/supabase.js';
 	import { auth, deconnexion } from '#lib/session.svelte.js';
 	import { espaces, espaceActif, chargerEspaces, choisirEspace } from '#lib/espace.svelte.js';
 	import { chargerReferentiel } from '#lib/referentiel.svelte.js';
@@ -9,6 +10,7 @@
 	import { messageErreur } from '#lib/erreurs.js';
 	import CreationEspace from '#lib/CreationEspace.svelte';
 	import { VERSION } from '#lib/version.js';
+	import { enregistrement } from '#lib/enregistrement.svelte.js';
 
 	/** @type {{children: import('svelte').Snippet}} */
 	let { children } = $props();
@@ -20,7 +22,7 @@
 	const MENU = [
 		{ href: '/temps', libelle: 'Gestion des temps' },
 		{ href: '/clients', libelle: 'Clients' },
-		{ href: '/reglages', libelle: 'Réglages' }
+		{ href: '/reglages', libelle: 'Mon compte' }
 	];
 
 	// Bouton + (et raccourci ?chrono=1) : démarre le chrono tout de suite, depuis n'importe quelle page
@@ -42,9 +44,23 @@
 		if (pret && espaces.actifId && page.url.searchParams.has('chrono')) demarrerSuivi();
 	});
 
+	// Compte en cours de suppression : on propose d'annuler
+	/** @type {string | null} */
+	let suppressionLe = $state(null);
+	async function verifierSuppression() {
+		const { data } = await supabase.from('profils').select('suppression_demandee_le').eq('id', auth.session?.user?.id).maybeSingle();
+		suppressionLe = data?.suppression_demandee_le ?? null;
+	}
+	async function annulerSuppression() {
+		const { error } = await supabase.from('profils').update({ suppression_demandee_le: null }).eq('id', auth.session?.user?.id);
+		if (error) erreur = messageErreur(error);
+		else suppressionLe = null;
+	}
+
 	async function initialiser() {
 		try {
 			await chargerEspaces();
+			verifierSuppression().catch(() => {});
 			pret = true;
 		} catch (e) {
 			erreur = messageErreur(e);
@@ -102,8 +118,20 @@
 		</aside>
 
 		<main>
+			{#if suppressionLe}
+				<p class="message erreur bandeau">
+					Suppression du compte prévue le {new Date(new Date(suppressionLe).getTime() + 30 * 86400000).toLocaleDateString('fr-FR')}.
+					<button class="lien" onclick={annulerSuppression}>Annuler la suppression</button>
+				</p>
+			{/if}
 			{@render children()}
 		</main>
+	</div>
+
+	<div class="etat-enregistrement" class:erreur={enregistrement.erreur && !enregistrement.enCours} role="status" aria-live="polite">
+		{#if enregistrement.enCours}<span class="tourne" aria-hidden="true">🔃</span> Enregistrement…
+		{:else if enregistrement.erreur}⚠ Non enregistré
+		{:else}✓ Enregistré{/if}
 	</div>
 
 	<button class="plus rond" aria-label="Démarrer le chrono" disabled={demarrage} onclick={demarrerSuivi}>+</button>
@@ -191,6 +219,12 @@
 		color: var(--navigation-texte);
 		font-size: 0.9rem;
 	}
+	.bandeau {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem 1rem;
+		margin: 0 0 1rem;
+	}
 	.version {
 		padding: 0 0.5rem;
 		font-size: 0.75rem;
@@ -209,6 +243,36 @@
 	}
 	.doux {
 		color: var(--texte-doux);
+	}
+	.etat-enregistrement {
+		position: fixed;
+		top: 0.75rem;
+		right: 1rem;
+		z-index: 16;
+		display: inline-flex;
+		align-items: center;
+		gap: 0.3rem;
+		padding: 0.25rem 0.7rem;
+		border-radius: 999px;
+		font-size: 0.8rem;
+		font-weight: 600;
+		color: var(--petrole);
+		background: var(--carte);
+		border: 1px solid var(--bord);
+		box-shadow: var(--ombre);
+	}
+	.etat-enregistrement.erreur {
+		color: var(--erreur);
+		border-color: var(--corail);
+	}
+	.tourne {
+		display: inline-block;
+		animation: tourner 1s linear infinite;
+	}
+	@keyframes tourner {
+		to {
+			transform: rotate(360deg);
+		}
 	}
 	.plus {
 		position: fixed;
@@ -275,6 +339,7 @@
 	}
 	@media print {
 		.navigation,
+		.etat-enregistrement,
 		.plus {
 			display: none;
 		}

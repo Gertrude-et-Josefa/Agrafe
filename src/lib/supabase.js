@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { fetchSuivi } from '#lib/enregistrement.svelte.js';
 
 // Valeurs lues dans le fichier .env (voir .env.example)
 const url = import.meta.env.VITE_SUPABASE_URL;
@@ -9,4 +10,4 @@ if (!url || !clePublique) {
 }
 
 /** Client Supabase unique pour toute l'application. */
-export const supabase = createClient(url, clePublique);
+export const supabase = createClient(url, clePublique, { global: { fetch: fetchSuivi } });

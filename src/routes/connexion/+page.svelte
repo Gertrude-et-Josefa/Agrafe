@@ -57,18 +57,12 @@
 </script>
 
 <main>
-	<div class="carte">
-		<h1><img class="logo" src="/marque/logo-complet.png" alt="Agrafe, le lien opérationnel" /></h1>
+	<img class="logo" src="/marque/logo-complet.png" alt="Agrafe, le lien opérationnel" />
 
-		{#if mode !== 'oubli'}
-			<div class="onglets" role="tablist" aria-label="Connexion ou création de compte">
-				<button role="tab" aria-selected={mode === 'connexion'} class:actif={mode === 'connexion'} onclick={() => changerMode('connexion')}>Se connecter</button>
-				<button role="tab" aria-selected={mode === 'inscription'} class:actif={mode === 'inscription'} onclick={() => changerMode('inscription')}>Créer un compte</button>
-			</div>
-		{:else}
-			<h2>Mot de passe oublié</h2>
-			<p class="aide">Saisissez votre adresse : nous vous envoyons un lien pour en choisir un nouveau.</p>
-		{/if}
+	<div class="carte">
+		<h1>
+			{#if mode === 'connexion'}Connexion{:else if mode === 'inscription'}Créer un compte{:else}Mot de passe oublié{/if}
+		</h1>
 
 		<form onsubmit={valider}>
 			{#if mode === 'inscription'}
@@ -76,7 +70,7 @@
 				<input id="nom" bind:value={nom} autocomplete="name" required />
 			{/if}
 
-			<label for="email">Adresse e-mail</label>
+			<label for="email">E-mail</label>
 			<input id="email" type="email" bind:value={email} autocomplete="email" required />
 
 			{#if mode !== 'oubli'}
@@ -87,6 +81,8 @@
 				/>
 				{#if mode === 'inscription'}
 					<p class="aide">8 caractères minimum.</p>
+				{:else}
+					<button type="button" class="lien oubli" onclick={() => changerMode('oubli')}>Mot de passe oublié ?</button>
 				{/if}
 			{/if}
 
@@ -102,9 +98,11 @@
 		</form>
 
 		{#if mode === 'connexion'}
-			<button class="lien centre" onclick={() => changerMode('oubli')}>Mot de passe oublié ?</button>
-		{:else if mode === 'oubli'}
-			<button class="lien centre" onclick={() => changerMode('connexion')}>Retour à la connexion</button>
+			<button class="lien bas" onclick={() => changerMode('inscription')}>Pas encore de compte ? Créer un compte</button>
+		{:else}
+			<button class="lien bas" onclick={() => changerMode('connexion')}>
+				{mode === 'inscription' ? 'Déjà un compte ? Se connecter' : 'Retour à la connexion'}
+			</button>
 		{/if}
 	</div>
 
@@ -112,14 +110,6 @@
 </main>
 
 <style>
-	h1 {
-		margin: 0 0 1rem;
-		text-align: center;
-	}
-	.logo {
-		width: 220px;
-		height: auto;
-	}
 	main {
 		min-height: 100vh;
 		display: flex;
@@ -128,52 +118,50 @@
 		justify-content: center;
 		padding: 1.5rem 1rem;
 	}
+	.logo {
+		width: 200px;
+		height: auto;
+		margin-bottom: 1.5rem;
+	}
 	.carte {
 		width: 100%;
-		max-width: 400px;
+		max-width: 420px;
 		background: var(--carte);
 		border: 1px solid var(--bord);
 		border-radius: var(--rayon);
-		padding: 2rem 1.75rem;
+		box-shadow: var(--ombre);
+		padding: 1.75rem;
 	}
-	h2 {
-		margin: 1.25rem 0 0;
-		font-size: 1.15rem;
+	h1 {
+		margin: 0 0 0.25rem;
+		font-size: 1.35rem;
+	}
+	main :global(label) {
+		font-weight: 500;
+		color: var(--texte-doux);
 	}
 	.aide {
 		margin: 0.35rem 0 0;
 		font-size: 0.85rem;
 		color: var(--texte-doux);
 	}
-	.onglets {
-		display: grid;
-		grid-template-columns: 1fr 1fr;
-		background: var(--gris-bleute);
-		border-radius: var(--rayon-champ);
-		padding: 4px;
-	}
-	.onglets button {
-		font: inherit;
-		border: 0;
-		background: transparent;
-		padding: 0.5rem;
-		border-radius: 6px;
-		cursor: pointer;
-		color: var(--texte-doux);
-	}
-	.onglets button.actif {
-		background: #fff;
-		color: var(--encre);
+	.oubli {
+		display: block;
+		margin: 0.6rem 0 0 auto;
+		font-size: 0.9rem;
 		font-weight: 600;
+		text-decoration: none;
 	}
 	.plein {
 		width: 100%;
 		margin-top: 1.5rem;
+		padding: 0.85rem;
 	}
-	.centre {
+	.bas {
 		display: block;
-		margin: 1rem auto 0;
-		font-size: 0.9rem;
+		margin: 1.1rem auto 0;
+		font-weight: 600;
+		text-decoration: none;
 	}
 	footer {
 		margin-top: 1.5rem;

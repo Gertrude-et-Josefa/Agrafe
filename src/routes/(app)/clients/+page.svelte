@@ -34,6 +34,16 @@
 	/** @param {SubmitEvent} e */
 	async function enregistrer(e) {
 		e.preventDefault();
+		if (await sauver()) fiche = null;
+	}
+
+	/** Enregistre la fiche (sans fermer). @returns {Promise<boolean>} */
+	async function sauver() {
+		if (!fiche.nom?.trim()) {
+			erreur = 'Le nom du client est obligatoire.';
+			onglet = 'fiche';
+			return false;
+		}
 		occupe = true;
 		erreur = '';
 		const valeurs = {
@@ -51,14 +61,17 @@
 		occupe = false;
 		if (error) {
 			erreur = messageErreur(error);
-			return;
+			return false;
 		}
 		await chargerReferentiel(espaces.actifId);
 		fiche = { ...data, distance_ar_km: data.distance_ar_km ?? '', taux_horaire: data.taux_horaire ?? '' };
+		return true;
 	}
 
 	async function ajouterProjet() {
-		if (!nouveauProjet.trim() || !fiche?.id) return;
+		if (!nouveauProjet.trim() || !fiche) return;
+		// Nouveau client : on l'enregistre d'abord pour pouvoir lui rattacher le projet
+		if (!fiche.id && !(await sauver())) return;
 		try {
 			await creerProjet(fiche.id, nouveauProjet);
 			nouveauProjet = '';
@@ -145,15 +158,15 @@
 	<div class="fond" role="presentation" onclick={(e) => e.target === e.currentTarget && (fiche = null)}>
 		<div class="fenetre" role="dialog" aria-modal="true" aria-labelledby="titre-client">
 			<h2 id="titre-client">{fiche.id ? fiche.nom : 'Nouveau client'}</h2>
-			{#if fiche.id}
+			{#if fiche}
 				<div class="onglets" role="tablist" aria-label="Fiche client">
 					<button type="button" role="tab" aria-selected={onglet === 'fiche'} onclick={() => (onglet = 'fiche')}>Fiche</button>
 					<button type="button" role="tab" aria-selected={onglet === 'projets'} onclick={() => (onglet = 'projets')}>
-						Projets <span class="compte">{projetsDuClient(fiche.id).length}</span>
+						Projets <span class="compte">{fiche.id ? projetsDuClient(fiche.id).length : 0}</span>
 					</button>
 				</div>
 			{/if}
-			{#if onglet === 'fiche' || !fiche.id}
+			{#if onglet === 'fiche'}
 			<form onsubmit={enregistrer}>
 				<label for="c-nom">Nom du client</label>
 				<input id="c-nom" bind:value={fiche.nom} required />
