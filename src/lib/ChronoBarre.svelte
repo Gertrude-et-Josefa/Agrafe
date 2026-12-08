@@ -6,6 +6,7 @@
 	import { messageErreur } from '#lib/erreurs.js';
 	import { tick } from 'svelte';
 	import NoteRapide from '#lib/NoteRapide.svelte';
+	import EtiquettesChoix from '#lib/EtiquettesChoix.svelte';
 
 	/** @type {{ espaceId: string }} */
 	let { espaceId } = $props();
@@ -110,7 +111,7 @@
 			</div>
 
 			<label class="note">
-				Note
+				Description
 				<NoteRapide
 					bind:champ={champNote}
 					bind:value={saisieNote}
@@ -130,20 +131,7 @@
 			</label>
 		</div>
 
-		{#if ref.etiquettes.length}
-			<div class="etiquettes" role="group" aria-label="Étiquettes">
-				{#each ref.etiquettes as e (e.id)}
-					<button
-						type="button"
-						class="etiquette"
-						aria-pressed={chrono.etiquettes.includes(e.id)}
-						onclick={() => agir(() => basculerEtiquette(e.id))}
-					>
-						{chrono.etiquettes.includes(e.id) ? '✓ ' : ''}{e.nom}
-					</button>
-				{/each}
-			</div>
-		{/if}
+		<EtiquettesChoix selection={chrono.etiquettes} onbascule={(id) => agir(() => basculerEtiquette(id))} />
 
 		{#if rappel}
 			<div class="rappel" role="alertdialog" aria-label="Le chrono tourne toujours">
@@ -220,26 +208,6 @@
 	}
 	.note {
 		grid-column: 1 / -1;
-	}
-	.etiquettes {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.4rem;
-		margin-top: 0.75rem;
-	}
-	.etiquette {
-		font: inherit;
-		font-size: 0.9rem;
-		padding: 0.35rem 0.75rem;
-		border-radius: 999px;
-		border: 1px solid var(--bord);
-		background: #fff;
-		cursor: pointer;
-	}
-	.etiquette[aria-pressed='true'] {
-		background: var(--accent-clair);
-		border-color: var(--accent);
-		font-weight: 600;
 	}
 	.rappel {
 		margin-top: 1rem;

@@ -3,6 +3,7 @@
 	import { ref, projetsDuClient, creerProjet, creerClient } from '#lib/referentiel.svelte.js';
 	import ChoixCreation from '#lib/ChoixCreation.svelte';
 	import NoteRapide from '#lib/NoteRapide.svelte';
+	import EtiquettesChoix from '#lib/EtiquettesChoix.svelte';
 	import ChampDuree from '#lib/ChampDuree.svelte';
 	import { versChampDate } from '#lib/duree.js';
 	import { messageErreur } from '#lib/erreurs.js';
@@ -168,7 +169,7 @@
 				</div>
 			</div>
 
-			<label for="t-note">Note</label>
+			<label for="t-note">Description</label>
 			<NoteRapide
 				id="t-note"
 				bind:champ={champNote}
@@ -200,14 +201,8 @@
 				onetiquette={basculer}
 			/>
 
-			{#if ref.etiquettes.length}
-				<fieldset>
-					<legend>Étiquettes</legend>
-					{#each ref.etiquettes as et (et.id)}
-						<label class="case"><input type="checkbox" checked={etiquettes.includes(et.id)} onchange={() => basculer(et.id)} /> {et.nom}</label>
-					{/each}
-				</fieldset>
-			{/if}
+			<p class="libelle">Étiquettes</p>
+			<EtiquettesChoix selection={etiquettes} onbascule={basculer} />
 
 			<fieldset>
 				<legend>Facturation</legend>
@@ -235,6 +230,11 @@
 </div>
 
 <style>
+	.libelle {
+		font-weight: 600;
+		font-size: 0.9rem;
+		margin: 1rem 0 -0.4rem;
+	}
 	.fond {
 		position: fixed;
 		inset: 0;

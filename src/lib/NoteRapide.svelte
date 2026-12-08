@@ -1,6 +1,6 @@
 <script>
 	import { tick } from 'svelte';
-	import { ref, projetsDuClient } from '#lib/referentiel.svelte.js';
+	import { ref, projetsDuClient, creerEtiquette } from '#lib/referentiel.svelte.js';
 
 	/**
 	 * Champ de note avec raccourcis :
@@ -85,10 +85,16 @@
 			}
 			return liste;
 		}
-		return ref.etiquettes
+		/** @type {Proposition[]} */
+		const liste = ref.etiquettes
 			.filter((e) => garde(e.nom))
 			.slice(0, 8)
 			.map((e) => ({ type: 'etiquette', id: e.id, libelle: (etiquettes.includes(e.id) ? '✓ +' : '+') + e.nom }));
+		const nom = jeton.requete.trim();
+		if (nom && !ref.etiquettes.some((e) => sansAccent(e.nom) === q)) {
+			liste.push({ type: 'nouvelleetiquette', nom, libelle: `Créer l'étiquette +${nom}` });
+		}
+		return liste;
 	});
 
 	// Sans correspondance et après un espace, on considère que ce n'était pas un raccourci
@@ -97,7 +103,7 @@
 	let ouvert = $derived.by(() => {
 		const requete = /** @type {any} */ (jeton)?.requete ?? '';
 		if (!jeton || propositions.length === 0) return false;
-		const queCreation = propositions.every((p) => p.type === 'nouveau' || p.type === 'nouveauclient');
+		const queCreation = propositions.every((p) => ['nouveau', 'nouveauclient', 'nouvelleetiquette'].includes(p.type));
 		return !(/\s/.test(requete.trim()) && queCreation);
 	});
 
@@ -114,6 +120,7 @@
 		else if (p.type === 'nouveau') await onnouveauprojet(p.nom);
 		else if (p.type === 'nouveauclient') await onnouveauclient?.(p.nom);
 		else if (p.type === 'etiquette') await onetiquette?.(p.id);
+		else if (p.type === 'nouvelleetiquette') await onetiquette?.((await creerEtiquette(p.nom)).id);
 		onmodifie?.();
 		await tick();
 		champ?.focus();

@@ -3,6 +3,7 @@
 	import { ref, projetsDuClient, creerProjet, creerClient } from '#lib/referentiel.svelte.js';
 	import ChoixCreation from '#lib/ChoixCreation.svelte';
 	import NoteRapide from '#lib/NoteRapide.svelte';
+	import EtiquettesChoix from '#lib/EtiquettesChoix.svelte';
 	import ChampDuree from '#lib/ChampDuree.svelte';
 	import { messageErreur } from '#lib/erreurs.js';
 
@@ -147,7 +148,7 @@
 				/>
 			{/if}
 
-			<label for="a-note">Note</label>
+			<label for="a-note">Description</label>
 			<NoteRapide
 				id="a-note"
 				bind:champ={champNote}
@@ -179,15 +180,7 @@
 				onetiquette={basculer}
 			/>
 
-			{#if ref.etiquettes.length}
-				<div class="etiquettes" role="group" aria-label="Étiquettes">
-					{#each ref.etiquettes as et (et.id)}
-						<button type="button" class="etiquette" aria-pressed={etiquettes.includes(et.id)} onclick={() => basculer(et.id)}>
-							{etiquettes.includes(et.id) ? '✓ ' : ''}{et.nom}
-						</button>
-					{/each}
-				</div>
-			{/if}
+			<EtiquettesChoix selection={etiquettes} onbascule={basculer} />
 
 			{#if erreur}<p class="message erreur" role="alert">{erreur}</p>{/if}
 
@@ -234,26 +227,6 @@
 		width: 100%;
 		gap: 0.6rem;
 		align-items: end;
-	}
-	.etiquettes {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.4rem;
-		margin-top: 1rem;
-	}
-	.etiquette {
-		font: inherit;
-		font-size: 0.9rem;
-		padding: 0.35rem 0.75rem;
-		border-radius: 999px;
-		border: 1px solid var(--bord);
-		background: #fff;
-		cursor: pointer;
-	}
-	.etiquette[aria-pressed='true'] {
-		background: var(--accent-clair);
-		border-color: var(--accent);
-		font-weight: 600;
 	}
 	.actions {
 		display: flex;

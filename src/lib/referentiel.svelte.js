@@ -73,3 +73,18 @@ export async function creerClient(nom) {
 	ref.clients = [...ref.clients, data].sort((a, b) => a.nom.localeCompare(b.nom));
 	return data;
 }
+
+/**
+ * Crée une étiquette et l'ajoute à la liste.
+ * @param {string} nom
+ */
+export async function creerEtiquette(nom) {
+	const { data, error } = await supabase
+		.from('etiquettes')
+		.insert({ espace_id: ref.espaceId, nom: nom.replace(/^\+/, '').trim() })
+		.select()
+		.single();
+	if (error) throw error;
+	ref.etiquettes = [...ref.etiquettes, data].sort((a, b) => a.nom.localeCompare(b.nom));
+	return data;
+}
