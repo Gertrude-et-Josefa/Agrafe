@@ -8,6 +8,7 @@
 	import { secondes, hms } from '#lib/duree.js';
 	import { messageErreur } from '#lib/erreurs.js';
 	import CreationEspace from '#lib/CreationEspace.svelte';
+	import { VERSION } from '#lib/version.js';
 
 	/** @type {{children: import('svelte').Snippet}} */
 	let { children } = $props();
@@ -97,6 +98,7 @@
 			{/if}
 
 			<button class="lien deconnexion" onclick={deconnexion}>Se déconnecter</button>
+			<span class="version">version {VERSION}</span>
 		</aside>
 
 		<main>
@@ -189,6 +191,11 @@
 		color: var(--navigation-texte);
 		font-size: 0.9rem;
 	}
+	.version {
+		padding: 0 0.5rem;
+		font-size: 0.75rem;
+		opacity: 0.6;
+	}
 	main {
 		width: 100%;
 		max-width: 1040px;
@@ -258,7 +265,8 @@
 		.chrono-mini {
 			margin: 0 0 0 auto;
 		}
-		.deconnexion {
+		.deconnexion,
+		.version {
 			display: none;
 		}
 		main {
