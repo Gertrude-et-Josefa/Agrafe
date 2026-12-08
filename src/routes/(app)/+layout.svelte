@@ -22,23 +22,24 @@
 		{ href: '/reglages', libelle: 'Réglages' }
 	];
 
-	// Bouton + : démarrer un suivi depuis n'importe quelle page
-	let menuPlus = $state(false);
+	// Bouton + (et raccourci ?chrono=1) : démarre le chrono tout de suite, depuis n'importe quelle page
+	let demarrage = $state(false);
 	async function demarrerSuivi() {
-		menuPlus = false;
+		if (demarrage || !espaces.actifId) return;
+		demarrage = true;
 		try {
-			await demarrer(/** @type {string} */ (espaces.actifId));
+			await demarrer(espaces.actifId);
 			chrono.saisie = true;
-			if (page.url.pathname !== '/temps') await goto('/temps');
+			await goto('/temps', { replaceState: page.url.searchParams.has('chrono') });
 		} catch (e) {
 			erreur = messageErreur(e);
+		} finally {
+			demarrage = false;
 		}
 	}
-	/** @param {string} quoi */
-	function ouvrirSaisie(quoi) {
-		menuPlus = false;
-		goto(`/temps?${quoi}=1`);
-	}
+	$effect(() => {
+		if (pret && espaces.actifId && page.url.searchParams.has('chrono')) demarrerSuivi();
+	});
 
 	async function initialiser() {
 		try {
@@ -103,19 +104,7 @@
 		</main>
 	</div>
 
-	<div class="plus">
-		{#if menuPlus}
-			<div class="menu-plus" role="menu">
-				<button role="menuitem" onclick={demarrerSuivi}>▶ {chrono.enCours ? 'Nouveau chrono' : 'Démarrer le chrono'}</button>
-				<button role="menuitem" onclick={() => ouvrirSaisie('appel')}>📞 Ajouter un appel</button>
-				<button role="menuitem" onclick={() => ouvrirSaisie('ajout')}>+ Ajouter un temps</button>
-			</div>
-		{/if}
-		<button class="rond" aria-label="Nouveau suivi" aria-expanded={menuPlus} onclick={() => (menuPlus = !menuPlus)}>
-			<span class:ouvert={menuPlus}>+</span>
-		</button>
-	</div>
-	{#if menuPlus}<div class="voile" role="presentation" onclick={() => (menuPlus = false)}></div>{/if}
+	<button class="plus rond" aria-label="Démarrer le chrono" disabled={demarrage} onclick={demarrerSuivi}>+</button>
 {/if}
 
 <style>
@@ -219,15 +208,6 @@
 		right: 1.5rem;
 		bottom: 1.5rem;
 		z-index: 16;
-		display: flex;
-		flex-direction: column;
-		align-items: flex-end;
-		gap: 0.6rem;
-	}
-	.voile {
-		position: fixed;
-		inset: 0;
-		z-index: 15;
 	}
 	.rond {
 		width: 3.5rem;
@@ -240,38 +220,9 @@
 		line-height: 1;
 		cursor: pointer;
 		box-shadow: 0 4px 14px rgb(3 45 50 / 0.25);
-		display: grid;
-		place-items: center;
 	}
-	.rond span {
-		display: block;
-		transition: transform 0.15s ease;
-	}
-	.rond span.ouvert {
-		transform: rotate(45deg);
-	}
-	.menu-plus {
-		display: flex;
-		flex-direction: column;
-		background: var(--carte);
-		border: 1px solid var(--bord);
-		border-radius: var(--rayon);
-		box-shadow: 0 6px 20px rgb(3 45 50 / 0.15);
-		padding: 0.3rem;
-		min-width: 13rem;
-	}
-	.menu-plus button {
-		font: inherit;
-		text-align: left;
-		background: none;
-		border: 0;
-		padding: 0.6rem 0.8rem;
-		border-radius: var(--rayon-champ);
-		color: var(--texte);
-		cursor: pointer;
-	}
-	.menu-plus button:hover {
-		background: var(--accent-clair);
+	.rond:hover {
+		transform: scale(1.05);
 	}
 	@media (max-width: 900px) {
 		.cadre {

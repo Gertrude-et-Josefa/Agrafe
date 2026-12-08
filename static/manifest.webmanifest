@@ -28,9 +28,9 @@
 	],
 	"shortcuts": [
 		{
-			"name": "Ajouter un appel",
-			"short_name": "Appel",
-			"url": "/temps?appel=1",
+			"name": "Démarrer le chrono",
+			"short_name": "Chrono",
+			"url": "/temps?chrono=1",
 			"icons": [
 				{
 					"src": "/icones/icon-192.png",

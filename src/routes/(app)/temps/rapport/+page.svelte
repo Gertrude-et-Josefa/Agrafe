@@ -1,5 +1,7 @@
 <script>
 	import StatutTemps from '#lib/StatutTemps.svelte';
+
+	const MENTION = 'Application Agrafe créée et éditée par Gertrude & Josefa';
 	import { supabase } from '#lib/supabase.js';
 	import { espaces, espaceActif } from '#lib/espace.svelte.js';
 	import { ref, nomClient, nomProjet, projetsDuClient } from '#lib/referentiel.svelte.js';
@@ -231,6 +233,7 @@
 				t.paye ? 'oui' : 'non'
 			]);
 		}
+		lignes.push([], [MENTION]);
 		const csv = lignes.map((l) => l.map((v) => `"${String(v).replaceAll('"', '""')}"`).join(';')).join('\r\n');
 		const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' });
 		const a = document.createElement('a');
@@ -407,6 +410,8 @@
 		</tfoot>
 	</table>
 {/if}
+
+<p class="mention-editeur">{MENTION}</p>
 
 {#if confirmation}
 	<div class="fond" role="presentation">
@@ -641,6 +646,18 @@
 	}
 	.impression {
 		display: none;
+	}
+	.mention-editeur {
+		display: none;
+	}
+	@media print {
+		.mention-editeur {
+			display: block;
+			margin-top: 2rem;
+			font-size: 0.7rem;
+			color: var(--texte-doux);
+			text-align: center;
+		}
 	}
 	.fond {
 		position: fixed;

@@ -1,6 +1,6 @@
 <script>
 	import { chrono, demarrer, arreter, modifier, basculerEtiquette, confirmer } from '#lib/chrono.svelte.js';
-	import { ref, projetsDuClient, creerProjet, creerClient } from '#lib/referentiel.svelte.js';
+	import { ref, projetsDuClient, creerProjet, creerClient, creerEtiquette } from '#lib/referentiel.svelte.js';
 	import ChoixCreation from '#lib/ChoixCreation.svelte';
 	import { secondes, hms, hm, heure } from '#lib/duree.js';
 	import { messageErreur } from '#lib/erreurs.js';
@@ -35,6 +35,16 @@
 
 	let ecoule = $derived(chrono.enCours ? secondes(chrono.enCours.debut, new Date(chrono.maintenant)) : 0);
 	let projets = $derived(chrono.enCours?.client_id ? projetsDuClient(chrono.enCours.client_id) : []);
+	// Interrupteur « appel » : coche l'étiquette téléphone (créée au premier usage)
+	let etiquetteTel = $derived(ref.etiquettes.find((e) => /^(t[ée]l[ée]phone|appel)$/i.test(e.nom.trim())));
+	let estAppel = $derived(!!etiquetteTel && chrono.etiquettes.includes(etiquetteTel.id));
+	function basculerAppel() {
+		agir(async () => {
+			const e = etiquetteTel ?? (await creerEtiquette('téléphone'));
+			await basculerEtiquette(e.id);
+		});
+	}
+
 	// Rappel : plus d'une heure depuis la dernière confirmation
 	let rappel = $derived(
 		chrono.enCours && chrono.maintenant - new Date(chrono.enCours.derniere_confirmation).getTime() > 3600_000
@@ -87,6 +97,10 @@
 		<div class="ligne">
 			<span class="temps" aria-live="off">{hms(ecoule)}</span>
 			<span class="depuis">depuis {heure(chrono.enCours.debut)}</span>
+			<button type="button" class="interrupteur" role="switch" aria-checked={estAppel} aria-label="Appel téléphonique" title="Appel téléphonique" onclick={basculerAppel}>
+				<span class="icone" aria-hidden="true">📞</span>
+				<span class="glissiere"><span class="bouton-rond"></span></span>
+			</button>
 			<button class="bouton arreter" disabled={occupe} onclick={() => agir(() => arreter())}>■ Arrêter</button>
 		</div>
 
@@ -139,7 +153,7 @@
 			</label>
 		</div>
 
-		<EtiquettesChoix selection={chrono.etiquettes} onbascule={(id) => agir(() => basculerEtiquette(id))} />
+		<EtiquettesChoix selection={chrono.etiquettes} exclure={etiquetteTel?.id} onbascule={(id) => agir(() => basculerEtiquette(id))} />
 
 		{#if rappel}
 			<div class="rappel" role="alertdialog" aria-label="Le chrono tourne toujours">
@@ -200,6 +214,43 @@
 	.depuis {
 		color: var(--texte-doux);
 		margin-right: auto;
+	}
+	.interrupteur {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.45rem;
+		background: none;
+		border: 0;
+		padding: 0.25rem;
+		cursor: pointer;
+		font-size: 1.2rem;
+	}
+	.glissiere {
+		position: relative;
+		width: 2.6rem;
+		height: 1.5rem;
+		border-radius: 999px;
+		background: var(--gris-bleute);
+		border: 1px solid var(--bord);
+		transition: background 0.15s ease;
+	}
+	.bouton-rond {
+		position: absolute;
+		top: 2px;
+		left: 2px;
+		width: calc(1.5rem - 6px);
+		height: calc(1.5rem - 6px);
+		border-radius: 50%;
+		background: #fff;
+		box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+		transition: transform 0.15s ease;
+	}
+	.interrupteur[aria-checked='true'] .glissiere {
+		background: var(--citron);
+		border-color: var(--petrole);
+	}
+	.interrupteur[aria-checked='true'] .bouton-rond {
+		transform: translateX(1.1rem);
 	}
 	.champs {
 		display: grid;

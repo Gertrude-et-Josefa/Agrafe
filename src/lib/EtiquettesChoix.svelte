@@ -5,9 +5,9 @@
 
 	/**
 	 * Étiquettes à cocher, avec création d'une nouvelle étiquette sur place.
-	 * @type {{ selection: string[], onbascule: (id: string) => void | Promise<void> }}
+	 * @type {{ selection: string[], onbascule: (id: string) => void | Promise<void>, exclure?: string | null }}
 	 */
-	let { selection, onbascule } = $props();
+	let { selection, onbascule, exclure = null } = $props();
 
 	let creation = $state(false);
 	let nom = $state('');
@@ -49,7 +49,7 @@
 </script>
 
 <div class="etiquettes" role="group" aria-label="Étiquettes">
-	{#each ref.etiquettes as et (et.id)}
+	{#each ref.etiquettes.filter((e) => e.id !== exclure) as et (et.id)}
 		<button type="button" class="etiquette" aria-pressed={selection.includes(et.id)} onclick={() => onbascule(et.id)}>
 			{selection.includes(et.id) ? '✓ ' : ''}{et.nom}
 		</button>
