@@ -1,0 +1,45 @@
+/*
+ * Agrafe : réglages visuels (charte « Direction artistique et identité visuelle »).
+ * Toutes les couleurs, typographies et formes de l'application viennent d'ici.
+ */
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/space-grotesk';
+
+:root {
+	/* Palette de la charte */
+	--petrole: #172b3a; /* identité, navigation, textes forts */
+	--citron: #d8f36a; /* accent de marque, actions principales */
+	--corail: #e36c4c; /* attention, accent secondaire */
+	--blanc-mineral: #f7f7f2; /* fond principal */
+	--gris-bleute: #e8eceb; /* surfaces secondaires, séparateurs */
+	--gris-texte: #65717a; /* métadonnées, textes secondaires */
+
+	/* Rôles utilisés par l'interface */
+	--encre: var(--petrole);
+	--texte: var(--petrole);
+	--texte-doux: var(--gris-texte);
+	--fond: var(--blanc-mineral);
+	--carte: #ffffff;
+	--bord: #dde3e1;
+	--accent: var(--petrole);
+	--accent-clair: #eef9c8;
+	--action: var(--citron);
+	--action-texte: var(--petrole);
+	--navigation: var(--petrole);
+	--navigation-texte: #c9d3d6;
+	--navigation-actif: var(--citron);
+	--erreur: #b42318;
+	--erreur-fond: #fdecea;
+	--succes: #1e7a4c;
+	--succes-fond: #e7f5ee;
+	--focus: #7c9a00;
+
+	/* Typographies */
+	--police-texte: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+	--police-titre: 'Space Grotesk Variable', 'Inter Variable', system-ui, sans-serif;
+
+	/* Formes */
+	--rayon: 12px;
+	--rayon-champ: 8px;
+	--ombre: 0 1px 2px rgb(23 43 58 / 0.06);
+}

@@ -241,8 +241,9 @@
 	}
 	.valeur {
 		margin: 0.2rem 0 0.5rem;
-		font-size: 1.6rem;
-		font-weight: 700;
+		font-family: var(--police-titre);
+		font-size: 1.7rem;
+		font-weight: 600;
 		color: var(--encre);
 		font-variant-numeric: tabular-nums;
 	}

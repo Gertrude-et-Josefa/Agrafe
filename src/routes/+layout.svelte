@@ -1,5 +1,5 @@
 <script>
-	import favicon from '#lib/assets/favicon.svg';
+	import '#lib/reglages-visuels.css';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { auth } from '#lib/session.svelte.js';
@@ -26,10 +26,6 @@
 	});
 </script>
 
-<svelte:head>
-	<link rel="icon" href={favicon} />
-</svelte:head>
-
 {#if auth.pret}
 	{@render children()}
 {:else}
@@ -38,18 +34,7 @@
 
 <style>
 	:global(:root) {
-		--encre: #0b1136;
-		--texte: #1f2433;
-		--texte-doux: #5b6275;
-		--fond: #f6f5f2;
-		--carte: #ffffff;
-		--bord: #dcdad3;
-		--accent: #0b1136;
-		--accent-clair: #e7e8f0;
-		--erreur: #b42318;
-		--succes: #1e7a4c;
-		--rayon: 10px;
-		font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+		font-family: var(--police-texte);
 		color: var(--texte);
 		background: var(--fond);
 		line-height: 1.5;
@@ -60,6 +45,11 @@
 	:global(body) {
 		margin: 0;
 		min-height: 100vh;
+	}
+	:global(h1, h2, h3) {
+		font-family: var(--police-titre);
+		color: var(--encre);
+		letter-spacing: -0.01em;
 	}
 	:global(label) {
 		display: block;
@@ -72,13 +62,13 @@
 		font: inherit;
 		padding: 0.65rem 0.8rem;
 		border: 1px solid var(--bord);
-		border-radius: 8px;
+		border-radius: var(--rayon-champ);
 		background: #fff;
 		color: var(--texte);
 	}
 	:global(input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visible) {
-		outline: 3px solid #8f96c8;
-		outline-offset: 1px;
+		outline: 2px solid var(--focus);
+		outline-offset: 2px;
 	}
 	:global(.bouton) {
 		display: inline-flex;
@@ -88,15 +78,16 @@
 		font: inherit;
 		font-weight: 600;
 		padding: 0.7rem 1.1rem;
-		border-radius: 8px;
-		border: 1px solid var(--accent);
-		background: var(--accent);
-		color: #fff;
+		border-radius: var(--rayon-champ);
+		border: 1px solid var(--action);
+		background: var(--action);
+		color: var(--action-texte);
 		cursor: pointer;
 		text-decoration: none;
 	}
 	:global(.bouton.secondaire) {
 		background: transparent;
+		border-color: var(--accent);
 		color: var(--accent);
 	}
 	:global(.bouton:disabled) {
@@ -115,15 +106,15 @@
 	:global(.message) {
 		margin: 1rem 0 0;
 		padding: 0.7rem 0.9rem;
-		border-radius: 8px;
+		border-radius: var(--rayon-champ);
 		font-size: 0.95rem;
 	}
 	:global(.message.erreur) {
-		background: #fdecea;
+		background: var(--erreur-fond);
 		color: var(--erreur);
 	}
 	:global(.message.succes) {
-		background: #e7f5ee;
+		background: var(--succes-fond);
 		color: var(--succes);
 	}
 	.chargement {

@@ -35,8 +35,9 @@
 		font-size: 0.95rem;
 	}
 	.sous-menu a[aria-current='page'] {
-		color: var(--encre);
-		border-color: var(--encre);
+		color: var(--petrole);
+		background: var(--accent-clair);
+		border-color: var(--petrole);
 		font-weight: 600;
 	}
 	@media print {

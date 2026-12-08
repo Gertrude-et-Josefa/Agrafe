@@ -175,7 +175,13 @@
 		padding: 1rem;
 	}
 	.chrono.actif {
-		border-color: var(--accent);
+		border-color: var(--petrole);
+		box-shadow: inset 4px 0 0 var(--citron);
+	}
+	.arreter {
+		background: var(--petrole);
+		border-color: var(--petrole);
+		color: #fff;
 	}
 	.demarrer {
 		width: 100%;
@@ -189,8 +195,9 @@
 		flex-wrap: wrap;
 	}
 	.temps {
-		font-size: 2rem;
-		font-weight: 700;
+		font-family: var(--police-titre);
+		font-size: 2.2rem;
+		font-weight: 600;
 		font-variant-numeric: tabular-nums;
 		color: var(--encre);
 	}
@@ -238,8 +245,8 @@
 		margin-top: 1rem;
 		padding: 0.75rem;
 		border-radius: 8px;
-		background: #fff6e5;
-		border: 1px solid #e3b04b;
+		background: color-mix(in srgb, var(--corail) 10%, white);
+		border: 1px solid var(--corail);
 	}
 	.rappel p {
 		margin: 0 0 0.5rem;

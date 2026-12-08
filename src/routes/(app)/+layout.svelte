@@ -54,90 +54,124 @@
 {:else if !actif}
 	<CreationEspace premier={true} />
 {:else}
-	<header>
-		<a href="/temps" class="marque">Agrafe</a>
-		{#if espaces.liste.length > 1}
-			<select aria-label="Espace" value={espaces.actifId} onchange={(e) => choisirEspace(e.currentTarget.value)}>
-				{#each espaces.liste as esp (esp.id)}<option value={esp.id}>{esp.nom}</option>{/each}
-			</select>
-		{:else}
-			<span class="espace-nom">{actif.nom}</span>
-		{/if}
-		{#if chrono.enCours && page.url.pathname !== '/temps'}
-			<a href="/temps" class="chrono-mini" aria-label="Chrono en cours, revenir au chrono">● {hms(secondes(chrono.enCours.debut, new Date(chrono.maintenant)))}</a>
-		{/if}
-		<button class="lien" onclick={deconnexion}>Se déconnecter</button>
-	</header>
+	<div class="cadre">
+		<aside class="navigation">
+			<a href="/temps" class="logo"><img src="/marque/logo-horizontal-fond-fonce.png" alt="Agrafe" /></a>
 
-	<nav aria-label="Menu principal">
-		{#each MENU as m (m.href)}
-			<a href={m.href} aria-current={page.url.pathname === m.href || page.url.pathname.startsWith(m.href + '/') ? 'page' : undefined}>{m.libelle}</a>
-		{/each}
-	</nav>
+			{#if espaces.liste.length > 1}
+				<select class="espace" aria-label="Espace" value={espaces.actifId} onchange={(e) => choisirEspace(e.currentTarget.value)}>
+					{#each espaces.liste as esp (esp.id)}<option value={esp.id}>{esp.nom}</option>{/each}
+				</select>
+			{:else}
+				<span class="espace">{actif.nom}</span>
+			{/if}
 
-	<main>
-		{@render children()}
-	</main>
+			<nav aria-label="Menu principal">
+				{#each MENU as m (m.href)}
+					<a href={m.href} aria-current={page.url.pathname === m.href || page.url.pathname.startsWith(m.href + '/') ? 'page' : undefined}>{m.libelle}</a>
+				{/each}
+			</nav>
+
+			{#if chrono.enCours && page.url.pathname !== '/temps'}
+				<a href="/temps" class="chrono-mini" aria-label="Chrono en cours, revenir au chrono">● {hms(secondes(chrono.enCours.debut, new Date(chrono.maintenant)))}</a>
+			{/if}
+
+			<button class="lien deconnexion" onclick={deconnexion}>Se déconnecter</button>
+		</aside>
+
+		<main>
+			{@render children()}
+		</main>
+	</div>
 {/if}
 
 <style>
-	header {
+	/* Navigation latérale sur ordinateur, barre du haut sur téléphone */
+	.cadre {
+		display: grid;
+		grid-template-columns: 240px 1fr;
+		min-height: 100vh;
+	}
+	.navigation {
+		position: sticky;
+		top: 0;
+		height: 100vh;
 		display: flex;
-		align-items: center;
-		gap: 1rem;
-		padding: 0.6rem 1.25rem;
-		background: var(--encre);
-		color: #fff;
-		flex-wrap: wrap;
+		flex-direction: column;
+		gap: 0.25rem;
+		padding: 1.25rem 0.9rem;
+		background: var(--navigation);
+		color: var(--navigation-texte);
 	}
-	header :global(.lien) {
-		color: #fff;
+	.logo {
+		display: block;
+		padding: 0 0.5rem 0.75rem;
 	}
-	.marque {
-		font-weight: 700;
-		font-size: 1.2rem;
-		color: #fff;
-		text-decoration: none;
+	.logo img {
+		display: block;
+		width: 150px;
+		height: auto;
 	}
-	.espace-nom {
-		opacity: 0.8;
-		margin-right: auto;
+	.espace {
+		margin: 0 0 1rem;
+		padding: 0 0.5rem;
+		font-size: 0.9rem;
+		opacity: 0.85;
 	}
-	header select {
+	select.espace {
 		width: auto;
-		margin-right: auto;
-		padding: 0.3rem 0.5rem;
+		padding: 0.35rem 0.5rem;
+		background: transparent;
+		color: inherit;
+		border-color: rgb(255 255 255 / 0.25);
+	}
+	select.espace option {
+		color: var(--texte);
+	}
+	nav {
+		display: flex;
+		flex-direction: column;
+		gap: 0.2rem;
+	}
+	nav a {
+		padding: 0.6rem 0.75rem;
+		border-radius: var(--rayon-champ);
+		color: var(--navigation-texte);
+		text-decoration: none;
+		font-weight: 500;
+	}
+	nav a:hover {
+		background: rgb(255 255 255 / 0.07);
+		color: #fff;
+	}
+	nav a[aria-current='page'] {
+		background: var(--navigation-actif);
+		color: var(--petrole);
+		font-weight: 600;
 	}
 	.chrono-mini {
-		color: #fff;
+		margin-top: 1rem;
+		padding: 0.55rem 0.75rem;
+		border-radius: var(--rayon-champ);
+		border: 1px solid var(--citron);
+		color: var(--citron);
+		font-family: var(--police-titre);
 		font-variant-numeric: tabular-nums;
 		font-weight: 600;
 		text-decoration: none;
 	}
-	nav {
-		display: flex;
-		gap: 0.25rem;
-		padding: 0 1rem;
-		background: var(--carte);
-		border-bottom: 1px solid var(--bord);
-		overflow-x: auto;
-	}
-	nav a {
-		padding: 0.75rem 0.9rem;
-		color: var(--texte-doux);
-		text-decoration: none;
-		border-bottom: 3px solid transparent;
-		white-space: nowrap;
-	}
-	nav a[aria-current='page'] {
-		color: var(--encre);
-		font-weight: 600;
-		border-bottom-color: var(--encre);
+	.deconnexion {
+		margin-top: auto;
+		align-self: flex-start;
+		padding: 0.5rem;
+		color: var(--navigation-texte);
+		font-size: 0.9rem;
 	}
 	main {
-		max-width: 1000px;
-		margin: 1.5rem auto;
-		padding: 0 1rem;
+		width: 100%;
+		max-width: 1040px;
+		margin: 0 auto;
+		padding: 2rem 1.5rem 3rem;
 	}
 	.centre {
 		text-align: center;
@@ -147,10 +181,53 @@
 	.doux {
 		color: var(--texte-doux);
 	}
-	@media print {
-		header,
+	@media (max-width: 900px) {
+		.cadre {
+			display: block;
+		}
+		.navigation {
+			position: static;
+			height: auto;
+			flex-direction: row;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 0.5rem 1rem;
+			padding: 0.75rem 1rem;
+		}
+		.logo {
+			padding: 0;
+		}
+		.logo img {
+			width: 110px;
+		}
+		.espace {
+			margin: 0;
+		}
 		nav {
+			order: 10;
+			flex-basis: 100%;
+			flex-direction: row;
+			overflow-x: auto;
+		}
+		nav a {
+			white-space: nowrap;
+		}
+		.chrono-mini {
+			margin: 0 0 0 auto;
+		}
+		.deconnexion {
 			display: none;
+		}
+		main {
+			padding: 1.25rem 1rem 2.5rem;
+		}
+	}
+	@media print {
+		.navigation {
+			display: none;
+		}
+		.cadre {
+			display: block;
 		}
 		main {
 			margin: 0;

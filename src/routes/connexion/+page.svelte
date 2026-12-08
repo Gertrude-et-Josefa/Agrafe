@@ -58,8 +58,7 @@
 
 <main>
 	<div class="carte">
-		<h1>Agrafe</h1>
-		<p class="accroche">Le lien entre votre entreprise et vos prestataires</p>
+		<h1><img class="logo" src="/marque/logo-complet.png" alt="Agrafe, le lien opérationnel" /></h1>
 
 		{#if mode !== 'oubli'}
 			<div class="onglets" role="tablist" aria-label="Connexion ou création de compte">
@@ -113,6 +112,14 @@
 </main>
 
 <style>
+	h1 {
+		margin: 0 0 1rem;
+		text-align: center;
+	}
+	.logo {
+		width: 220px;
+		height: auto;
+	}
 	main {
 		min-height: 100vh;
 		display: flex;
@@ -129,19 +136,9 @@
 		border-radius: var(--rayon);
 		padding: 2rem 1.75rem;
 	}
-	h1 {
-		margin: 0;
-		color: var(--encre);
-		font-size: 2rem;
-		letter-spacing: -0.02em;
-	}
 	h2 {
 		margin: 1.25rem 0 0;
 		font-size: 1.15rem;
-	}
-	.accroche {
-		margin: 0.25rem 0 1.5rem;
-		color: var(--texte-doux);
 	}
 	.aide {
 		margin: 0.35rem 0 0;
@@ -151,8 +148,8 @@
 	.onglets {
 		display: grid;
 		grid-template-columns: 1fr 1fr;
-		background: var(--accent-clair);
-		border-radius: 8px;
+		background: var(--gris-bleute);
+		border-radius: var(--rayon-champ);
 		padding: 4px;
 	}
 	.onglets button {
