@@ -66,6 +66,45 @@
 		background: #fff;
 		color: var(--texte);
 	}
+	/* Cases à cocher aux couleurs de la charte */
+	:global(input[type='checkbox']) {
+		appearance: none;
+		-webkit-appearance: none;
+		flex: none;
+		width: 1.15rem;
+		height: 1.15rem;
+		min-width: 1.15rem;
+		min-height: 1.15rem;
+		padding: 0;
+		margin: 0;
+		border: 1.5px solid var(--petrole);
+		border-radius: 5px;
+		background: var(--carte);
+		display: inline-grid;
+		place-content: center;
+		vertical-align: middle;
+		cursor: pointer;
+		transition: background 0.12s ease;
+	}
+	:global(input[type='checkbox']::after) {
+		content: '';
+		width: 0.32rem;
+		height: 0.6rem;
+		border: solid var(--petrole);
+		border-width: 0 2px 2px 0;
+		transform: rotate(45deg) translate(-1px, -1px) scale(0);
+		transition: transform 0.12s ease;
+	}
+	:global(input[type='checkbox']:checked) {
+		background: var(--citron);
+	}
+	:global(input[type='checkbox']:checked::after) {
+		transform: rotate(45deg) translate(-1px, -1px) scale(1);
+	}
+	:global(input[type='checkbox']:disabled) {
+		opacity: 0.5;
+		cursor: default;
+	}
 	:global(input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visible) {
 		outline: 2px solid var(--focus);
 		outline-offset: 2px;

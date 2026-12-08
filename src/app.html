@@ -14,7 +14,12 @@
 		<meta name="text-scale" content="scale" />
 		<style>
 			@page {
-				margin: 1.2cm;
+				margin: 1.2cm 1.2cm 1.4cm;
+				@bottom-right {
+					content: 'Page ' counter(page) '/' counter(pages);
+					font: 8pt 'Inter Variable', system-ui, sans-serif;
+					color: #65717a;
+				}
 			}
 		</style>
 		%sveltekit.head%
