@@ -11,7 +11,9 @@ export const chrono = $state({
 	/** incrémenté à chaque enregistrement, pour rafraîchir les listes */
 	version: 0,
 	/** demande de placer le curseur dans la description (démarrage depuis le bouton +) */
-	saisie: false
+	saisie: false,
+	/** chrono arrêté automatiquement par le démarrage d'un nouveau (pour pouvoir annuler) */
+	/** @type {{ id: string, nouveau: string, espaceId: string } | null} */ remplace: null
 });
 
 let minuteur = null;
@@ -43,6 +45,7 @@ export async function chargerChrono(espaceId) {
 
 /** @param {string} espaceId @param {{client_id?: string|null, projet_id?: string|null, note?: string|null}} [valeurs] */
 export async function demarrer(espaceId, valeurs = {}) {
+	const precedent = chrono.enCours?.id ?? null;
 	const { error } = await supabase.rpc('demarrer_chrono', {
 		p_espace: espaceId,
 		p_client: valeurs.client_id ?? null,
@@ -51,6 +54,20 @@ export async function demarrer(espaceId, valeurs = {}) {
 	});
 	if (error) throw error;
 	await chargerChrono(espaceId);
+	chrono.version++;
+	chrono.remplace = precedent && chrono.enCours ? { id: precedent, nouveau: chrono.enCours.id, espaceId } : null;
+}
+
+/** Annule le remplacement : le nouveau chrono part à la corbeille, le précédent repart. */
+export async function annulerRemplacement() {
+	const r = chrono.remplace;
+	if (!r) return;
+	chrono.remplace = null;
+	const a = await supabase.from('temps').update({ deleted_at: new Date().toISOString() }).eq('id', r.nouveau);
+	if (a.error) throw a.error;
+	const b = await supabase.from('temps').update({ fin: null }).eq('id', r.id);
+	if (b.error) throw b.error;
+	await chargerChrono(r.espaceId);
 	chrono.version++;
 }
 

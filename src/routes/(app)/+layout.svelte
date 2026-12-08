@@ -4,7 +4,7 @@
 	import { auth, deconnexion } from '#lib/session.svelte.js';
 	import { espaces, espaceActif, chargerEspaces, choisirEspace } from '#lib/espace.svelte.js';
 	import { chargerReferentiel } from '#lib/referentiel.svelte.js';
-	import { chrono, chargerChrono, demarrer } from '#lib/chrono.svelte.js';
+	import { chrono, chargerChrono, demarrer, annulerRemplacement } from '#lib/chrono.svelte.js';
 	import { goto } from '$app/navigation';
 	import { secondes, hms } from '#lib/duree.js';
 	import { messageErreur } from '#lib/erreurs.js';
@@ -44,6 +44,22 @@
 		if (pret && espaces.actifId && page.url.searchParams.has('chrono')) demarrerSuivi();
 	});
 
+	// Le message « chrono précédent arrêté » disparaît après 8 secondes
+	$effect(() => {
+		if (!chrono.remplace) return;
+		const t = setTimeout(() => (chrono.remplace = null), 8000);
+		return () => clearTimeout(t);
+	});
+
+	// Raccourci clavier : Option + Maj + C (Alt + Maj + C) démarre le chrono
+	/** @param {KeyboardEvent} e */
+	function raccourci(e) {
+		if (e.altKey && e.shiftKey && e.code === 'KeyC') {
+			e.preventDefault();
+			demarrerSuivi();
+		}
+	}
+
 	// Compte en cours de suppression : on propose d'annuler
 	/** @type {string | null} */
 	let suppressionLe = $state(null);
@@ -82,7 +98,7 @@
 	if (auth.session) initialiser();
 </script>
 
-<svelte:document onvisibilitychange={auRetour} />
+<svelte:document onvisibilitychange={auRetour} onkeydown={raccourci} />
 
 {#if erreur}
 	<p class="message erreur centre" role="alert">{erreur}</p>
@@ -134,7 +150,14 @@
 		{:else}✓ Enregistré{/if}
 	</div>
 
-	<button class="plus rond" aria-label="Démarrer le chrono" disabled={demarrage} onclick={demarrerSuivi}>+</button>
+	{#if chrono.remplace}
+		<div class="annulation" role="status">
+			Chrono précédent arrêté
+			<button class="lien" onclick={() => annulerRemplacement().catch((e) => (erreur = messageErreur(e)))}>Annuler</button>
+		</div>
+	{/if}
+
+	<button class="plus rond" title="Démarrer le chrono (⌥⇧C)" aria-label="Démarrer le chrono" disabled={demarrage} onclick={demarrerSuivi}>+</button>
 {/if}
 
 <style>
@@ -273,6 +296,24 @@
 		to {
 			transform: rotate(360deg);
 		}
+	}
+	.annulation {
+		position: fixed;
+		left: 50%;
+		bottom: 1.5rem;
+		transform: translateX(-50%);
+		z-index: 30;
+		display: flex;
+		gap: 1rem;
+		align-items: center;
+		padding: 0.7rem 1.1rem;
+		border-radius: var(--rayon);
+		background: var(--petrole);
+		color: #fff;
+	}
+	.annulation .lien {
+		color: #fff;
+		font-weight: 600;
 	}
 	.plus {
 		position: fixed;
