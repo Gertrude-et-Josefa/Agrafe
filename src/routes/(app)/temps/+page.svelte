@@ -8,6 +8,7 @@
 	import ChronoBarre from '#lib/ChronoBarre.svelte';
 	import TempsFormulaire from '#lib/TempsFormulaire.svelte';
 	import AjoutAppel from '#lib/AjoutAppel.svelte';
+	import LigneGlissable from '#lib/LigneGlissable.svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 
@@ -103,6 +104,33 @@
 			.join(', ');
 	}
 
+	/** Dernier temps supprimé, pour pouvoir annuler @type {any} */
+	let supprime = $state(null);
+	/** @type {ReturnType<typeof setTimeout> | undefined} */
+	let minuteurSupprime;
+
+	/** Corbeille : on marque deleted_at, rien n'est effacé @param {any} t */
+	async function supprimer(t) {
+		erreur = '';
+		const { error } = await supabase.from('temps').update({ deleted_at: new Date().toISOString() }).eq('id', t.id);
+		if (error) {
+			erreur = messageErreur(error);
+			return;
+		}
+		temps = temps.filter((x) => x.id !== t.id);
+		supprime = t;
+		clearTimeout(minuteurSupprime);
+		minuteurSupprime = setTimeout(() => (supprime = null), 6000);
+	}
+
+	async function annulerSuppression() {
+		const t = supprime;
+		supprime = null;
+		const { error } = await supabase.from('temps').update({ deleted_at: null }).eq('id', t.id);
+		if (error) erreur = messageErreur(error);
+		charger();
+	}
+
 	/** @param {boolean} change */
 	function fermer(change) {
 		edition = null;
@@ -159,7 +187,8 @@
 	<ul class="journal">
 		{#each liste as t (t.id)}
 			<li>
-				<button class="ligne" onclick={() => (edition = { temps: t, etiquettes: etiquettesDe(t) })}>
+				<LigneGlissable id={t.id} onouvrir={() => (edition = { temps: t, etiquettes: etiquettesDe(t) })} onsupprimer={() => supprimer(t)}>
+					<span class="ligne">
 					<span class="heures">{heure(t.debut)} à {heure(t.fin)}</span>
 					<span class="quoi">
 						<strong>{nomClient(t.client_id) || 'Sans client'}</strong>
@@ -171,11 +200,18 @@
 						{hm(minutesArrondies(secondes(t.debut, t.fin), pas))}
 						{#if !t.facturable}<small>non facturable</small>{:else if t.paye}<small>payé</small>{:else if t.facture}<small>facturé</small>{/if}
 					</span>
-				</button>
+					</span>
+				</LigneGlissable>
 			</li>
 		{/each}
 	</ul>
 {/each}
+
+{#if supprime}
+	<div class="annulation" role="status">
+		Temps supprimé <button class="lien" onclick={annulerSuppression}>Annuler</button>
+	</div>
+{/if}
 
 {#if appel && espaces.actifId}
 	<AjoutAppel espaceId={espaces.actifId} {fermer} />
@@ -279,11 +315,39 @@
 		background: none;
 		border: 0;
 		padding: 0.7rem 0.9rem;
-		cursor: pointer;
-		color: inherit;
 	}
-	.ligne:hover {
+	.journal :global(.contenu:hover) {
 		background: var(--fond);
+	}
+	.journal li {
+		overflow: hidden;
+	}
+	.journal li:first-child {
+		border-radius: var(--rayon) var(--rayon) 0 0;
+	}
+	.journal li:last-child {
+		border-radius: 0 0 var(--rayon) var(--rayon);
+	}
+	.journal li:only-child {
+		border-radius: var(--rayon);
+	}
+	.annulation {
+		position: fixed;
+		left: 50%;
+		bottom: 1.5rem;
+		transform: translateX(-50%);
+		background: var(--encre);
+		color: #fff;
+		padding: 0.7rem 1.1rem;
+		border-radius: var(--rayon);
+		display: flex;
+		gap: 1rem;
+		align-items: center;
+		z-index: 30;
+	}
+	.annulation .lien {
+		color: #fff;
+		font-weight: 600;
 	}
 	.heures,
 	.duree {
