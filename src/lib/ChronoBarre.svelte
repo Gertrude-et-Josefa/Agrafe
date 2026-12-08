@@ -3,6 +3,7 @@
 	import { ref, projetsDuClient, creerProjet } from '#lib/referentiel.svelte.js';
 	import { secondes, hms, hm, heure } from '#lib/duree.js';
 	import { messageErreur } from '#lib/erreurs.js';
+	import { tick } from 'svelte';
 
 	/** @type {{ espaceId: string }} */
 	let { espaceId } = $props();
@@ -12,6 +13,15 @@
 	let nouveauProjet = $state('');
 	let saisieNote = $state('');
 	let minuteurNote = null;
+	/** @type {HTMLInputElement | undefined} */
+	let champNote = $state();
+
+	// Au démarrage, le curseur va directement dans la note : on peut taper sans cliquer
+	async function lancer() {
+		await agir(() => demarrer(espaceId));
+		await tick();
+		champNote?.focus();
+	}
 
 	let ecoule = $derived(chrono.enCours ? secondes(chrono.enCours.debut, new Date(chrono.maintenant)) : 0);
 	let projets = $derived(chrono.enCours?.client_id ? projetsDuClient(chrono.enCours.client_id) : []);
@@ -56,7 +66,7 @@
 
 <section class="chrono" class:actif={!!chrono.enCours} aria-label="Chrono">
 	{#if !chrono.enCours}
-		<button class="bouton demarrer" disabled={occupe} onclick={() => agir(() => demarrer(espaceId))}>
+		<button class="bouton demarrer" disabled={occupe} onclick={lancer}>
 			▶ Démarrer le chrono
 		</button>
 	{:else}
@@ -102,7 +112,7 @@
 
 			<label class="note">
 				Note
-				<input bind:value={saisieNote} oninput={noteModifiee} placeholder="Ce que vous faites" />
+				<input bind:this={champNote} bind:value={saisieNote} oninput={noteModifiee} placeholder="Ce que vous faites" />
 			</label>
 		</div>
 
