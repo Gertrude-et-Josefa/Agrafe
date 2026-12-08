@@ -7,6 +7,9 @@
 	import { messageErreur } from '#lib/erreurs.js';
 	import ChronoBarre from '#lib/ChronoBarre.svelte';
 	import TempsFormulaire from '#lib/TempsFormulaire.svelte';
+	import AjoutAppel from '#lib/AjoutAppel.svelte';
+	import { page } from '$app/state';
+	import { goto } from '$app/navigation';
 
 	/** @type {any[]} */
 	let temps = $state([]);
@@ -14,6 +17,8 @@
 	/** @type {{ temps: any, etiquettes: string[] } | null} */
 	let edition = $state(null);
 	let ajout = $state(false);
+	// Ouvert par le bouton, ou directement par le raccourci de l'application (?appel=1)
+	let appel = $state(page.url.searchParams.has('appel'));
 
 	function debutDuMois() {
 		const d = new Date();
@@ -102,6 +107,10 @@
 	function fermer(change) {
 		edition = null;
 		ajout = false;
+		if (appel) {
+			appel = false;
+			if (page.url.searchParams.has('appel')) goto('/', { replaceState: true });
+		}
 		if (change) charger();
 	}
 
@@ -132,6 +141,8 @@
 {#if espaces.actifId}
 	<ChronoBarre espaceId={espaces.actifId} />
 {/if}
+
+<button class="bouton secondaire appel" onclick={() => (appel = true)}>📞 Ajouter un appel terminé</button>
 
 <div class="entete-journal">
 	<h2>Les 7 derniers jours</h2>
@@ -166,6 +177,10 @@
 		{/each}
 	</ul>
 {/each}
+
+{#if appel && espaces.actifId}
+	<AjoutAppel espaceId={espaces.actifId} {fermer} />
+{/if}
 
 {#if (edition || ajout) && espaces.actifId}
 	<TempsFormulaire espaceId={espaces.actifId} temps={edition?.temps} etiquettesDuTemps={edition?.etiquettes ?? []} {fermer} />
@@ -216,6 +231,10 @@
 		margin: 0.5rem 0 0;
 		font-size: 0.85rem;
 		color: var(--texte-doux);
+	}
+	.appel {
+		width: 100%;
+		margin-top: 0.75rem;
 	}
 	.entete-journal {
 		display: flex;
