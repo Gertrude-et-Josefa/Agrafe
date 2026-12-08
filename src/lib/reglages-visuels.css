@@ -1,5 +1,5 @@
 /*
- * Agrafe : réglages visuels (charte « Direction artistique et identité visuelle »).
+ * Agrafe : réglages visuels (charte « Direction artistique et identité visuelle », couleurs prises sur le logo).
  * Toutes les couleurs, typographies et formes de l'application viennent d'ici.
  */
 @import '@fontsource-variable/inter';
@@ -7,9 +7,9 @@
 
 :root {
 	/* Palette de la charte */
-	--petrole: #172b3a; /* identité, navigation, textes forts */
-	--citron: #d8f36a; /* accent de marque, actions principales */
-	--corail: #e36c4c; /* attention, accent secondaire */
+	--petrole: #032d32; /* identité, navigation, textes forts */
+	--citron: #cae331; /* accent de marque, actions principales */
+	--corail: #fe7953; /* attention, accent secondaire */
 	--blanc-mineral: #f7f7f2; /* fond principal */
 	--gris-bleute: #e8eceb; /* surfaces secondaires, séparateurs */
 	--gris-texte: #65717a; /* métadonnées, textes secondaires */
@@ -22,7 +22,7 @@
 	--carte: #ffffff;
 	--bord: #dde3e1;
 	--accent: var(--petrole);
-	--accent-clair: #eef9c8;
+	--accent-clair: #f1f7d0;
 	--action: var(--citron);
 	--action-texte: var(--petrole);
 	--navigation: var(--petrole);
