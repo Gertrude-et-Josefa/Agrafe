@@ -8,7 +8,7 @@
 	// --- Filtres (par défaut : le mois en cours) ---
 	const auj = new Date();
 	let du = $state(versChampJour(new Date(auj.getFullYear(), auj.getMonth(), 1)));
-	let au = $state(versChampJour(auj));
+	let au = $state(versChampJour(new Date(auj.getFullYear(), auj.getMonth() + 1, 0)));
 	let clientId = $state('');
 	let projetId = $state('');
 	let etiquetteId = $state('');
@@ -27,8 +27,30 @@
 
 	let pas = $derived(ref.reglages.arrondi_minutes ?? 15);
 
+	/** @type {['semaine' | 'mois' | 'precedent' | 'annee', string][]} */
+	const PERIODES = [
+		['semaine', 'Cette semaine'],
+		['mois', 'Ce mois'],
+		['precedent', 'Mois dernier'],
+		['annee', 'Cette année']
+	];
+
+	/** La pastille allumée correspond aux dates choisies */
+	let periodeActive = $derived(
+		PERIODES.map(([cle]) => cle).find((cle) => {
+			const [d, a] = bornes(cle);
+			return d === du && a === au;
+		}) ?? null
+	);
+
 	/** @param {'semaine' | 'mois' | 'precedent' | 'annee'} p */
 	function periode(p) {
+		[du, au] = bornes(p);
+	}
+
+	/** @param {'semaine' | 'mois' | 'precedent' | 'annee'} p @returns {[string, string]} */
+	function bornes(p) {
+		let du, au;
 		const d = new Date();
 		const a = d.getFullYear();
 		const m = d.getMonth();
@@ -46,6 +68,7 @@
 			du = versChampJour(new Date(a, 0, 1));
 			au = versChampJour(new Date(a, 11, 31));
 		}
+		return [du, au];
 	}
 
 	async function charger() {
@@ -209,20 +232,20 @@
 </div>
 
 <section class="filtres no-print" aria-label="Filtres">
-	<div>
-		<label for="f-du">Du</label>
-		<input id="f-du" type="date" bind:value={du} />
+	<div class="periode">
+		<div class="pastilles" role="group" aria-label="Période">
+			{#each PERIODES as [cle, libelle] (cle)}
+				<button type="button" aria-pressed={periodeActive === cle} onclick={() => periode(cle)}>{libelle}</button>
+			{/each}
+		</div>
+		<div class="dates">
+			<label for="f-du">Du</label>
+			<input id="f-du" type="date" bind:value={du} />
+			<label for="f-au">au</label>
+			<input id="f-au" type="date" bind:value={au} />
+		</div>
 	</div>
-	<div>
-		<label for="f-au">Au</label>
-		<input id="f-au" type="date" bind:value={au} />
-	</div>
-	<div class="raccourcis">
-		<button class="lien" onclick={() => periode('semaine')}>Cette semaine</button>
-		<button class="lien" onclick={() => periode('mois')}>Ce mois</button>
-		<button class="lien" onclick={() => periode('precedent')}>Mois dernier</button>
-		<button class="lien" onclick={() => periode('annee')}>Cette année</button>
-	</div>
+	<div class="criteres">
 	<div>
 		<label for="f-client">Client</label>
 		<select id="f-client" bind:value={clientId} onchange={() => (projetId = '')}>
@@ -253,6 +276,7 @@
 			<option value="paye">Payé</option>
 			<option value="non_facturable">Non facturable</option>
 		</select>
+	</div>
 	</div>
 </section>
 
@@ -378,21 +402,78 @@
 		gap: 0.5rem;
 	}
 	.filtres {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-		gap: 0 1rem;
 		background: var(--carte);
 		border: 1px solid var(--bord);
 		border-radius: var(--rayon);
-		padding: 0 1rem 1rem;
+		padding: 1rem;
 		margin: 1rem 0;
-		align-items: end;
 	}
-	.raccourcis {
+	.periode {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.4rem 1rem;
-		padding-bottom: 0.7rem;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem 1.5rem;
+		padding-bottom: 1rem;
+		border-bottom: 1px solid var(--bord);
+	}
+	.pastilles {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.4rem;
+	}
+	.pastilles button {
+		font: inherit;
+		font-size: 0.95rem;
+		padding: 0.4rem 0.9rem;
+		border-radius: 999px;
+		border: 1px solid var(--bord);
+		background: var(--carte);
+		color: var(--texte-doux);
+		cursor: pointer;
+	}
+	.pastilles button:hover {
+		border-color: var(--petrole);
+		color: var(--petrole);
+	}
+	.pastilles button[aria-pressed='true'] {
+		background: var(--citron);
+		border-color: var(--citron);
+		color: var(--petrole);
+		font-weight: 600;
+	}
+	.dates {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+	}
+	.dates label {
+		margin: 0;
+		font-weight: 500;
+		color: var(--texte-doux);
+	}
+	.dates input {
+		width: auto;
+		min-width: 0;
+		padding: 0.45rem 0.6rem;
+	}
+	@media (max-width: 560px) {
+		.dates {
+			width: 100%;
+		}
+		.dates input {
+			flex: 1;
+		}
+	}
+	.criteres {
+		display: grid;
+		grid-template-columns: repeat(4, 1fr);
+		gap: 0 1rem;
+	}
+	@media (max-width: 760px) {
+		.criteres {
+			grid-template-columns: 1fr 1fr;
+		}
 	}
 	.synthese {
 		display: grid;
