@@ -45,6 +45,9 @@ jobs:
             set ssl:verify-certificate no;
             set net:max-retries 2;
             set net:timeout 30;
+            # 1. nouveaux fichiers, 2. index.html, 3. ménage : le site reste utilisable pendant la mise en ligne
             open -u \"$FTP_UTILISATEUR\",\"$FTP_MOT_DE_PASSE\" \"$FTP_SERVEUR\";
+            mirror --reverse --verbose=1 --exclude-glob index.html --exclude-glob .well-known/ --exclude-glob cgi-bin/ --exclude-glob .ftpquota ./build/ \"$FTP_DOSSIER\";
+            put -O \"$FTP_DOSSIER\" ./build/index.html;
             mirror --reverse --delete --verbose=1 --exclude-glob .well-known/ --exclude-glob cgi-bin/ --exclude-glob .ftpquota ./build/ \"$FTP_DOSSIER\"
           "
