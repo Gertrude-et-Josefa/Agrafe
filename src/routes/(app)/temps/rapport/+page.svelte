@@ -356,7 +356,9 @@
 		<caption>Par client</caption>
 		<thead>
 			<tr>
-				<th scope="col">Client</th><th scope="col">Étiquettes</th>
+				<th scope="col">Client</th>
+				{#if parClient.length > 1}<th scope="col">Heures</th>{/if}
+				<th scope="col">Étiquettes</th>
 				{#if avecTaux}<th scope="col" class="no-print">Montant estimé</th>{/if}
 			</tr>
 		</thead>
@@ -364,6 +366,7 @@
 			{#each parClient as l (l.nom)}
 				<tr>
 					<td>{l.nom}</td>
+					{#if parClient.length > 1}<td class="nombre">{hm(l.minutes)}</td>{/if}
 					<td>{listeEtiquettes(l.etiquettes)}</td>
 					{#if avecTaux}<td class="nombre no-print">{l.taux ? `${((l.facturables / 60) * l.taux).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })}` : '–'}</td>{/if}
 				</tr>
@@ -456,7 +459,9 @@
 	</table>
 {/if}
 
-<p class="mention-editeur">{MENTION}</p>
+<p class="mention-editeur">
+	Application <img src="/marque/logo-horizontal.png" alt="Agrafe" /> créée et éditée par Gertrude & Josefa
+</p>
 
 {#if edition && espaces.actifId}
 	<TempsFormulaire
@@ -741,6 +746,12 @@
 			font-size: 0.65rem;
 			color: var(--texte-doux);
 			text-align: center;
+		}
+		.mention-editeur img {
+			height: 0.85rem;
+			width: auto;
+			vertical-align: -0.2rem;
+			margin: 0 0.1rem;
 		}
 	}
 	.fond {
