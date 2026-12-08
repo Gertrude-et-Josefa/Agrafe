@@ -228,8 +228,15 @@
 	];
 
 	/** Bascule directe d'un sous-statut sur une ligne @param {any} t @param {Record<string, boolean>} champs */
+	/** Sous-statuts mis de côté quand on passe en non facturable, rendus si on revient à facturable */
+	const memoire = new Map();
 	async function changerStatut(t, champs) {
 		erreur = '';
+		if (champs.facturable === false) memoire.set(t.id, { facture: t.facture, paye: t.paye });
+		if (champs.facturable === true && memoire.has(t.id)) {
+			champs = { ...champs, ...memoire.get(t.id) };
+			memoire.delete(t.id);
+		}
 		const { error } = await supabase.from('temps').update(champs).eq('id', t.id);
 		if (error) erreur = messageErreur(error);
 		else Object.assign(t, champs);
