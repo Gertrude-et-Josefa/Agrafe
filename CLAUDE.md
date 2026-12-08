@@ -1,6 +1,7 @@
 # Règles du projet Agrafe
 
 - Interface et textes en français. Jamais de grand tiret (—) dans les textes : virgule, deux-points ou reformulation.
+- Interface sobre : pas de phrases d'explication ni de texte d'aide ajoutés d'office (mentions, détails, consignes). En cas de doute, poser la question à Roxane plutôt que d'ajouter un texte.
 - Aucune mention de Vinalchimie (ni d'aucun client réel) dans l'interface, les exemples, les textes d'aide ou les données de démonstration. Agrafe est un produit générique pour tout prestataire externalisé.
 - L'identité visuelle (logos, pictogrammes, couleurs, typographies, réglages) est fournie par Roxane. Le CSS se limite à la mise en page ; les couleurs, tailles et formes viennent du fichier de réglages visuels.
 - Aucun mot de passe ni clé secrète dans le dépôt. Seule la clé Supabase « publishable » est utilisée côté application.

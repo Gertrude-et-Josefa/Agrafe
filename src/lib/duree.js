@@ -71,3 +71,22 @@ export function joursOuvres(du, au) {
 	}
 	return n;
 }
+
+/**
+ * Lit une durée saisie librement : « 15 », « 1:30 », « 1h30 », « 1 h », « 45 min ».
+ * Un nombre seul est compris en minutes. @param {string} texte @returns {number | null}
+ */
+export function lireDuree(texte) {
+	const t = texte.trim().toLowerCase().replace(/\s+/g, '').replace(/min$/, '');
+	let m = t.match(/^(\d+)$/);
+	if (m) return Number(m[1]);
+	m = t.match(/^(\d+)[:h](\d{0,2})$/);
+	if (m) return Number(m[1]) * 60 + Number(m[2] || 0);
+	return null;
+}
+
+/** Durée en minutes vers « 1:05 ». @param {number} minutes */
+export function ecrireDuree(minutes) {
+	const m = Math.max(0, Math.round(minutes));
+	return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+}

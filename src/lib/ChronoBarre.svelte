@@ -1,16 +1,17 @@
 <script>
 	import { chrono, demarrer, arreter, modifier, basculerEtiquette, confirmer } from '#lib/chrono.svelte.js';
-	import { ref, projetsDuClient, creerProjet } from '#lib/referentiel.svelte.js';
+	import { ref, projetsDuClient, creerProjet, creerClient } from '#lib/referentiel.svelte.js';
+	import ChoixCreation from '#lib/ChoixCreation.svelte';
 	import { secondes, hms, hm, heure } from '#lib/duree.js';
 	import { messageErreur } from '#lib/erreurs.js';
 	import { tick } from 'svelte';
+	import NoteRapide from '#lib/NoteRapide.svelte';
 
 	/** @type {{ espaceId: string }} */
 	let { espaceId } = $props();
 
 	let erreur = $state('');
 	let occupe = $state(false);
-	let nouveauProjet = $state('');
 	let saisieNote = $state('');
 	let minuteurNote = null;
 	/** @type {HTMLInputElement | undefined} */
@@ -30,10 +31,23 @@
 		chrono.enCours && chrono.maintenant - new Date(chrono.enCours.derniere_confirmation).getTime() > 3600_000
 	);
 
+	// Recharge la note seulement quand un autre chrono démarre
+	let idChrono = null;
 	$effect(() => {
-		// Recharge la note quand un autre chrono démarre
-		saisieNote = chrono.enCours?.note ?? '';
+		const c = chrono.enCours;
+		if ((c?.id ?? null) !== idChrono) {
+			idChrono = c?.id ?? null;
+			saisieNote = c?.note ?? '';
+		}
 	});
+
+	/** @param {string} nom */
+	function projetDepuisNote(nom) {
+		return agir(async () => {
+			const p = await creerProjet(chrono.enCours.client_id, nom);
+			await modifier({ projet_id: p.id });
+		});
+	}
 
 	/** @param {() => Promise<any>} action */
 	async function agir(action) {
@@ -53,15 +67,6 @@
 		minuteurNote = setTimeout(() => agir(() => modifier({ note: saisieNote || null })), 600);
 	}
 
-	async function ajouterProjet() {
-		const nom = nouveauProjet.trim();
-		if (!nom || !chrono.enCours?.client_id) return;
-		await agir(async () => {
-			const p = await creerProjet(chrono.enCours.client_id, nom);
-			await modifier({ projet_id: p.id });
-			nouveauProjet = '';
-		});
-	}
 </script>
 
 <section class="chrono" class:actif={!!chrono.enCours} aria-label="Chrono">
@@ -77,42 +82,51 @@
 		</div>
 
 		<div class="champs">
-			<label>
-				Client
-				<select
+			<div>
+				<label for="chrono-client">Client</label>
+				<ChoixCreation
+					id="chrono-client"
 					value={chrono.enCours.client_id ?? ''}
-					onchange={(e) => agir(() => modifier({ client_id: e.currentTarget.value || null, projet_id: null }))}
-				>
-					<option value="">Choisir…</option>
-					{#each ref.clients as c (c.id)}<option value={c.id}>{c.nom}</option>{/each}
-				</select>
-			</label>
+					options={ref.clients.map((c) => ({ id: c.id, libelle: c.nom }))}
+					vide="Choisir…"
+					nouveau="Nouveau client"
+					oncreer={async (nom) => (await creerClient(nom)).id}
+					onchoix={(id) => agir(() => modifier({ client_id: id || null, projet_id: null }))}
+				/>
+			</div>
 
-			<label>
-				Projet
-				<select
+			<div>
+				<label for="chrono-projet">Projet</label>
+				<ChoixCreation
+					id="chrono-projet"
 					value={chrono.enCours.projet_id ?? ''}
+					options={projets.map((p) => ({ id: p.id, libelle: '#' + p.nom }))}
+					vide={chrono.enCours.client_id ? 'Aucun' : "Choisir d'abord un client"}
 					disabled={!chrono.enCours.client_id}
-					onchange={(e) => agir(() => modifier({ projet_id: e.currentTarget.value || null }))}
-				>
-					<option value="">{chrono.enCours.client_id ? 'Aucun' : "Choisir d'abord un client"}</option>
-					{#each projets as p (p.id)}<option value={p.id}>#{p.nom}</option>{/each}
-				</select>
-			</label>
-
-			{#if chrono.enCours.client_id}
-				<form class="nouveau-projet" onsubmit={(e) => (e.preventDefault(), ajouterProjet())}>
-					<label>
-						Nouveau projet
-						<input bind:value={nouveauProjet} placeholder="#nom" />
-					</label>
-					<button class="bouton secondaire" type="submit" disabled={!nouveauProjet.trim()}>Ajouter</button>
-				</form>
-			{/if}
+					nouveau="Nouveau projet"
+					oncreer={async (nom) => (await creerProjet(chrono.enCours.client_id, nom)).id}
+					onchoix={(id) => agir(() => modifier({ projet_id: id || null }))}
+				/>
+			</div>
 
 			<label class="note">
 				Note
-				<input bind:this={champNote} bind:value={saisieNote} oninput={noteModifiee} placeholder="Ce que vous faites" />
+				<NoteRapide
+					bind:champ={champNote}
+					bind:value={saisieNote}
+					clientId={chrono.enCours.client_id}
+					etiquettes={chrono.etiquettes}
+					onclient={(id) => agir(() => modifier({ client_id: id, projet_id: null }))}
+					onprojet={(id) => agir(() => modifier({ projet_id: id }))}
+					onnouveauprojet={projetDepuisNote}
+					onnouveauclient={(nom) =>
+						agir(async () => {
+							const c = await creerClient(nom);
+							await modifier({ client_id: c.id, projet_id: null });
+						})}
+					onetiquette={(id) => agir(() => basculerEtiquette(id))}
+					onmodifie={noteModifiee}
+				/>
 			</label>
 		</div>
 
@@ -189,21 +203,13 @@
 		grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
 		gap: 0 1rem;
 	}
-	.champs label {
+	.champs > div {
 		margin-top: 0.75rem;
 	}
 	.champs select,
 	.champs input {
 		margin-top: 0.3rem;
 		font-weight: 400;
-	}
-	.nouveau-projet {
-		display: flex;
-		align-items: flex-end;
-		gap: 0.5rem;
-	}
-	.nouveau-projet label {
-		flex: 1;
 	}
 	.note {
 		grid-column: 1 / -1;

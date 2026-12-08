@@ -91,7 +91,7 @@
 {/if}
 
 {#if ref.clients.length === 0}
-	<p class="vide">Aucun client pour l'instant. Ajoutez votre premier client pour lui rattacher des temps.</p>
+	<p class="vide">Aucun client.</p>
 {:else}
 	<ul class="liste">
 		{#each liste as c (c.id)}

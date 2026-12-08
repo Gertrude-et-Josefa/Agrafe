@@ -103,7 +103,6 @@
 
 		<label for="r-taux">Taux horaire par défaut (€)</label>
 		<input id="r-taux" type="number" min="0" step="0.01" inputmode="decimal" bind:value={taux} />
-		<p class="aide">Sert à estimer le chiffre d'affaires dans le rapport. Un taux propre à un client se règle dans sa fiche.</p>
 
 		<button class="bouton" type="submit">Enregistrer</button>
 		{#if info}<p class="message succes" role="status">{info}</p>{/if}
@@ -112,10 +111,6 @@
 
 <section class="carte">
 	<h2>Étiquettes</h2>
-	<p class="aide">
-		Des étiquettes réutilisables à cocher sur vos temps (ex. « sur place », « téléphone »). Une étiquette marquée
-		« déplacement » compte les kilomètres aller-retour du client dans le rapport.
-	</p>
 	<ul class="etiquettes">
 		{#each ref.etiquettes as et (et.id)}
 			<li>

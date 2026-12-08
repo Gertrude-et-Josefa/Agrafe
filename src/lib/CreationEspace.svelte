@@ -42,11 +42,11 @@
 			<legend>Vous êtes</legend>
 			<label class="choix">
 				<input type="radio" bind:group={type} value="prestataire" />
-				<span><strong>Un prestataire</strong><br /><small>Vous réalisez des tâches pour vos clients</small></span>
+				<span><strong>Un prestataire</strong></span>
 			</label>
 			<label class="choix">
 				<input type="radio" bind:group={type} value="entreprise" />
-				<span><strong>Une entreprise</strong><br /><small>Vous confiez des tâches à un prestataire</small></span>
+				<span><strong>Une entreprise</strong></span>
 			</label>
 		</fieldset>
 

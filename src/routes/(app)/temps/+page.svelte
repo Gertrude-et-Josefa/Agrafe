@@ -134,7 +134,6 @@
 		<div class="barre" role="progressbar" aria-valuenow={pourcent(mois.moyenne, objectif)} aria-valuemin="0" aria-valuemax="100" aria-label="Moyenne du mois">
 			<span style:width="{pourcent(mois.moyenne, objectif)}%"></span>
 		</div>
-		<p class="detail">{hm(mois.total)} facturables sur {mois.jours} jour{mois.jours > 1 ? 's' : ''} ouvré{mois.jours > 1 ? 's' : ''}</p>
 	</div>
 </section>
 
@@ -152,7 +151,7 @@
 {#if erreur}<p class="message erreur" role="alert">{erreur}</p>{/if}
 
 {#if parJour.length === 0}
-	<p class="vide">Aucun temps enregistré ces 7 derniers jours. Lancez le chrono ou ajoutez un temps à la main.</p>
+	<p class="vide">Aucun temps ces 7 derniers jours.</p>
 {/if}
 
 {#each parJour as [date, liste] (date)}

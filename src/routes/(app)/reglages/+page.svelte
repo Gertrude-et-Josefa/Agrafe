@@ -36,7 +36,6 @@
 <section class="carte">
 	<h2>Espace</h2>
 	<p>{actif?.nom}<br /><span class="doux">{actif?.type === 'prestataire' ? 'Espace prestataire' : 'Espace entreprise'}</span></p>
-	<p class="doux">Les réglages propres aux temps (arrondi, objectif, étiquettes) sont dans Gestion des temps, puis Réglages des temps.</p>
 </section>
 
 <section class="carte">

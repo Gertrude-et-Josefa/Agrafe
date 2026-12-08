@@ -58,3 +58,18 @@ export async function creerProjet(clientId, nom) {
 	ref.projets = [...ref.projets, data].sort((a, b) => a.nom.localeCompare(b.nom));
 	return data;
 }
+
+/**
+ * Crée un client (nom seul, la fiche se complète ensuite dans Clients) et l'ajoute à la liste.
+ * @param {string} nom
+ */
+export async function creerClient(nom) {
+	const { data, error } = await supabase
+		.from('clients')
+		.insert({ espace_id: ref.espaceId, nom: nom.replace(/^@/, '').trim() })
+		.select()
+		.single();
+	if (error) throw error;
+	ref.clients = [...ref.clients, data].sort((a, b) => a.nom.localeCompare(b.nom));
+	return data;
+}

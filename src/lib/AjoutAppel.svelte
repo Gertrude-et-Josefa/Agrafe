@@ -1,7 +1,9 @@
 <script>
 	import { supabase } from '#lib/supabase.js';
-	import { ref, projetsDuClient } from '#lib/referentiel.svelte.js';
-	import { heure } from '#lib/duree.js';
+	import { ref, projetsDuClient, creerProjet, creerClient } from '#lib/referentiel.svelte.js';
+	import ChoixCreation from '#lib/ChoixCreation.svelte';
+	import NoteRapide from '#lib/NoteRapide.svelte';
+	import ChampDuree from '#lib/ChampDuree.svelte';
 	import { messageErreur } from '#lib/erreurs.js';
 
 	/**
@@ -12,48 +14,63 @@
 	let { espaceId, fermer } = $props();
 
 	const p = (n) => String(n).padStart(2, '0');
-	const ilYa10 = new Date(Date.now() - 10 * 60_000);
+	const hhmm = (d) => `${p(d.getHours())}:${p(d.getMinutes())}`;
+	// Fin : l'heure du clic sur « Ajouter un appel » ; début : 10 min avant. Tout reste modifiable.
+	const clic = new Date();
 
-	let debut = $state(`${p(ilYa10.getHours())}:${p(ilYa10.getMinutes())}`);
+	let jour = $state(`${clic.getFullYear()}-${p(clic.getMonth() + 1)}-${p(clic.getDate())}`);
+	let debut = $state(hhmm(new Date(clic.getTime() - 10 * 60_000)));
+	let fin = $state(hhmm(clic));
 	let clientId = $state('');
 	let projetId = $state('');
 	let note = $state('');
 	// L'étiquette « téléphone » (ou « appel ») est cochée d'office si elle existe
-	let etiquettes = $state(
-		ref.etiquettes.filter((e) => /t[ée]l[ée]phone|appel/i.test(e.nom)).map((e) => e.id)
-	);
+	// (y compris si la liste des étiquettes arrive après l'ouverture)
+	let etiquettes = $state([]);
+	let etiquettesTouchees = false;
+	$effect(() => {
+		const tel = ref.etiquettes.filter((e) => /t[ée]l[ée]phone|appel/i.test(e.nom)).map((e) => e.id);
+		if (!etiquettesTouchees) etiquettes = tel;
+	});
 	let erreur = $state('');
 	let occupe = $state(false);
-	let maintenant = $state(new Date());
-
-	$effect(() => {
-		const t = setInterval(() => (maintenant = new Date()), 15_000);
-		return () => clearInterval(t);
-	});
+	/** @type {HTMLInputElement | undefined} */
+	let champNote = $state();
 
 	let projets = $derived(clientId ? projetsDuClient(clientId) : []);
 
-	/** Date de début : aujourd'hui à l'heure saisie (hier si l'heure est dans le futur) */
-	function dateDebut(fin) {
-		const [h, m] = debut.split(':').map(Number);
-		const d = new Date(fin);
-		d.setHours(h, m, 0, 0);
-		if (d > fin) d.setDate(d.getDate() - 1);
-		return d;
-	}
+	// Le curseur est directement dans la note à l'ouverture
+	$effect(() => {
+		champNote?.focus();
+	});
 
-	let dureeMinutes = $derived(Math.max(0, Math.round((maintenant.getTime() - dateDebut(maintenant).getTime()) / 60_000)));
+	/** @param {string} h */
+	const aLHeure = (h) => new Date(`${jour}T${h}`);
+
+	// Saisir une durée décale la fin (si on vient du début) ou le début (si on vient de la fin)
+	/** @type {'debut' | 'fin'} */
+	let ancre = $state('fin');
+	/** @param {number} m */
+	function appliquerDuree(m) {
+		if (ancre === 'debut') fin = hhmm(new Date(aLHeure(debut).getTime() + m * 60_000));
+		else debut = hhmm(new Date(aLHeure(fin).getTime() - m * 60_000));
+	}
 
 	/** @param {string} id */
 	function basculer(id) {
+		etiquettesTouchees = true;
 		etiquettes = etiquettes.includes(id) ? etiquettes.filter((e) => e !== id) : [...etiquettes, id];
 	}
 
 	/** @param {SubmitEvent} e */
 	async function enregistrer(e) {
 		e.preventDefault();
-		const fin = new Date(); // l'heure du clic
-		const d = dateDebut(fin);
+		const d = aLHeure(debut);
+		const f = aLHeure(fin);
+		if (f <= d) {
+			erreur = "L'heure de fin doit être après l'heure de début.";
+			return;
+		}
 		occupe = true;
 		erreur = '';
 		try {
@@ -62,7 +79,7 @@
 				.insert({
 					espace_id: espaceId,
 					debut: d.toISOString(),
-					fin: fin.toISOString(),
+					fin: f.toISOString(),
 					client_id: clientId || null,
 					projet_id: projetId || null,
 					note: note.trim() || null
@@ -91,28 +108,76 @@
 		<form onsubmit={enregistrer}>
 			<div class="horaires">
 				<div>
-					<label for="a-debut">Début de l'appel</label>
-					<input id="a-debut" type="time" bind:value={debut} required />
+					<label for="a-jour">Jour</label>
+					<input id="a-jour" type="date" bind:value={jour} required />
 				</div>
-				<p class="fin">Fin : au moment d'enregistrer ({heure(maintenant)})<br /><strong>Durée : {dureeMinutes} min</strong></p>
+				<div>
+					<label for="a-debut">Début</label>
+					<input id="a-debut" type="time" bind:value={debut} onfocus={() => (ancre = 'debut')} required />
+				</div>
+				<div>
+					<label for="a-fin">Fin</label>
+					<input id="a-fin" type="time" bind:value={fin} onfocus={() => (ancre = 'fin')} required />
+				</div>
+				<div>
+					<label for="a-duree">Durée</label>
+					<ChampDuree id="a-duree" debut={aLHeure(debut)} fin={aLHeure(fin)} onduree={appliquerDuree} />
+				</div>
 			</div>
 
 			<label for="a-client">Client</label>
-			<select id="a-client" bind:value={clientId} onchange={() => (projetId = '')}>
-				<option value="">Choisir…</option>
-				{#each ref.clients as c (c.id)}<option value={c.id}>{c.nom}</option>{/each}
-			</select>
+			<ChoixCreation
+				id="a-client"
+				bind:value={clientId}
+				options={ref.clients.map((c) => ({ id: c.id, libelle: c.nom }))}
+				vide="Aucun"
+				nouveau="Nouveau client"
+				oncreer={async (nom) => (await creerClient(nom)).id}
+				onchoix={() => (projetId = '')}
+			/>
 
-			{#if clientId && projets.length}
+			{#if clientId}
 				<label for="a-projet">Projet</label>
-				<select id="a-projet" bind:value={projetId}>
-					<option value="">Aucun</option>
-					{#each projets as pr (pr.id)}<option value={pr.id}>#{pr.nom}</option>{/each}
-				</select>
+				<ChoixCreation
+					id="a-projet"
+					bind:value={projetId}
+					options={projets.map((pr) => ({ id: pr.id, libelle: '#' + pr.nom }))}
+					nouveau="Nouveau projet"
+					oncreer={async (nom) => (await creerProjet(clientId, nom)).id}
+				/>
 			{/if}
 
 			<label for="a-note">Note</label>
-			<input id="a-note" bind:value={note} placeholder="Objet de l'appel" />
+			<NoteRapide
+				id="a-note"
+				bind:champ={champNote}
+				bind:value={note}
+				{clientId}
+				{etiquettes}
+				onclient={(id) => {
+					if (id !== clientId) projetId = '';
+					clientId = id;
+				}}
+				onprojet={(id) => {
+					projetId = id;
+				}}
+				onnouveauprojet={async (nom) => {
+					try {
+						projetId = (await creerProjet(clientId, nom)).id;
+					} catch (err) {
+						erreur = messageErreur(err);
+					}
+				}}
+				onnouveauclient={async (nom) => {
+					try {
+						clientId = (await creerClient(nom)).id;
+						projetId = '';
+					} catch (err) {
+						erreur = messageErreur(err);
+					}
+				}}
+				onetiquette={basculer}
+			/>
 
 			{#if ref.etiquettes.length}
 				<div class="etiquettes" role="group" aria-label="Étiquettes">
@@ -149,7 +214,7 @@
 		border-radius: var(--rayon);
 		padding: 1.5rem;
 		width: 100%;
-		max-width: 440px;
+		max-width: 520px;
 		max-height: 90vh;
 		overflow: auto;
 	}
@@ -158,17 +223,17 @@
 	}
 	.horaires {
 		display: grid;
-		grid-template-columns: 1fr 1fr;
-		gap: 1rem;
+		grid-template-columns: 1.3fr 1fr 1fr 0.8fr;
+	}
+	.horaires > div {
+		min-width: 0;
+	}
+	.horaires input,
+	.horaires :global(input) {
+		min-width: 0;
+		width: 100%;
+		gap: 0.6rem;
 		align-items: end;
-	}
-	.fin {
-		margin: 0 0 0.3rem;
-		font-size: 0.9rem;
-		color: var(--texte-doux);
-	}
-	.fin strong {
-		color: var(--encre);
 	}
 	.etiquettes {
 		display: flex;

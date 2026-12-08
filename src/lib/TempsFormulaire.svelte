@@ -1,6 +1,9 @@
 <script>
 	import { supabase } from '#lib/supabase.js';
-	import { ref, projetsDuClient } from '#lib/referentiel.svelte.js';
+	import { ref, projetsDuClient, creerProjet, creerClient } from '#lib/referentiel.svelte.js';
+	import ChoixCreation from '#lib/ChoixCreation.svelte';
+	import NoteRapide from '#lib/NoteRapide.svelte';
+	import ChampDuree from '#lib/ChampDuree.svelte';
 	import { versChampDate } from '#lib/duree.js';
 	import { messageErreur } from '#lib/erreurs.js';
 
@@ -25,6 +28,22 @@
 	let erreur = $state('');
 	let occupe = $state(false);
 	let confirmerSuppression = $state(false);
+	/** @type {HTMLInputElement | undefined} */
+	let champNote = $state();
+
+	// Nouveau temps : le curseur est directement dans la note
+	$effect(() => {
+		if (!temps) champNote?.focus();
+	});
+
+	// Saisir une durée décale la fin (si on vient du début) ou le début (si on vient de la fin)
+	/** @type {'debut' | 'fin'} */
+	let ancre = $state('fin');
+	/** @param {number} m */
+	function appliquerDuree(m) {
+		if (ancre === 'debut') fin = versChampDate(new Date(new Date(debut).getTime() + m * 60_000));
+		else debut = versChampDate(new Date(new Date(fin).getTime() - m * 60_000));
+	}
 
 	let projets = $derived(clientId ? projetsDuClient(clientId) : []);
 
@@ -107,36 +126,79 @@
 	<div class="fenetre" role="dialog" aria-modal="true" aria-labelledby="titre-temps">
 		<h2 id="titre-temps">{temps ? 'Modifier le temps' : 'Ajouter un temps'}</h2>
 		<form onsubmit={enregistrer}>
-			<div class="deux">
+			<div class="horaires">
 				<div>
 					<label for="t-debut">Début</label>
-					<input id="t-debut" type="datetime-local" bind:value={debut} required />
+					<input id="t-debut" type="datetime-local" bind:value={debut} onfocus={() => (ancre = 'debut')} required />
 				</div>
 				<div>
 					<label for="t-fin">Fin</label>
-					<input id="t-fin" type="datetime-local" bind:value={fin} required />
+					<input id="t-fin" type="datetime-local" bind:value={fin} onfocus={() => (ancre = 'fin')} required />
+				</div>
+				<div>
+					<label for="t-duree">Durée</label>
+					<ChampDuree id="t-duree" debut={new Date(debut)} fin={new Date(fin)} onduree={appliquerDuree} />
 				</div>
 			</div>
 
 			<div class="deux">
 				<div>
 					<label for="t-client">Client</label>
-					<select id="t-client" bind:value={clientId} onchange={() => (projetId = '')}>
-						<option value="">Aucun</option>
-						{#each ref.clients as c (c.id)}<option value={c.id}>{c.nom}</option>{/each}
-					</select>
+					<ChoixCreation
+						id="t-client"
+						bind:value={clientId}
+						options={ref.clients.map((c) => ({ id: c.id, libelle: c.nom }))}
+						vide="Aucun"
+						nouveau="Nouveau client"
+						oncreer={async (nom) => (await creerClient(nom)).id}
+						onchoix={() => (projetId = '')}
+					/>
 				</div>
 				<div>
 					<label for="t-projet">Projet</label>
-					<select id="t-projet" bind:value={projetId} disabled={!clientId}>
-						<option value="">Aucun</option>
-						{#each projets as p (p.id)}<option value={p.id}>#{p.nom}</option>{/each}
-					</select>
+					<ChoixCreation
+						id="t-projet"
+						bind:value={projetId}
+						options={projets.map((p) => ({ id: p.id, libelle: '#' + p.nom }))}
+						vide={clientId ? 'Aucun' : "Choisir d'abord un client"}
+						disabled={!clientId}
+						nouveau="Nouveau projet"
+						oncreer={async (nom) => (await creerProjet(clientId, nom)).id}
+					/>
 				</div>
 			</div>
 
 			<label for="t-note">Note</label>
-			<input id="t-note" bind:value={note} />
+			<NoteRapide
+				id="t-note"
+				bind:champ={champNote}
+				bind:value={note}
+				{clientId}
+				{etiquettes}
+				onclient={(id) => {
+					if (id !== clientId) projetId = '';
+					clientId = id;
+				}}
+				onprojet={(id) => {
+					projetId = id;
+				}}
+				onnouveauprojet={async (nom) => {
+					try {
+						projetId = (await creerProjet(clientId, nom)).id;
+					} catch (err) {
+						erreur = messageErreur(err);
+					}
+				}}
+				onnouveauclient={async (nom) => {
+					try {
+						clientId = (await creerClient(nom)).id;
+						projetId = '';
+					} catch (err) {
+						erreur = messageErreur(err);
+					}
+				}}
+				onetiquette={basculer}
+			/>
 
 			{#if ref.etiquettes.length}
 				<fieldset>
@@ -235,6 +297,22 @@
 	.danger {
 		background: var(--erreur);
 		border-color: var(--erreur);
+	}
+	.horaires {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 0 1rem;
+	}
+	.horaires > div {
+		min-width: 0;
+	}
+	.horaires > div:nth-child(3) {
+		max-width: 8rem;
+	}
+	.horaires input,
+	.horaires :global(input) {
+		min-width: 0;
+		width: 100%;
 	}
 	@media (max-width: 480px) {
 		.deux {

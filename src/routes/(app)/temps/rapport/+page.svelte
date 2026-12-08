@@ -336,14 +336,13 @@
 			</tr>
 		</tfoot>
 	</table>
-	<p class="mention">Durées arrondies par tranche de {pas} minutes entamée.</p>
 {/if}
 
 {#if confirmation}
 	<div class="fond" role="presentation">
 		<div class="fenetre" role="alertdialog" aria-modal="true" aria-labelledby="titre-conf">
 			<h2 id="titre-conf">Passer {selection.size} temps en « {confirmation.libelle} » ?</h2>
-			<p>Soit {hm(minutesSelection)} au total. Vous pourrez revenir en arrière de la même façon.</p>
+			<p>Soit {hm(minutesSelection)} au total.</p>
 			<div class="boutons">
 				<button class="bouton secondaire" onclick={() => (confirmation = null)}>Annuler</button>
 				<button class="bouton" onclick={appliquer}>Confirmer</button>
