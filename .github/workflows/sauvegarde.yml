@@ -37,10 +37,10 @@ jobs:
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
-          # Une espace ou un retour à la ligne collés par mégarde dans le secret ne doivent pas tout bloquer
-          # (espace insécable comprise, ou %20 en fin d'adresse)
-          URL="$(printf '%s' "$SUPABASE_DB_URL" | sed -e 's/\xC2\xA0//g' -e 's/%20$//' | tr -d '[:space:]')"
-          case "$URL" in */postgres) ;; *) echo "La chaîne de connexion doit se terminer par /postgres : vérifie la fin du secret SUPABASE_DB_URL"; exit 1;; esac
+          # Un caractère invisible collé par mégarde autour de l'adresse ne doit pas tout bloquer :
+          # on garde seulement de « postgresql:// » jusqu'à « /postgres »
+          URL="$(printf '%s' "$SUPABASE_DB_URL" | LC_ALL=C grep -aoE 'postgres(ql)?://.*/postgres' | head -1)"
+          test -n "$URL" || { echo "Chaîne de connexion illisible : elle doit commencer par postgresql:// et finir par /postgres"; exit 1; }
           NOM="agrafe-$(date -u +%Y-%m-%d-%H%M)"
           echo "NOM=$NOM" >> "$GITHUB_ENV"
           /usr/lib/postgresql/17/bin/pg_dump "$URL" \
