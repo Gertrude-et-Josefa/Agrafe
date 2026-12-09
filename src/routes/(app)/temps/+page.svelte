@@ -2,7 +2,7 @@
 	import { libelleStatut } from '#lib/statut.js';
 	import { supabase } from '#lib/supabase.js';
 	import { espaces } from '#lib/espace.svelte.js';
-	import { ref, nomClient, nomProjet } from '#lib/referentiel.svelte.js';
+	import { ref, nomClient, nomProjet, nomAffiche } from '#lib/referentiel.svelte.js';
 	import { chrono } from '#lib/chrono.svelte.js';
 	import { secondes, minutesArrondies, hm, hms, hhmm, heure, jour, joursOuvres } from '#lib/duree.js';
 	import { messageErreur } from '#lib/erreurs.js';
@@ -190,7 +190,7 @@
 					<span class="ligne">
 					<span class="heures">{heure(t.debut)} à {heure(t.fin)}</span>
 					<span class="quoi">
-						<strong>{nomClient(t.client_id) || 'Sans client'}</strong>
+						<strong>{nomAffiche(t) || 'Sans client'}</strong>
 						{#if nomProjet(t.projet_id)}<span class="projet">#{nomProjet(t.projet_id)}</span>{/if}
 						{#if t.note}<span class="note">{t.note}</span>{/if}
 						{#if nomsEtiquettes(t)}<span class="etiq">{nomsEtiquettes(t)}</span>{/if}

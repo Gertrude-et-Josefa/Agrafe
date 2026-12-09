@@ -7,7 +7,7 @@
 	const MENTION = 'Application Agrafe créée et éditée par Gertrude & Josefa';
 	import { supabase } from '#lib/supabase.js';
 	import { espaces, espaceActif } from '#lib/espace.svelte.js';
-	import { ref, nomClient, nomProjet, projetsDuClient, nomEntreprise } from '#lib/referentiel.svelte.js';
+	import { ref, nomClient, nomProjet, projetsDuClient, nomEntreprise, nomAffiche } from '#lib/referentiel.svelte.js';
 	import { secondes, minutesArrondies, hm, heure, jour, decimales, versChampJour } from '#lib/duree.js';
 	import { messageErreur } from '#lib/erreurs.js';
 
@@ -49,6 +49,16 @@
 			return d === du && a === au;
 		}) ?? null
 	);
+
+	/** Remet la période sur le mois en cours et vide tous les filtres */
+	function reinitialiser() {
+		periode('mois');
+		clientId = '';
+		entrepriseId = '';
+		projetId = '';
+		etiquetteId = '';
+		statut = 'tous';
+	}
 
 	/** @param {'semaine' | 'mois' | 'precedent' | 'annee'} p */
 	function periode(p) {
@@ -160,7 +170,7 @@
 			const cle = `${t.client_id ?? ''}|${t.entreprise_id ?? ''}`;
 			if (!m.has(cle)) {
 				const c = ref.clients.find((x) => x.id === t.client_id);
-				m.set(cle, { nom: libelleClient(t), minutes: 0, facturables: 0, etiquettes: new Map(), taux: c?.taux_horaire ?? ref.reglages.taux_horaire, distance: Number(c?.distance_ar_km || 0), deplacements: 0 });
+				m.set(cle, { nom: nomAffiche(t), minutes: 0, facturables: 0, etiquettes: new Map(), taux: c?.taux_horaire ?? ref.reglages.taux_horaire, distance: Number(c?.distance_ar_km || 0), deplacements: 0 });
 			}
 			const ligne = m.get(cle);
 			ligne.minutes += minutes(t);
@@ -333,6 +343,7 @@
 			{#each PERIODES as [cle, libelle] (cle)}
 				<button type="button" aria-pressed={periodeActive === cle} onclick={() => periode(cle)}>{libelle}</button>
 			{/each}
+			<button type="button" class="reinitialiser" onclick={reinitialiser}>Réinitialiser</button>
 		</div>
 		<div class="dates">
 			<label for="f-du">Du</label>
@@ -481,7 +492,7 @@
 					<td class="no-print"><input type="checkbox" checked={selection.has(t.id)} onchange={() => basculer(t.id)} aria-label="Cocher ce temps" /></td>
 					<td>{jour(t.debut)}</td>
 					<td class="nombre">{heure(t.debut)}–{heure(t.fin)}</td>
-					{#if libellesVaries}<td>{libelleClient(t)}</td>{/if}
+					{#if libellesVaries}<td>{nomAffiche(t)}</td>{/if}
 					<td>{nomProjet(t.projet_id) ? `#${nomProjet(t.projet_id)}` : ''}</td>
 					<td>
 						{t.note ?? ''}
@@ -595,6 +606,9 @@
 	.pastilles button:hover {
 		border-color: var(--petrole);
 		color: var(--petrole);
+	}
+	.pastilles .reinitialiser {
+		border-style: dashed;
 	}
 	.pastilles button[aria-pressed='true'] {
 		background: var(--citron);

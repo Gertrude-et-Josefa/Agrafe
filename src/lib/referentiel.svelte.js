@@ -191,3 +191,12 @@ export function etiquetteSpeciale(e) {
 	if (e.compte_deplacement) return '🚗';
 	return null;
 }
+
+/**
+ * Nom affiché pour un temps : son entreprise, sinon l'entreprise par défaut du client, sinon le client.
+ * @param {{ client_id?: string | null, entreprise_id?: string | null }} t
+ */
+export function nomAffiche(t) {
+	const defaut = ref.clients.find((c) => c.id === t.client_id)?.entreprise_defaut_id ?? null;
+	return nomEntreprise(t.entreprise_id ?? null) || nomEntreprise(defaut) || nomClient(t.client_id ?? null);
+}

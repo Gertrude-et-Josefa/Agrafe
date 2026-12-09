@@ -14,12 +14,12 @@ export function minutesArrondies(sec, pas = 15) {
 	return Math.ceil(min / pas) * pas;
 }
 
-/** 3725 s -> « 1 h 02 » */
+/** 62 min -> « 1:02 » (heures:minutes) */
 export function hm(minutes) {
 	const m = Math.round(minutes);
 	const h = Math.floor(m / 60);
 	const r = m % 60;
-	return `${h} h ${String(r).padStart(2, '0')}`;
+	return `${h}:${String(r).padStart(2, '0')}`;
 }
 
 /** 3725 s -> « 01:02:05 » (chrono) */
