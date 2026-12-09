@@ -28,6 +28,7 @@
 		{ href: '/clients', libelle: 'Clients' },
 		{ href: '/partenaires', libelle: 'Partenaires' },
 		{ href: '/personnalisation', libelle: 'Personnalisation' },
+		{ href: '/prestataire', libelle: 'Espace prestataire' },
 		{ href: '/reglages', libelle: 'Mon compte' }
 	];
 

@@ -1,0 +1,213 @@
+<script>
+	import { supabase } from '#lib/supabase.js';
+	import { messageErreur } from '#lib/erreurs.js';
+	import ChampFiche from '#lib/ChampFiche.svelte';
+	import { espaces, chargerEspaces } from '#lib/espace.svelte.js';
+	import { activerPackViticole } from '#lib/fiches.svelte.js';
+
+	/** @type {'cabinet' | 'packs' | 'modules'} */
+	let section = $state('cabinet');
+	/** @type {any | null} */
+	let cabinet = $state(null);
+	let erreur = $state('');
+	let occupe = $state(false);
+	let indisponible = $state(false);
+
+	const MODULES = [
+		{ cle: 'dae', nom: 'DAE' },
+		{ cle: 'vendanges', nom: 'Déclaration de vendanges' },
+		{ cle: 'stock', nom: 'Stock' },
+		{ cle: 'equipe', nom: 'Équipe' },
+		{ cle: 'whatsapp', nom: 'WhatsApp automatique' }
+	];
+	const CHAMPS = [
+		{ id: 'nom', nom: 'Nom du cabinet', type: 'texte' },
+		{ id: 'siret', nom: 'SIRET', type: 'texte' },
+		{ id: 'tva', nom: 'N° TVA', type: 'texte' },
+		{ id: 'telephone', nom: 'Téléphone', type: 'telephone' },
+		{ id: 'email', nom: 'E-mail', type: 'email' },
+		{ id: 'site_web', nom: 'Site web', type: 'lien' },
+		{ id: 'adresse', nom: 'Adresse', type: 'adresse' }
+	];
+
+	$effect(() => {
+		const id = espaces.actifId;
+		if (!id) return;
+		supabase
+			.from('espaces')
+			.select('*')
+			.eq('id', id)
+			.single()
+			.then(({ data, error }) => {
+				if (error) erreur = messageErreur(error);
+				cabinet = data;
+				indisponible = !!data && !('modules' in data);
+			});
+	});
+
+	/** @param {() => Promise<any>} action */
+	async function agir(action) {
+		erreur = '';
+		occupe = true;
+		try {
+			await action();
+		} catch (e) {
+			erreur = messageErreur(e);
+		} finally {
+			occupe = false;
+		}
+	}
+
+	/** @param {string} colonne @param {any} v */
+	function maj(colonne, v) {
+		if (!cabinet || (colonne === 'nom' && !String(v).trim())) return;
+		agir(async () => {
+			const valeur = v === '' ? null : v;
+			const { error } = await supabase.from('espaces').update({ [colonne]: valeur }).eq('id', cabinet.id);
+			if (error) throw error;
+			cabinet[colonne] = valeur;
+			if (colonne === 'nom') await chargerEspaces();
+		});
+	}
+
+	/** @param {boolean} actif */
+	function basculerViticole(actif) {
+		agir(async () => {
+			await activerPackViticole(actif);
+			await chargerEspaces();
+			cabinet.pack = actif ? 'viticole' : null;
+		});
+	}
+
+	/** @param {string} cle @param {boolean} actif */
+	function basculerModule(cle, actif) {
+		const modules = actif ? [...new Set([...(cabinet.modules ?? []), cle])] : (cabinet.modules ?? []).filter((/** @type {string} */ x) => x !== cle);
+		agir(async () => {
+			const { error } = await supabase.from('espaces').update({ modules }).eq('id', cabinet.id);
+			if (error) throw error;
+			cabinet.modules = modules;
+		});
+	}
+</script>
+
+<h1>Espace prestataire</h1>
+
+<div class="mise-en-page">
+	<nav aria-label="Espace prestataire">
+		<button aria-current={section === 'cabinet' ? 'page' : undefined} onclick={() => (section = 'cabinet')}>Mon cabinet</button>
+		<button aria-current={section === 'packs' ? 'page' : undefined} onclick={() => (section = 'packs')}>Packs</button>
+		<button aria-current={section === 'modules' ? 'page' : undefined} onclick={() => (section = 'modules')}>Modules</button>
+	</nav>
+
+	<div class="contenu">
+		{#if erreur}<p class="message erreur" role="alert">{erreur}</p>{/if}
+		{#if indisponible}
+			<p class="message erreur">Espace prestataire : la base n'est pas encore à jour (migration 10 à passer dans Supabase).</p>
+		{:else if cabinet}
+			{#if section === 'cabinet'}
+				<section class="carte">
+					<h2>Mon cabinet</h2>
+					<div class="deux">
+						{#each CHAMPS as c (c.id)}
+							<div class:large={c.type === 'adresse'}>
+								<ChampFiche champ={c} valeur={cabinet[c.id]} onsave={(v) => maj(c.id, v)} />
+							</div>
+						{/each}
+					</div>
+				</section>
+			{:else if section === 'packs'}
+				<section class="carte">
+					<h2>Packs</h2>
+					<label class="interrupteur">
+						<input type="checkbox" checked={cabinet.pack === 'viticole'} disabled={occupe} onchange={(e) => basculerViticole(e.currentTarget.checked)} />
+						<span>Pack viticole</span>
+					</label>
+				</section>
+			{:else}
+				<section class="carte">
+					<h2>Modules</h2>
+					{#each MODULES as m (m.cle)}
+						<label class="interrupteur">
+							<input type="checkbox" checked={(cabinet.modules ?? []).includes(m.cle)} disabled={occupe} onchange={(e) => basculerModule(m.cle, e.currentTarget.checked)} />
+							<span>{m.nom}</span>
+						</label>
+					{/each}
+				</section>
+			{/if}
+		{/if}
+	</div>
+</div>
+
+<style>
+	h1 {
+		margin: 0 0 1rem;
+	}
+	.mise-en-page {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 1.5rem;
+		align-items: flex-start;
+	}
+	nav {
+		flex: 1 1 200px;
+		max-width: 240px;
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+	}
+	nav button {
+		font: inherit;
+		text-align: left;
+		padding: 0.55rem 0.75rem;
+		border: 1px solid transparent;
+		border-radius: var(--rayon-champ);
+		background: none;
+		color: var(--petrole);
+		cursor: pointer;
+	}
+	nav [aria-current='page'] {
+		background: var(--carte);
+		border-color: var(--citron);
+		font-weight: 600;
+	}
+	.contenu {
+		flex: 999 1 480px;
+		min-width: 0;
+	}
+	.carte {
+		background: var(--carte);
+		border: 1px solid var(--bord);
+		border-radius: var(--rayon);
+		padding: 1.25rem;
+		display: flex;
+		flex-direction: column;
+		gap: 0.9rem;
+		max-width: 720px;
+	}
+	h2 {
+		margin: 0;
+		font-size: 1.2rem;
+	}
+	.deux {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+		gap: 0.9rem 1rem;
+	}
+	.large {
+		grid-column: 1 / -1;
+	}
+	.interrupteur {
+		display: flex;
+		align-items: center;
+		gap: 0.6rem;
+		font-weight: 500;
+		margin: 0;
+	}
+	@media (max-width: 700px) {
+		nav {
+			max-width: none;
+			flex-direction: row;
+			flex-wrap: wrap;
+		}
+	}
+</style>

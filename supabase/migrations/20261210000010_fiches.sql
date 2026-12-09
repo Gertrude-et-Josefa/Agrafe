@@ -555,3 +555,16 @@ end;
 $$;
 revoke all on function public.activer_pack(uuid, text, boolean) from public, anon;
 grant execute on function public.activer_pack(uuid, text, boolean) to authenticated;
+
+-- ---------------------------------------------------------------------
+-- 10. Espace prestataire : coordonnées du cabinet (utiles aux clients)
+-- et modules activés. Modifiables par un administrateur de l'espace.
+-- ---------------------------------------------------------------------
+alter table public.espaces
+  add column if not exists siret      text,
+  add column if not exists tva        text,
+  add column if not exists adresse    text,
+  add column if not exists telephone  text,
+  add column if not exists email      text,
+  add column if not exists site_web   text,
+  add column if not exists modules    text[] not null default '{}';
