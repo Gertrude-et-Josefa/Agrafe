@@ -128,6 +128,7 @@
 		if (!nouvelleEntreprise.nom.trim() || !fiche?.id) return;
 		await agir(async () => {
 			await creerEntreprise(fiche.id, nouvelleEntreprise.nom, { siret: nouvelleEntreprise.siret });
+			fiche.entreprise_defaut_id = ref.clients.find((c) => c.id === fiche.id)?.entreprise_defaut_id ?? null;
 			nouvelleEntreprise = { nom: '', siret: '' };
 		});
 	}

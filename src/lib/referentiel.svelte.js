@@ -87,6 +87,7 @@ export function nomEntreprise(id) {
  */
 export async function creerEntreprise(clientId, nom, infos = {}) {
 	if (!nom.trim()) throw new Error("Le nom de l'entreprise est vide.");
+	const premiere = !ref.entreprises.some((e) => e.client_id === clientId && !e.deleted_at);
 	const { data, error } = await supabase
 		.from('entreprises')
 		.insert({ espace_id: ref.espaceId, client_id: clientId, nom: nom.trim(), siret: infos.siret?.trim() || null, adresse: infos.adresse ?? null })
@@ -94,6 +95,12 @@ export async function creerEntreprise(clientId, nom, infos = {}) {
 		.single();
 	if (error) throw error;
 	ref.entreprises = [...ref.entreprises, data].sort((a, b) => a.nom.localeCompare(b.nom));
+	// La première entreprise créée devient l'entreprise par défaut du client
+	if (premiere) {
+		const { error: e2 } = await supabase.from('clients').update({ entreprise_defaut_id: data.id }).eq('id', clientId);
+		const c = ref.clients.find((x) => x.id === clientId);
+		if (!e2 && c) c.entreprise_defaut_id = data.id;
+	}
 	return data;
 }
 
