@@ -159,6 +159,11 @@
 
 	let avecDeplacements = $derived(parClient.some((l) => l.deplacements > 0));
 
+	/** Montant estimé : heures facturables × taux du client (ou taux général) */
+	let montantEstime = $derived(
+		parClient.some((l) => l.taux) ? parClient.reduce((s, l) => s + (l.taux ? (l.facturables / 60) * l.taux : 0), 0) : null
+	);
+
 	let avecTaux = $derived(parClient.some((l) => l.taux));
 
 	/** @param {Map<string, number>} m */
@@ -354,6 +359,7 @@
 <section class="synthese" aria-label="Synthèse">
 	<div><p class="titre">Total</p><p class="valeur">{hm(totalMinutes)} <span class="decimal">{decimales(totalMinutes)} h</span></p></div>
 	<div><p class="titre">Dont facturable</p><p class="valeur">{hm(totalFacturable)} <span class="decimal">{decimales(totalFacturable)} h</span></p></div>
+	<div class="no-print"><p class="titre">Montant estimé</p><p class="valeur">{montantEstime === null ? '–' : montantEstime.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })}</p></div>
 </section>
 
 {#if parClient.length > 0}
@@ -592,7 +598,7 @@
 	}
 	.synthese {
 		display: grid;
-		grid-template-columns: repeat(2, 1fr);
+		grid-template-columns: repeat(3, 1fr);
 		gap: 1rem;
 		margin-bottom: 1rem;
 	}
@@ -766,6 +772,9 @@
 			color: var(--texte-doux);
 			text-align: center;
 		}
+		.synthese {
+			grid-template-columns: repeat(2, 1fr);
+		}
 		.mention-editeur img {
 			height: 0.85rem;
 			width: auto;
@@ -803,7 +812,7 @@
 			font-size: 0.85rem;
 		}
 		.synthese {
-			grid-template-columns: 1fr 1fr 1fr;
+			grid-template-columns: 1fr 1fr;
 			gap: 0.5rem;
 		}
 	}
