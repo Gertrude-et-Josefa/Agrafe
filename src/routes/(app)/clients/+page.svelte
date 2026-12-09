@@ -12,6 +12,8 @@
 	let occupe = $state(false);
 	let nouveauProjet = $state('');
 	let nouvelleEntreprise = $state({ nom: '', siret: '' });
+	/** Entreprise ou projet en cours de modification @type {{ table: 'entreprises' | 'projets', id: string, nom: string, siret: string } | null} */
+	let renommage = $state(null);
 	let recherche = $state('');
 
 	let voirArchives = $state(false);
@@ -130,6 +132,26 @@
 			await creerEntreprise(fiche.id, nouvelleEntreprise.nom, { siret: nouvelleEntreprise.siret });
 			fiche.entreprise_defaut_id = ref.clients.find((c) => c.id === fiche.id)?.entreprise_defaut_id ?? null;
 			nouvelleEntreprise = { nom: '', siret: '' };
+		});
+	}
+
+	/** @param {'entreprises' | 'projets'} table @param {any} x */
+	function modifier(table, x) {
+		renommage = { table, id: x.id, nom: x.nom, siret: x.siret ?? '' };
+	}
+
+	async function enregistrerRenommage() {
+		const m = renommage;
+		if (!m || !m.nom.trim()) return;
+		await agir(async () => {
+			/** @type {Record<string, any>} */
+			const valeurs = { nom: m.nom.trim() };
+			if (m.table === 'entreprises') valeurs.siret = m.siret.trim() || null;
+			const { error } = await supabase.from(m.table).update(valeurs).eq('id', m.id);
+			if (error) throw error;
+			const x = /** @type {any[]} */ (ref[m.table]).find((y) => y.id === m.id);
+			if (x) Object.assign(x, valeurs);
+			renommage = null;
 		});
 	}
 
@@ -262,6 +284,18 @@
 			{:else if onglet === 'entreprises'}
 				<ul class="projets">
 					{#each entreprisesDuClient(fiche.id) as e (e.id)}
+						{#if renommage && renommage.id === e.id}
+							<li>
+								<form class="ajout-projet ajout-entreprise renommage" onsubmit={(ev) => (ev.preventDefault(), enregistrerRenommage())}>
+									<label for="r-nom" class="visuellement-cache">Nom de l'entreprise</label>
+									<input id="r-nom" bind:value={renommage.nom} />
+									<label for="r-siret" class="visuellement-cache">SIRET</label>
+									<input id="r-siret" bind:value={renommage.siret} placeholder="SIRET" inputmode="numeric" />
+									<button class="bouton" type="submit" disabled={!renommage.nom.trim()}>Enregistrer</button>
+									<button class="lien" type="button" onclick={() => (renommage = null)}>Annuler</button>
+								</form>
+							</li>
+						{:else}
 						<li>
 							<span>{e.nom}{#if e.siret} <span class="doux">· {e.siret}</span>{/if}</span>
 							{#if entreprisesDuClient(fiche.id).length > 1}
@@ -275,8 +309,10 @@
 									{fiche.entreprise_defaut_id === e.id ? '★ Par défaut' : '☆ Par défaut'}
 								</button>
 							{/if}
+							<button class="lien" onclick={() => modifier('entreprises', e)}>Modifier</button>
 							<button class="lien" onclick={() => agir(() => archiver('entreprises', e.id))}>Archiver</button>
 						</li>
+						{/if}
 					{:else}
 						<li class="vide">Aucune entreprise.</li>
 					{/each}
@@ -309,7 +345,24 @@
 			{:else}
 				<ul class="projets">
 					{#each projetsDuClient(fiche.id) as p (p.id)}
-						<li><span>#{p.nom}</span> <button class="lien" onclick={() => agir(() => archiver('projets', p.id))}>Archiver</button></li>
+						{#if renommage && renommage.id === p.id}
+							<li>
+								<form class="ajout-projet renommage" onsubmit={(ev) => (ev.preventDefault(), enregistrerRenommage())}>
+									<label for="r-projet" class="visuellement-cache">Nom du projet</label>
+									<input id="r-projet" bind:value={renommage.nom} />
+									<button class="bouton" type="submit" disabled={!renommage.nom.trim()}>Enregistrer</button>
+									<button class="lien" type="button" onclick={() => (renommage = null)}>Annuler</button>
+								</form>
+							</li>
+						{:else}
+							<li>
+								<span>#{p.nom}</span>
+								<span class="liens">
+									<button class="lien" onclick={() => modifier('projets', p)}>Modifier</button>
+									<button class="lien" onclick={() => agir(() => archiver('projets', p.id))}>Archiver</button>
+								</span>
+							</li>
+						{/if}
 					{:else}
 						<li class="vide">Aucun projet.</li>
 					{/each}
@@ -498,6 +551,35 @@
 	}
 	.ajout-entreprise input:nth-of-type(2) {
 		max-width: 9rem;
+	}
+	.projets li {
+		gap: 0.75rem;
+		align-items: center;
+	}
+	.projets li > span:first-child {
+		flex: 1;
+		min-width: 0;
+	}
+	.liens {
+		display: flex;
+		gap: 0.75rem;
+	}
+	.renommage {
+		width: 100%;
+		margin: 0;
+	}
+	/* Sur téléphone : le nom prend toute la ligne, le reste dessous */
+	@media (max-width: 560px) {
+		.ajout-entreprise {
+			flex-wrap: wrap;
+		}
+		.ajout-entreprise input:first-of-type {
+			flex: 1 1 100%;
+		}
+		.ajout-entreprise input:nth-of-type(2) {
+			flex: 1;
+			max-width: none;
+		}
 	}
 	.etoile {
 		color: var(--petrole);
