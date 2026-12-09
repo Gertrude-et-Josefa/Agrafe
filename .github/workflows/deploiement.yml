@@ -7,6 +7,11 @@ name: Publication
 on:
   push:
     branches: [test, main]
+    # Les fichiers SQL (migrations, reprises) ne changent pas l'application : pas de republication
+    paths-ignore:
+      - 'supabase/**'
+      - '*.md'
+      - '.github/**'
 
 jobs:
   publier:
