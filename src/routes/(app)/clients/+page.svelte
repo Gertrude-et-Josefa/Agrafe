@@ -167,7 +167,11 @@
 			<li>
 				<button onclick={() => ouvrir(c)}>
 					<strong>{c.nom}</strong>
-					{#if nomsEntreprises(c.id)}<span class="entreprises">{nomsEntreprises(c.id)}</span>{/if}
+					{#if nomsEntreprises(c.id)}
+						<span class="entreprises">
+							{#each entreprisesDuClient(c.id) as e, i (e.id)}{i ? ', ' : ''}{e.nom}{#if c.entreprise_defaut_id === e.id && entreprisesDuClient(c.id).length > 1}<span class="etoile" title="Par défaut"> ★</span>{/if}{/each}
+						</span>
+					{/if}
 					<span class="droite">
 						{projetsDuClient(c.id).length} projet{projetsDuClient(c.id).length > 1 ? 's' : ''}
 						{#if c.distance_ar_km}· {c.distance_ar_km} km A/R{/if}
@@ -494,6 +498,9 @@
 	}
 	.ajout-entreprise input:nth-of-type(2) {
 		max-width: 9rem;
+	}
+	.etoile {
+		color: var(--petrole);
 	}
 	.defaut {
 		font: inherit;
