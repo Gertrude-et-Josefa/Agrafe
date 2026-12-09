@@ -296,3 +296,10 @@ export async function creerOrganisme(nom) {
 	fiches.organismes = [...fiches.organismes, data].sort((a, b) => a.nom.localeCompare(b.nom));
 	return data;
 }
+
+/** Active ou désactive le pack viticole (sa fiche type est créée, ou archivée) @param {boolean} actif */
+export async function activerPackViticole(actif) {
+	const { error } = await supabase.rpc('activer_pack', { p_espace: fiches.espaceId, p_pack: 'viticole', p_actif: actif });
+	if (error) throw error;
+	await chargerFiches(fiches.espaceId);
+}

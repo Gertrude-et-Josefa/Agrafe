@@ -39,6 +39,7 @@ create table public.fiches_types (
   nom         text not null check (length(trim(nom)) > 0),
   par_defaut  boolean not null default false,
   ordre       integer not null default 0,
+  origine     text,                       -- 'viticole' : fournie par le pack
   created_at  timestamptz not null default now(),
   updated_at  timestamptz not null default now(),
   archived_at timestamptz,
@@ -290,6 +291,43 @@ end;
 $$;
 revoke all on function public._ajouter_champ(uuid, uuid, text, text, int, text, boolean, text[]) from public, anon, authenticated;
 
+-- Fiche type Viticole, fournie par le pack (à l'installation ou à l'activation du pack)
+create or replace function public._installer_fiche_viticole(p_espace uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_f uuid;
+  v_r uuid;
+begin
+  update fiches_types set par_defaut = false where espace_id = p_espace and cible = 'entreprise' and par_defaut;
+  insert into fiches_types (espace_id, cible, nom, par_defaut, ordre, origine) values (p_espace, 'entreprise', 'Viticole', true, 2, 'viticole') returning id into v_f;
+  insert into rubriques (espace_id, fiche_type_id, nom, ordre) values (p_espace, v_f, 'Identité', 1) returning id into v_r;
+  perform _ajouter_champ(p_espace, v_r, 'Type', 'liste', 1, null, true, array['Négociant vinificateur', 'Cave particulière', 'Coopérative']);
+  perform _ajouter_champ(p_espace, v_r, 'Statut', 'liste', 2, null, true, array['SAS', 'SARL', 'EARL', 'SCEA', 'EI']);
+  perform _ajouter_champ(p_espace, v_r, 'SIRET', 'texte', 3, 'siret');
+  perform _ajouter_champ(p_espace, v_r, 'N° TVA', 'texte', 4);
+  perform _ajouter_champ(p_espace, v_r, 'Lien Pappers', 'lien', 5, null, false);
+  insert into rubriques (espace_id, fiche_type_id, nom, ordre) values (p_espace, v_f, 'Coordonnées', 2) returning id into v_r;
+  perform _ajouter_champ(p_espace, v_r, 'Adresse', 'adresse', 1, 'adresse');
+  perform _ajouter_champ(p_espace, v_r, 'Distance aller-retour (km)', 'nombre', 2, 'distance_ar_km', false);
+  perform _ajouter_champ(p_espace, v_r, 'Téléphone', 'telephone', 3, 'telephone');
+  perform _ajouter_champ(p_espace, v_r, 'E-mail', 'email', 4, 'email');
+  insert into rubriques (espace_id, fiche_type_id, nom, ordre) values (p_espace, v_f, 'Douanes', 3) returning id into v_r;
+  perform _ajouter_champ(p_espace, v_r, 'CVI', 'texte', 1);
+  perform _ajouter_champ(p_espace, v_r, 'N° d''accise', 'texte', 2);
+  perform _ajouter_champ(p_espace, v_r, 'EORI', 'texte', 3);
+  perform _ajouter_champ(p_espace, v_r, 'Identifiant douane', 'texte', 4, null, false);
+  insert into rubriques (espace_id, fiche_type_id, nom, ordre) values (p_espace, v_f, 'Fonctionnement', 4) returning id into v_r;
+  perform _ajouter_champ(p_espace, v_r, 'Interprofession', 'texte', 1);
+  perform _ajouter_champ(p_espace, v_r, 'Logiciel utilisé', 'texte', 2, null, false);
+  perform _ajouter_champ(p_espace, v_r, 'Fonctionnement', 'texte_long', 3, null, false);
+end;
+$$;
+revoke all on function public._installer_fiche_viticole(uuid) from public, anon, authenticated;
+
 create or replace function public.installer_fiches_types(p_espace uuid)
 returns void
 language plpgsql
@@ -317,7 +355,7 @@ begin
   insert into rubriques (espace_id, fiche_type_id, nom, ordre) values (p_espace, v_f, 'Informations', 1);
 
   -- Fiche entreprise par défaut
-  insert into fiches_types (espace_id, cible, nom, par_defaut, ordre) values (p_espace, 'entreprise', 'Par défaut', not v_viti, 1) returning id into v_def;
+  insert into fiches_types (espace_id, cible, nom, par_defaut, ordre) values (p_espace, 'entreprise', 'Par défaut', true, 1) returning id into v_def;
   insert into rubriques (espace_id, fiche_type_id, nom, ordre) values (p_espace, v_def, 'Identité', 1) returning id into v_r;
   perform _ajouter_champ(p_espace, v_r, 'SIRET', 'texte', 1, 'siret');
   perform _ajouter_champ(p_espace, v_r, 'N° TVA', 'texte', 2);
@@ -329,27 +367,7 @@ begin
   perform _ajouter_champ(p_espace, v_r, 'E-mail', 'email', 4, 'email');
 
   if v_viti then
-    insert into fiches_types (espace_id, cible, nom, par_defaut, ordre) values (p_espace, 'entreprise', 'Viticole', true, 2) returning id into v_f;
-    insert into rubriques (espace_id, fiche_type_id, nom, ordre) values (p_espace, v_f, 'Identité', 1) returning id into v_r;
-    perform _ajouter_champ(p_espace, v_r, 'Type', 'liste', 1, null, true, array['Négociant vinificateur', 'Cave particulière', 'Coopérative']);
-    perform _ajouter_champ(p_espace, v_r, 'Statut', 'liste', 2, null, true, array['SAS', 'SARL', 'EARL', 'SCEA', 'EI']);
-    perform _ajouter_champ(p_espace, v_r, 'SIRET', 'texte', 3, 'siret');
-    perform _ajouter_champ(p_espace, v_r, 'N° TVA', 'texte', 4);
-    perform _ajouter_champ(p_espace, v_r, 'Lien Pappers', 'lien', 5, null, false);
-    insert into rubriques (espace_id, fiche_type_id, nom, ordre) values (p_espace, v_f, 'Coordonnées', 2) returning id into v_r;
-    perform _ajouter_champ(p_espace, v_r, 'Adresse', 'adresse', 1, 'adresse');
-    perform _ajouter_champ(p_espace, v_r, 'Distance aller-retour (km)', 'nombre', 2, 'distance_ar_km', false);
-    perform _ajouter_champ(p_espace, v_r, 'Téléphone', 'telephone', 3, 'telephone');
-    perform _ajouter_champ(p_espace, v_r, 'E-mail', 'email', 4, 'email');
-    insert into rubriques (espace_id, fiche_type_id, nom, ordre) values (p_espace, v_f, 'Douanes', 3) returning id into v_r;
-    perform _ajouter_champ(p_espace, v_r, 'CVI', 'texte', 1);
-    perform _ajouter_champ(p_espace, v_r, 'N° d''accise', 'texte', 2);
-    perform _ajouter_champ(p_espace, v_r, 'EORI', 'texte', 3);
-    perform _ajouter_champ(p_espace, v_r, 'Identifiant douane', 'texte', 4, null, false);
-    insert into rubriques (espace_id, fiche_type_id, nom, ordre) values (p_espace, v_f, 'Fonctionnement', 4) returning id into v_r;
-    perform _ajouter_champ(p_espace, v_r, 'Interprofession', 'texte', 1);
-    perform _ajouter_champ(p_espace, v_r, 'Logiciel utilisé', 'texte', 2, null, false);
-    perform _ajouter_champ(p_espace, v_r, 'Fonctionnement', 'texte_long', 3, null, false);
+    perform _installer_fiche_viticole(p_espace);
   end if;
 end;
 $$;
@@ -495,3 +513,45 @@ end;
 $$;
 revoke all on function public.retirer_option(uuid, jsonb) from public, anon;
 grant execute on function public.retirer_option(uuid, jsonb) to authenticated;
+
+-- ---------------------------------------------------------------------
+-- 9. Activer ou désactiver le pack viticole (administrateur de l'espace)
+-- Activation : la fiche type Viticole est créée (ou désarchivée) et passe par défaut.
+-- Désactivation : elle est archivée, rien n'est supprimé ; les entreprises
+-- qui l'utilisaient la retrouvent à la réactivation.
+-- ---------------------------------------------------------------------
+create or replace function public.activer_pack(p_espace uuid, p_pack text, p_actif boolean)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if not public.est_admin(p_espace) then
+    raise exception 'Seul un administrateur de l''espace peut changer de pack';
+  end if;
+  if p_pack <> 'viticole' then
+    raise exception 'Pack inconnu';
+  end if;
+  perform installer_fiches_types(p_espace);
+  if p_actif then
+    update espaces set pack = 'viticole' where id = p_espace;
+    if exists (select 1 from fiches_types where espace_id = p_espace and origine = 'viticole' and deleted_at is null) then
+      update fiches_types set archived_at = null where espace_id = p_espace and origine = 'viticole' and deleted_at is null;
+    else
+      perform _installer_fiche_viticole(p_espace);
+    end if;
+  else
+    update espaces set pack = null where id = p_espace;
+    update fiches_types set archived_at = now(), par_defaut = false
+     where espace_id = p_espace and origine = 'viticole' and deleted_at is null;
+    if not exists (select 1 from fiches_types where espace_id = p_espace and cible = 'entreprise' and par_defaut and deleted_at is null) then
+      update fiches_types set par_defaut = true
+       where id = (select id from fiches_types where espace_id = p_espace and cible = 'entreprise'
+                     and archived_at is null and deleted_at is null order by ordre limit 1);
+    end if;
+  end if;
+end;
+$$;
+revoke all on function public.activer_pack(uuid, text, boolean) from public, anon;
+grant execute on function public.activer_pack(uuid, text, boolean) to authenticated;

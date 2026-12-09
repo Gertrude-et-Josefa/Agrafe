@@ -1,9 +1,28 @@
 <script>
 	import EditeurFiche from './EditeurFiche.svelte';
-	import { fiches } from '#lib/fiches.svelte.js';
+	import { fiches, activerPackViticole } from '#lib/fiches.svelte.js';
+	import { espaceActif, chargerEspaces } from '#lib/espace.svelte.js';
+	import { messageErreur } from '#lib/erreurs.js';
 
-	/** @type {'client' | 'entreprise'} */
+	/** @type {'client' | 'entreprise' | 'packs'} */
 	let section = $state('entreprise');
+	let erreur = $state('');
+	let occupe = $state(false);
+	const viticole = $derived(espaceActif()?.pack === 'viticole');
+
+	/** @param {boolean} actif */
+	async function basculerViticole(actif) {
+		erreur = '';
+		occupe = true;
+		try {
+			await activerPackViticole(actif);
+			await chargerEspaces();
+		} catch (e) {
+			erreur = messageErreur(e);
+		} finally {
+			occupe = false;
+		}
+	}
 </script>
 
 <h1>Personnalisation</h1>
@@ -13,6 +32,8 @@
 		<span class="groupe">Fiches</span>
 		<button aria-current={section === 'client' ? 'page' : undefined} onclick={() => (section = 'client')}>Fiche client</button>
 		<button aria-current={section === 'entreprise' ? 'page' : undefined} onclick={() => (section = 'entreprise')}>Fiches entreprise</button>
+		<span class="groupe">Packs</span>
+		<button aria-current={section === 'packs' ? 'page' : undefined} onclick={() => (section = 'packs')}>Pack viticole</button>
 		<span class="groupe">Gestion des temps</span>
 		<a href="/temps/reglages">Étiquettes et réglages des temps</a>
 	</nav>
@@ -22,6 +43,15 @@
 			<p class="doux">Chargement…</p>
 		{:else if !fiches.disponible}
 			<p class="message erreur">Fiches : la base n'est pas encore à jour (migration 10 à passer dans Supabase).</p>
+		{:else if section === 'packs'}
+			<section class="carte">
+				<h2>Pack viticole</h2>
+				<label class="interrupteur">
+					<input type="checkbox" checked={viticole} disabled={occupe} onchange={(e) => basculerViticole(e.currentTarget.checked)} />
+					{viticole ? 'Activé' : 'Désactivé'}
+				</label>
+				{#if erreur}<p class="message erreur" role="alert">{erreur}</p>{/if}
+			</section>
 		{:else}
 			{#key section}
 				<EditeurFiche cible={section} />
@@ -75,6 +105,23 @@
 	.contenu {
 		flex: 999 1 520px;
 		min-width: 0;
+	}
+	.carte {
+		background: var(--carte);
+		border: 1px solid var(--bord);
+		border-radius: var(--rayon);
+		padding: 1.25rem;
+		max-width: 520px;
+	}
+	.carte h2 {
+		margin: 0;
+		font-size: 1.2rem;
+	}
+	.interrupteur {
+		display: flex;
+		align-items: center;
+		gap: 0.6rem;
+		font-weight: 500;
 	}
 	.doux {
 		color: var(--texte-doux);

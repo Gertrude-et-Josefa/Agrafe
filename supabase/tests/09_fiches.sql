@@ -45,3 +45,14 @@ delete from champs;
 select 'F13 pas d effacement direct des champs (espace G : 0 ligne effacée, attendu > 0 restantes)' t, count(*) > 0 from champs;
 reset role;
 select 'F14 rien de modifié chez F par G (attendu 3 fiches types + copie = 4)' t, count(*) from fiches_types where espace_id = :'esp';
+-- Pack viticole activé après coup
+set role authenticated;
+set request.jwt.claim.sub = 'bbbbbbbb-0000-0000-0000-00000000000b';
+select activer_pack(:'esp2', 'viticole', true);
+select 'F15 activation : Viticole créée et par défaut (attendu Viticole, viticole)' t, nom, (select pack from espaces where id=:'esp2') from fiches_types where cible='entreprise' and par_defaut;
+select activer_pack(:'esp2', 'viticole', false);
+select 'F16 désactivation : archivée, Par défaut revient (attendu 1, Par défaut)' t, (select count(*) from fiches_types where origine='viticole' and archived_at is not null), (select nom from fiches_types where cible='entreprise' and par_defaut);
+select activer_pack(:'esp2', 'viticole', true);
+select 'F17 réactivation sans doublon (attendu 1, 0 archivée)' t, count(*), count(*) filter (where archived_at is not null) from fiches_types where origine='viticole';
+select activer_pack(:'esp', 'viticole', false);
+reset role;
