@@ -37,9 +37,11 @@ jobs:
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
+          # Une espace ou un retour à la ligne collés par mégarde dans le secret ne doivent pas tout bloquer
+          URL="$(printf '%s' "$SUPABASE_DB_URL" | tr -d '[:space:]')"
           NOM="agrafe-$(date -u +%Y-%m-%d-%H%M)"
           echo "NOM=$NOM" >> "$GITHUB_ENV"
-          /usr/lib/postgresql/17/bin/pg_dump "$SUPABASE_DB_URL" \
+          /usr/lib/postgresql/17/bin/pg_dump "$URL" \
             --format=custom --no-owner --no-privileges \
             --schema=public --schema=auth \
             --file="$NOM.dump"
