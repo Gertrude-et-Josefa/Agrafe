@@ -1,5 +1,5 @@
 <script>
-	import { chrono, demarrer, arreter, modifier, basculerEtiquette, confirmer, pauser, reprendrePause, terminerPause } from '#lib/chrono.svelte.js';
+	import { chrono, demarrer, arreter, modifier, basculerEtiquette, confirmer, pauser, reprendrePause, terminerPause, supprimerChrono } from '#lib/chrono.svelte.js';
 	import { ref, projetsDuClient, creerProjet, creerClient, creerEtiquette, clientsActifs, entreprisesDuClient, entrepriseParDefaut, nomAffiche } from '#lib/referentiel.svelte.js';
 	import ChoixCreation from '#lib/ChoixCreation.svelte';
 	import { secondes, hms, hm, heure } from '#lib/duree.js';
@@ -111,6 +111,15 @@
 		minuteurNote = setTimeout(() => agir(() => modifier({ note: saisieNote || null })), 600);
 	}
 
+
+	/** Chrono lancé par erreur : suppression, avec confirmation s'il contient déjà des informations ou plus de 5 minutes */
+	function supprimerEnCours() {
+		const c = chrono.enCours;
+		if (!c) return;
+		const rempli = !!(c.client_id || c.projet_id || c.entreprise_id || c.note?.trim() || chrono.etiquettes.length);
+		if ((rempli || ecoule > 300) && !confirm('Supprimer ce chrono ? Le temps ne sera pas enregistré.')) return;
+		agir(() => supprimerChrono());
+	}
 </script>
 
 <section class="chrono" class:actif={!!chrono.enCours} aria-label="Chrono">
@@ -210,7 +219,10 @@
 			</label>
 		</div>
 
-		<EtiquettesChoix selection={chrono.etiquettes} exclure={[etiquetteTel?.id, etiquetteDep?.id]} onbascule={(id) => agir(() => basculerEtiquette(id))} />
+		<div class="bas">
+			<EtiquettesChoix selection={chrono.etiquettes} exclure={[etiquetteTel?.id, etiquetteDep?.id]} onbascule={(id) => agir(() => basculerEtiquette(id))} />
+			<button type="button" class="lien supprimer" onclick={supprimerEnCours}>Supprimer</button>
+		</div>
 
 		{#if rappel}
 			<div class="rappel" role="alertdialog" aria-label="Le chrono tourne toujours">
@@ -235,6 +247,22 @@
 </section>
 
 <style>
+	.bas {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-start;
+		gap: 0.75rem;
+	}
+	.bas :global(> :first-child) {
+		flex: 1;
+		min-width: 0;
+	}
+	.supprimer {
+		margin-left: auto;
+		color: var(--erreur);
+		font-size: 0.9rem;
+		align-self: center;
+	}
 	.chrono {
 		background: var(--carte);
 		border: 1px solid var(--bord);

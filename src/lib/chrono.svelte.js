@@ -182,6 +182,16 @@ export async function arreter(a) {
 	}
 }
 
+/** Supprime le chrono en cours (lancé par erreur) : il part à la corbeille, sans temps enregistré. */
+export async function supprimerChrono() {
+	if (!chrono.enCours) return;
+	const { error } = await supabase.from('temps').update({ deleted_at: new Date().toISOString() }).eq('id', chrono.enCours.id);
+	if (error) throw error;
+	chrono.enCours = null;
+	chrono.etiquettes = [];
+	chrono.version++;
+}
+
 /** Reprend le chrono interrompu : nouveau temps avec le même client, projet, description et étiquettes. */
 export async function reprendre() {
 	const r = chrono.reprise;
