@@ -4,7 +4,7 @@
 	import { espaces } from '#lib/espace.svelte.js';
 	import { ref, nomClient, nomProjet } from '#lib/referentiel.svelte.js';
 	import { chrono } from '#lib/chrono.svelte.js';
-	import { secondes, minutesArrondies, hm, hms, heure, jour, joursOuvres } from '#lib/duree.js';
+	import { secondes, minutesArrondies, hm, hms, hhmm, heure, jour, joursOuvres } from '#lib/duree.js';
 	import { messageErreur } from '#lib/erreurs.js';
 	import ChronoBarre from '#lib/ChronoBarre.svelte';
 	import TempsFormulaire from '#lib/TempsFormulaire.svelte';
@@ -182,7 +182,7 @@
 {/if}
 
 {#each parJour as [date, liste] (date)}
-	<h3>{date} <span>{hm(liste.reduce((s, t) => s + minutesFacturables(t), 0))} facturables</span></h3>
+	<h3>{date} <span>{hhmm(liste.filter((t) => t.facturable).reduce((s, t) => s + secondes(t.debut, t.fin ?? new Date(chrono.maintenant)), 0))} facturables</span></h3>
 	<ul class="journal">
 		{#each liste as t (t.id)}
 			<li>

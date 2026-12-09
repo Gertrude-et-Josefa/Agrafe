@@ -90,3 +90,9 @@ export function ecrireDuree(minutes) {
 	const m = Math.max(0, Math.round(minutes));
 	return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
 }
+
+/** Secondes vers « 03:35 » (heures:minutes, temps réel, secondes ignorées) @param {number} sec */
+export function hhmm(sec) {
+	const m = Math.floor(Math.max(0, sec) / 60);
+	return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+}

@@ -352,8 +352,8 @@
 {#if info}<p class="message succes no-print" role="status">{info}</p>{/if}
 
 <section class="synthese" aria-label="Synthèse">
-	<div><p class="titre">Total</p><p class="valeur">{hm(totalMinutes)}</p></div>
-	<div><p class="titre">Dont facturable</p><p class="valeur">{hm(totalFacturable)}</p></div>
+	<div><p class="titre">Total</p><p class="valeur">{hm(totalMinutes)} <span class="decimal">{decimales(totalMinutes)} h</span></p></div>
+	<div><p class="titre">Dont facturable</p><p class="valeur">{hm(totalFacturable)} <span class="decimal">{decimales(totalFacturable)} h</span></p></div>
 </section>
 
 {#if parClient.length > 0}
@@ -372,7 +372,7 @@
 			{#each parClient as l (l.nom)}
 				<tr>
 					<td>{l.nom}</td>
-					{#if parClient.length > 1}<td class="nombre">{hm(l.minutes)}</td>{/if}
+					{#if parClient.length > 1}<td class="nombre">{hm(l.minutes)} <span class="decimal">{decimales(l.minutes)} h</span></td>{/if}
 					{#if avecDeplacements}
 						<td class="nombre no-print">
 							{#if l.deplacements}{l.deplacements} × {l.distance.toLocaleString('fr-FR')} km = {(l.deplacements * l.distance).toLocaleString('fr-FR')} km{/if}
@@ -463,7 +463,7 @@
 			<tr>
 				<td class="no-print"></td>
 				<th scope="row" colspan={clientId ? 4 : 5}>Total</th>
-				<td class="nombre">{hm(totalMinutes)}</td>
+				<td class="nombre">{hm(totalMinutes)} <span class="decimal">{decimales(totalMinutes)} h</span></td>
 				{#if statutsVaries}<td class="seulement-impression"></td>{/if}
 				<td class="no-print"></td>
 				<td class="no-print"></td>
@@ -723,6 +723,12 @@
 	}
 	.mention-editeur {
 		display: none;
+	}
+	.decimal {
+		font-size: 0.75em;
+		font-weight: 400;
+		color: var(--texte-doux);
+		margin-left: 0.35rem;
 	}
 	.seulement-impression {
 		display: none;
