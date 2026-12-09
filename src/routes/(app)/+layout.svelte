@@ -1,4 +1,5 @@
 <script>
+	import Chargement from '#lib/Chargement.svelte';
 	import { page } from '$app/state';
 	import { supabase } from '#lib/supabase.js';
 	import { auth, deconnexion } from '#lib/session.svelte.js';
@@ -106,7 +107,7 @@
 {#if erreur}
 	<p class="message erreur centre" role="alert">{erreur}</p>
 {:else if !pret}
-	<p class="doux centre">Chargement…</p>
+	<div class="plein-ecran"><Chargement /></div>
 {:else if !actif}
 	<CreationEspace premier={true} />
 {:else}
@@ -172,6 +173,11 @@
 {/if}
 
 <style>
+	.plein-ecran {
+		min-height: 80vh;
+		display: grid;
+		place-items: center;
+	}
 	/* Navigation latérale sur ordinateur, barre du haut sur téléphone */
 	.cadre {
 		display: grid;

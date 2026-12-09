@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 110" role="img" aria-label="Chargement">
+	<style>
+		.arche {
+			fill: none;
+			stroke-width: 16;
+			stroke-linecap: round;
+			stroke-linejoin: round;
+			stroke-dasharray: 210;
+			stroke-dashoffset: 210;
+			animation: tracer 2.4s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+		}
+		.citron {
+			stroke: #cae331;
+		}
+		.corail {
+			stroke: #fe7953;
+			opacity: 0.95;
+			animation-delay: 0.35s;
+		}
+		@keyframes tracer {
+			0% {
+				stroke-dashoffset: 210;
+			}
+			45%,
+			65% {
+				stroke-dashoffset: 0;
+			}
+			100% {
+				stroke-dashoffset: -210;
+			}
+		}
+		@media (prefers-reduced-motion: reduce) {
+			.arche {
+				animation: none;
+				stroke-dashoffset: 0;
+			}
+		}
+	</style>
+	<path class="arche citron" d="M12 82 L40 30 Q52 10 64 30 L90 76" />
+	<path class="arche corail" d="M34 98 L58 54 Q70 36 84 54 L106 92" />
+</svg>

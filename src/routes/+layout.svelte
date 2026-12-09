@@ -1,4 +1,5 @@
 <script>
+	import Chargement from '#lib/Chargement.svelte';
 	import '#lib/reglages-visuels.css';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -37,10 +38,15 @@
 {#if auth.pret}
 	{@render children()}
 {:else}
-	<p class="chargement" aria-live="polite">Chargement…</p>
+	<div class="plein-ecran"><Chargement /></div>
 {/if}
 
 <style>
+	.plein-ecran {
+		min-height: 80vh;
+		display: grid;
+		place-items: center;
+	}
 	:global(:root) {
 		font-family: var(--police-texte);
 		color: var(--texte);

@@ -1,4 +1,5 @@
 <script>
+	import Chargement from '#lib/Chargement.svelte';
 	import StatutTemps from '#lib/StatutTemps.svelte';
 	import TempsFormulaire from '#lib/TempsFormulaire.svelte';
 
@@ -407,7 +408,7 @@
 {/if}
 
 {#if chargement}
-	<p class="doux">Chargement…</p>
+	<Chargement />
 {:else if temps.length === 0}
 	<p class="doux">Aucun temps pour ces filtres.</p>
 {:else}
