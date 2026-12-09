@@ -103,10 +103,6 @@
 			<button class="bouton" type="submit" disabled={nouveau.length < 8}>Enregistrer</button>
 		</form>
 	{/if}
-	<a class="ligne cliquable" href="/temps/reglages">
-		<span>Réglages des temps</span>
-		<span class="doux">›</span>
-	</a>
 </section>
 
 {#if erreur}<p class="message erreur" role="alert">{erreur}</p>{/if}
