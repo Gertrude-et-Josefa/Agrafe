@@ -18,8 +18,29 @@ export const chrono = $state({
 	/** @type {{ pour: string, espaceId: string, client_id: string | null, projet_id: string | null, entreprise_id?: string | null, note: string | null, etiquettes: string[] } | null} */
 	interrompu: lireInterrompu(),
 	/** proposition affichée : reprendre le chrono interrompu */
-	/** @type {any | null} */ reprise: null
+	/** @type {any | null} */ reprise: null,
+	/** chrono en pause : ses informations, pour repartir à l'identique */
+	/** @type {any | null} */ pause: lireStockage('agrafe.pause')
 });
+
+/** @param {string} cle */
+function lireStockage(cle) {
+	try {
+		return JSON.parse(localStorage.getItem(cle) ?? 'null');
+	} catch {
+		return null;
+	}
+}
+/** @param {any} v */
+function garderPause(v) {
+	chrono.pause = v;
+	try {
+		if (v) localStorage.setItem('agrafe.pause', JSON.stringify(v));
+		else localStorage.removeItem('agrafe.pause');
+	} catch {
+		// stockage indisponible
+	}
+}
 
 function lireInterrompu() {
 	try {
@@ -69,6 +90,7 @@ export async function chargerChrono(espaceId) {
 /** @param {string} espaceId @param {{client_id?: string|null, projet_id?: string|null, note?: string|null}} [valeurs] */
 export async function demarrer(espaceId, valeurs = {}) {
 	const precedent = chrono.enCours?.id ?? null;
+	if (chrono.pause && valeurs !== chrono.reprise) garderPause(null);
 	const avant = chrono.enCours
 		? {
 				espaceId,
@@ -132,6 +154,41 @@ export async function reprendre() {
 	chrono.remplace = null;
 	if (r.entreprise_id) await modifier({ entreprise_id: r.entreprise_id });
 	for (const e of r.etiquettes ?? []) if (!chrono.etiquettes.includes(e)) await basculerEtiquette(e);
+}
+
+/**
+ * Pause : le temps écoulé est enregistré (le chrono s'arrête) ; ses informations sont gardées
+ * pour relancer un chrono identique. Sans reprise, le temps reste enregistré tel quel.
+ */
+export async function pauser() {
+	const c = chrono.enCours;
+	if (!c) return;
+	const infos = {
+		espaceId: c.espace_id,
+		client_id: c.client_id ?? null,
+		projet_id: c.projet_id ?? null,
+		...('entreprise_id' in c ? { entreprise_id: c.entreprise_id ?? null } : {}),
+		note: c.note ?? null,
+		etiquettes: [...chrono.etiquettes],
+		depuis: new Date().toISOString()
+	};
+	await arreter();
+	chrono.reprise = null;
+	garderPause(infos);
+}
+
+/** Fin de pause : nouveau chrono identique, qui démarre maintenant. */
+export async function reprendrePause() {
+	const p = chrono.pause;
+	if (!p) return;
+	garderPause(null);
+	chrono.reprise = p;
+	await reprendre();
+}
+
+/** Abandonne la pause (le temps déjà enregistré reste). */
+export function terminerPause() {
+	garderPause(null);
 }
 
 /** Met à jour le chrono en cours (client, projet, note…). @param {Record<string, any>} champs */

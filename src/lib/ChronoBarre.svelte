@@ -1,6 +1,6 @@
 <script>
-	import { chrono, demarrer, arreter, modifier, basculerEtiquette, confirmer } from '#lib/chrono.svelte.js';
-	import { ref, projetsDuClient, creerProjet, creerClient, creerEtiquette, clientsActifs, entreprisesDuClient, entrepriseParDefaut } from '#lib/referentiel.svelte.js';
+	import { chrono, demarrer, arreter, modifier, basculerEtiquette, confirmer, pauser, reprendrePause, terminerPause } from '#lib/chrono.svelte.js';
+	import { ref, projetsDuClient, creerProjet, creerClient, creerEtiquette, clientsActifs, entreprisesDuClient, entrepriseParDefaut, nomAffiche } from '#lib/referentiel.svelte.js';
 	import ChoixCreation from '#lib/ChoixCreation.svelte';
 	import { secondes, hms, hm, heure } from '#lib/duree.js';
 	import { messageErreur } from '#lib/erreurs.js';
@@ -114,7 +114,14 @@
 </script>
 
 <section class="chrono" class:actif={!!chrono.enCours} aria-label="Chrono">
-	{#if !chrono.enCours}
+	{#if !chrono.enCours && chrono.pause}
+		<div class="en-pause">
+			<span class="pause-titre">⏸ En pause depuis {heure(chrono.pause.depuis)}</span>
+			<span class="pause-quoi">{[nomAffiche(chrono.pause), chrono.pause.note].filter(Boolean).join(' · ')}</span>
+			<button class="bouton demarrer" disabled={occupe} onclick={() => agir(reprendrePause)}>▶ Reprendre</button>
+			<button class="lien" onclick={terminerPause}>Terminer</button>
+		</div>
+	{:else if !chrono.enCours}
 		<button class="bouton demarrer" disabled={occupe} onclick={lancer}>
 			▶ Démarrer le chrono
 		</button>
@@ -136,6 +143,7 @@
 					<span class="glissiere"><span class="bouton-rond"></span></span>
 				</button>
 			{/each}
+			<button class="bouton secondaire pause" disabled={occupe} onclick={() => agir(pauser)}>⏸ Pause</button>
 			<button class="bouton arreter" disabled={occupe} onclick={() => agir(() => arreter())}>■ Arrêter</button>
 		</div>
 
@@ -241,6 +249,20 @@
 		background: var(--petrole);
 		border-color: var(--petrole);
 		color: #fff;
+	}
+	.en-pause {
+		display: grid;
+		gap: 0.5rem;
+		justify-items: center;
+		text-align: center;
+	}
+	.pause-titre {
+		font-family: var(--police-titre);
+		font-size: 1.2rem;
+		font-weight: 600;
+	}
+	.pause-quoi {
+		color: var(--texte-doux);
 	}
 	.demarrer {
 		width: 100%;
