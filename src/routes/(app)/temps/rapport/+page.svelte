@@ -167,10 +167,10 @@
 		/** @type {Map<string, any>} */
 		const m = new Map();
 		for (const t of temps) {
-			const cle = `${t.client_id ?? ''}|${t.entreprise_id ?? ''}`;
+			const cle = `${t.client_id ?? ''}|${nomAffiche(t)}`;
 			if (!m.has(cle)) {
 				const c = ref.clients.find((x) => x.id === t.client_id);
-				m.set(cle, { nom: nomAffiche(t), minutes: 0, facturables: 0, etiquettes: new Map(), taux: c?.taux_horaire ?? ref.reglages.taux_horaire, distance: Number(c?.distance_ar_km || 0), deplacements: 0 });
+				m.set(cle, { cle, nom: nomAffiche(t), minutes: 0, facturables: 0, etiquettes: new Map(), taux: c?.taux_horaire ?? ref.reglages.taux_horaire, distance: Number(c?.distance_ar_km || 0), deplacements: 0 });
 			}
 			const ligne = m.get(cle);
 			ligne.minutes += minutes(t);
@@ -427,7 +427,7 @@
 			</tr>
 		</thead>
 		<tbody>
-			{#each parClient as l (l.nom)}
+			{#each parClient as l (l.cle)}
 				<tr>
 					<td>{l.nom}</td>
 					{#if parClient.length > 1}<td class="nombre">{hm(l.minutes)} <span class="decimal">{decimales(l.minutes)} h</span></td>{/if}

@@ -173,7 +173,7 @@
 	/>
 	{#if ouvert}
 		<ul id="propositions-note" role="listbox">
-			{#each propositions as p, i (p.libelle)}
+			{#each propositions as p, i (p.type + (p.id ?? p.nom ?? "") + i)}
 				<li
 					role="option"
 					aria-selected={i === choix}
