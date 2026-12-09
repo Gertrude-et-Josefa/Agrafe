@@ -36,8 +36,9 @@
 		demarrage = true;
 		try {
 			await demarrer(espaces.actifId);
+			// La navigation remet le focus en haut de page : on navigue d'abord, puis on place le curseur
+			await goto('/temps', { replaceState: page.url.searchParams.has('chrono'), keepFocus: true, noScroll: true });
 			chrono.saisie = true;
-			await goto('/temps', { replaceState: page.url.searchParams.has('chrono') });
 		} catch (e) {
 			erreur = messageErreur(e);
 		} finally {
