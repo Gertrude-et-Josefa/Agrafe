@@ -465,8 +465,9 @@
 
 <section class="synthese" aria-label="Synthèse">
 	<div>
-		<p class="titre">Heures facturables</p><p class="valeur">{hm(totalFacturable)} <span class="decimal">{decimales(totalFacturable)} h</span></p>
-		<p class="sous-valeur">Dont facturé {hm(totalFacture)} <span class="decimal">{decimales(totalFacture)} h</span></p>
+		<p class="titre">Total réalisé</p><p class="valeur">{hm(totalMinutes)} <span class="decimal">{decimales(totalMinutes)} h</span></p>
+		<p class="sous-valeur">Facturable {hm(totalFacturable)} <span class="decimal">{decimales(totalFacturable)} h</span></p>
+		<p class="sous-valeur">Déjà facturé {hm(totalFacture)} <span class="decimal">{decimales(totalFacture)} h</span></p>
 	</div>
 	<div class="no-print"><p class="titre">Total facturable</p><p class="valeur">{euros(montantFacturable)}</p></div>
 	<div class="no-print">
