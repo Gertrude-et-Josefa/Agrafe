@@ -4,6 +4,7 @@
 	import { supabase } from '#lib/supabase.js';
 	import { messageErreur } from '#lib/erreurs.js';
 	import ChampFiche from '#lib/ChampFiche.svelte';
+	import RechercheEntreprise from '#lib/RechercheEntreprise.svelte';
 	import ContactsClient from './ContactsClient.svelte';
 	import TempsClient from './TempsClient.svelte';
 	import {
@@ -40,7 +41,9 @@
 	let valeurs = $state({});
 	let nouveauProjet = $state('');
 	let ajoutProjet = $state(false);
-	let nouvelle = $state({ nom: '', fiche: '' });
+	/** @type {{ nom: string, fiche: string, infos: any }} */
+	let nouvelle = $state({ nom: '', fiche: '', infos: null });
+	let annuaire = $state(false);
 	let renommage = $state('');
 
 	// Ouverture directe d'un onglet (?onglet=…)
@@ -126,6 +129,32 @@
 	const rubriqueContacts = (rubriques) =>
 		rubriques.find((r) => champsDe(r.id).some((c) => ['telephone', 'email', 'adresse'].includes(c.cle))) ?? rubriques[rubriques.length - 1];
 
+	/**
+	 * Remplit une entreprise avec les données de l'annuaire (SIRET, adresse, TVA, lien Pappers).
+	 * @param {any} e @param {any} infos @param {boolean} seulementVides
+	 */
+	async function appliquerAnnuaire(e, infos, seulementVides) {
+		/** @type {Record<string, any>} */
+		const colonnes = {};
+		if (infos.siret && (!seulementVides || !e.siret)) colonnes.siret = infos.siret;
+		if (infos.adresse && (!seulementVides || !e.adresse)) colonnes.adresse = infos.adresse;
+		if (Object.keys(colonnes).length) {
+			const { error } = await supabase.from('entreprises').update(colonnes).eq('id', e.id);
+			if (error) throw error;
+			Object.assign(e, colonnes);
+		}
+		const fiche = typeDeLEntreprise(e);
+		if (!fiche) return;
+		const champs = rubriquesDe(fiche.id).flatMap((r) => champsDe(r.id)).filter((c) => !c.cle);
+		for (const [motif, valeur] of [[/tva/i, infos.tva], [/pappers/i, infos.pappers]]) {
+			const c = champs.find((x) => /** @type {RegExp} */ (motif).test(x.nom));
+			if (c && valeur && (!seulementVides || !valeurs[e.id]?.[c.id])) {
+				await enregistrerValeur(c, e.id, valeur);
+				valeurs[e.id] = { ...(valeurs[e.id] ?? {}), [c.id]: valeur };
+			}
+		}
+	}
+
 	async function ajouterEntreprise() {
 		if (!nouvelle.nom.trim() || !client) return;
 		await agir(async () => {
@@ -136,7 +165,9 @@
 				const x = ref.entreprises.find((y) => y.id === e.id);
 				if (x) x.fiche_type_id = nouvelle.fiche;
 			}
-			nouvelle = { nom: '', fiche: '' };
+			const x = ref.entreprises.find((y) => y.id === e.id);
+			if (nouvelle.infos && x) await appliquerAnnuaire(x, nouvelle.infos, false);
+			nouvelle = { nom: '', fiche: '', infos: null };
 			onglet = e.id;
 		});
 	}
@@ -219,7 +250,7 @@
 	<div class="onglets" role="tablist" aria-label="Fiche client">
 		<button role="tab" aria-selected={onglet === 'coordonnees'} onclick={() => (onglet = 'coordonnees')}>Coordonnées</button>
 		{#each entreprises as e (e.id)}
-			<button role="tab" aria-selected={onglet === e.id} onclick={() => ((onglet = e.id), (renommage = ''))}>{e.nom}</button>
+			<button role="tab" aria-selected={onglet === e.id} onclick={() => ((onglet = e.id), (renommage = ''), (annuaire = false))}>{e.nom}</button>
 		{/each}
 		<button role="tab" class="ajout" aria-selected={onglet === 'nouvelle'} onclick={() => (onglet = 'nouvelle')}>+ Entreprise</button>
 		<button role="tab" aria-selected={onglet === 'contacts'} onclick={() => (onglet = 'contacts')}>Contacts</button>
@@ -298,6 +329,7 @@
 	{:else if onglet === 'nouvelle'}
 		<section class="carte etroite">
 			<h2>Nouvelle entreprise</h2>
+			<RechercheEntreprise onchoix={(infos) => ((nouvelle.nom = infos.nom), (nouvelle.infos = infos))} />
 			<form onsubmit={(e) => (e.preventDefault(), ajouterEntreprise())}>
 				<label for="ne-nom">Nom</label>
 				<!-- svelte-ignore a11y_autofocus -->
@@ -328,6 +360,7 @@
 				</form>
 			{:else}
 				<button class="lien" onclick={() => (renommage = e.nom)}>Renommer</button>
+				<button class="lien" onclick={() => (annuaire = !annuaire)}>Compléter depuis l'annuaire</button>
 			{/if}
 			<span class="espace"></span>
 			{#if fiches.disponible && typesDe('entreprise').length > 1}
@@ -339,6 +372,11 @@
 			{/if}
 		</div>
 
+		{#if annuaire}
+			<section class="carte etroite annuaire">
+				<RechercheEntreprise depart={e.nom} onchoix={(infos) => agir(async () => { await appliquerAnnuaire(e, infos, true); annuaire = false; })} />
+			</section>
+		{/if}
 		{#if !fiches.disponible}
 			<p class="message erreur">Fiches : la base n'est pas encore à jour (migration 10 à passer dans Supabase).</p>
 		{:else}
@@ -478,6 +516,9 @@
 		flex-direction: column;
 		gap: 0.9rem;
 		min-width: 0;
+	}
+	.annuaire {
+		margin-bottom: 1rem;
 	}
 	.colonne {
 		display: flex;

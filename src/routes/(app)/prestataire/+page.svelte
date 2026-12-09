@@ -2,6 +2,7 @@
 	import { supabase } from '#lib/supabase.js';
 	import { messageErreur } from '#lib/erreurs.js';
 	import ChampFiche from '#lib/ChampFiche.svelte';
+	import RechercheEntreprise from '#lib/RechercheEntreprise.svelte';
 	import { espaces, chargerEspaces } from '#lib/espace.svelte.js';
 	import { activerPackViticole } from '#lib/fiches.svelte.js';
 
@@ -70,6 +71,21 @@
 		});
 	}
 
+	/** Annuaire : complète les champs vides du cabinet @param {any} infos */
+	function completer(infos) {
+		/** @type {Record<string, any>} */
+		const v = {};
+		if (!cabinet.siret && infos.siret) v.siret = infos.siret;
+		if (!cabinet.tva && infos.tva) v.tva = infos.tva;
+		if (!cabinet.adresse && infos.adresse) v.adresse = infos.adresse;
+		if (!Object.keys(v).length) return;
+		agir(async () => {
+			const { error } = await supabase.from('espaces').update(v).eq('id', cabinet.id);
+			if (error) throw error;
+			Object.assign(cabinet, v);
+		});
+	}
+
 	/** @param {boolean} actif */
 	function basculerViticole(actif) {
 		agir(async () => {
@@ -107,6 +123,7 @@
 			{#if section === 'cabinet'}
 				<section class="carte">
 					<h2>Mon cabinet</h2>
+					<RechercheEntreprise onchoix={completer} />
 					<div class="deux">
 						{#each CHAMPS as c (c.id)}
 							<div class:large={c.type === 'adresse'}>
