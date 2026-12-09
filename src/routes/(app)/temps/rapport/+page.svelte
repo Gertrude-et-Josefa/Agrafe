@@ -16,6 +16,7 @@
 	let au = $state(versChampJour(new Date(auj.getFullYear(), auj.getMonth() + 1, 0)));
 	let clientId = $state('');
 	let projetId = $state('');
+	let entrepriseId = $state('');
 	let etiquetteId = $state('');
 	/** @type {'tous' | 'a_facturer' | 'facture' | 'non_paye' | 'paye' | 'non_facturable'} */
 	let statut = $state('tous');
@@ -94,6 +95,7 @@
 			.order('debut');
 		if (clientId) requete = requete.eq('client_id', clientId);
 		if (projetId) requete = requete.eq('projet_id', projetId);
+		if (entrepriseId) requete = requete.eq('entreprise_id', entrepriseId);
 		if (statut === 'a_facturer') requete = requete.eq('facturable', true).eq('facture', false);
 		if (statut === 'facture') requete = requete.eq('facture', true);
 		if (statut === 'non_paye') requete = requete.eq('facturable', true).eq('paye', false);
@@ -118,6 +120,7 @@
 		au;
 		clientId;
 		projetId;
+		entrepriseId;
 		etiquetteId;
 		statut;
 		charger();
@@ -133,14 +136,30 @@
 	let totalFacturable = $derived(temps.filter((t) => t.facturable).reduce((s, t) => s + minutes(t), 0));
 
 	/** Synthèse par client : heures, étiquettes, montant estimé */
+	/** Libellé d'un temps : « Entreprise - Client » quand l'entreprise est précisée @param {any} t */
+	const libelleClient = (t) => {
+		const ent = nomEntreprise(t.entreprise_id);
+		const cli = nomClient(t.client_id) || 'Sans client';
+		return ent ? `${ent} - ${cli}` : cli;
+	};
+	let libellesVaries = $derived(new Set(temps.map(libelleClient)).size > 1);
+
+	/** Entreprises proposées dans le filtre : celles du client choisi, sinon toutes */
+	let entreprisesFiltre = $derived(
+		ref.entreprises
+			.filter((e) => !clientId || e.client_id === clientId)
+			.map((e) => ({ id: e.id, libelle: clientId ? e.nom : `${e.nom} (${nomClient(e.client_id)})` }))
+			.sort((a, b) => a.libelle.localeCompare(b.libelle))
+	);
+
 	let parClient = $derived.by(() => {
 		/** @type {Map<string, any>} */
 		const m = new Map();
 		for (const t of temps) {
-			const cle = t.client_id ?? '';
+			const cle = `${t.client_id ?? ''}|${t.entreprise_id ?? ''}`;
 			if (!m.has(cle)) {
 				const c = ref.clients.find((x) => x.id === t.client_id);
-				m.set(cle, { nom: c?.nom ?? 'Sans client', minutes: 0, facturables: 0, etiquettes: new Map(), taux: c?.taux_horaire ?? ref.reglages.taux_horaire, distance: Number(c?.distance_ar_km || 0), deplacements: 0 });
+				m.set(cle, { nom: libelleClient(t), minutes: 0, facturables: 0, etiquettes: new Map(), taux: c?.taux_horaire ?? ref.reglages.taux_horaire, distance: Number(c?.distance_ar_km || 0), deplacements: 0 });
 			}
 			const ligne = m.get(cle);
 			ligne.minutes += minutes(t);
@@ -284,7 +303,19 @@
 		window.print();
 	}
 
-	let titreClient = $derived(clientId ? nomClient(clientId) : 'Tous les clients');
+	let titreClient = $derived.by(() => {
+		const libelles = [...new Set(temps.map(libelleClient))];
+		if (libelles.length === 1) return libelles[0];
+		if (entrepriseId) {
+			const e = ref.entreprises.find((x) => x.id === entrepriseId);
+			return e ? `${e.nom} - ${nomClient(e.client_id)}` : '';
+		}
+		if (clientId) {
+			const ents = [...new Set(temps.map((t) => nomEntreprise(t.entreprise_id)).filter(Boolean))];
+			return ents.length ? `${ents.join(', ')} - ${nomClient(clientId)}` : nomClient(clientId);
+		}
+		return 'Tous les clients';
+	});
 </script>
 
 <div class="entete no-print">
@@ -312,11 +343,20 @@
 	<div class="criteres">
 	<div>
 		<label for="f-client">Client</label>
-		<select id="f-client" bind:value={clientId} onchange={() => (projetId = '')}>
+		<select id="f-client" bind:value={clientId} onchange={() => ((projetId = ''), (entrepriseId = ''))}>
 			<option value="">Tous</option>
 			{#each ref.clients as c (c.id)}<option value={c.id}>{c.nom}</option>{/each}
 		</select>
 	</div>
+	{#if ref.entreprises.length}
+		<div>
+			<label for="f-entreprise">Entreprise</label>
+			<select id="f-entreprise" bind:value={entrepriseId}>
+				<option value="">Toutes</option>
+				{#each entreprisesFiltre as e (e.id)}<option value={e.id}>{e.libelle}</option>{/each}
+			</select>
+		</div>
+	{/if}
 	<div>
 		<label for="f-projet">Projet</label>
 		<select id="f-projet" bind:value={projetId} disabled={!clientId}>
@@ -425,7 +465,7 @@
 				<th scope="col" class="no-print"><input type="checkbox" checked={toutCoche} onchange={basculerTout} aria-label="Tout cocher" /></th>
 				<th scope="col">Date</th>
 				<th scope="col">Horaires</th>
-				{#if !clientId}<th scope="col">Client</th>{/if}
+				{#if libellesVaries}<th scope="col">Client</th>{/if}
 				<th scope="col">Projet</th>
 				<th scope="col">Description</th>
 				<th scope="col">Durée</th>
@@ -440,9 +480,7 @@
 					<td class="no-print"><input type="checkbox" checked={selection.has(t.id)} onchange={() => basculer(t.id)} aria-label="Cocher ce temps" /></td>
 					<td>{jour(t.debut)}</td>
 					<td class="nombre">{heure(t.debut)}–{heure(t.fin)}</td>
-					{#if !clientId}
-						<td>{nomClient(t.client_id)}{#if nomEntreprise(t.entreprise_id)}<span class="etiq">{nomEntreprise(t.entreprise_id)}</span>{/if}</td>
-					{/if}
+					{#if libellesVaries}<td>{libelleClient(t)}</td>{/if}
 					<td>{nomProjet(t.projet_id) ? `#${nomProjet(t.projet_id)}` : ''}</td>
 					<td>
 						{t.note ?? ''}
@@ -468,7 +506,7 @@
 		<tfoot>
 			<tr>
 				<td class="no-print"></td>
-				<th scope="row" colspan={clientId ? 4 : 5}>Total</th>
+				<th scope="row" colspan={libellesVaries ? 5 : 4}>Total</th>
 				<td class="nombre">{hm(totalMinutes)} <span class="decimal">{decimales(totalMinutes)} h</span></td>
 				{#if statutsVaries}<td class="seulement-impression"></td>{/if}
 				<td class="no-print"></td>
@@ -588,7 +626,7 @@
 	}
 	.criteres {
 		display: grid;
-		grid-template-columns: repeat(4, 1fr);
+		grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
 		gap: 0 1rem;
 	}
 	@media (max-width: 760px) {

@@ -156,7 +156,7 @@
 		</div>
 	</div>
 	<div class="objectif">
-		<p class="titre">Moyenne du mois, par jour ouvré</p>
+		<p class="titre">Moyenne mensuelle sur 5 jours</p>
 		<p class="valeur">{hm(mois.moyenne)} <span>/ {hm(objectif)}</span></p>
 		<div class="barre" role="progressbar" aria-valuenow={pourcent(mois.moyenne, objectif)} aria-valuemin="0" aria-valuemax="100" aria-label="Moyenne du mois">
 			<span style:width="{pourcent(mois.moyenne, objectif)}%"></span>
