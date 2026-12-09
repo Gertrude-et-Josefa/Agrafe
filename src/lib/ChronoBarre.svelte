@@ -1,6 +1,6 @@
 <script>
 	import { chrono, demarrer, arreter, modifier, basculerEtiquette, confirmer } from '#lib/chrono.svelte.js';
-	import { ref, projetsDuClient, creerProjet, creerClient, creerEtiquette, clientsActifs, entreprisesDuClient } from '#lib/referentiel.svelte.js';
+	import { ref, projetsDuClient, creerProjet, creerClient, creerEtiquette, clientsActifs, entreprisesDuClient, entrepriseParDefaut } from '#lib/referentiel.svelte.js';
 	import ChoixCreation from '#lib/ChoixCreation.svelte';
 	import { secondes, hms, hm, heure } from '#lib/duree.js';
 	import { messageErreur } from '#lib/erreurs.js';
@@ -51,7 +51,7 @@
 	);
 	/** En changeant de client, on vide projet (et entreprise si la base la connaît) */
 	const changementClient = (/** @type {string | null} */ id) =>
-		ref.avecEntreprises ? { client_id: id, projet_id: null, entreprise_id: null } : { client_id: id, projet_id: null };
+		ref.avecEntreprises ? { client_id: id, projet_id: null, entreprise_id: entrepriseParDefaut(id) } : { client_id: id, projet_id: null };
 	let clients = $derived([...clientsActifs(), ...ref.clients.filter((c) => c.id === chrono.enCours?.client_id && c.archived_at)]);
 	// Interrupteur « appel » : coche l'étiquette téléphone (créée au premier usage)
 	let etiquetteTel = $derived(ref.etiquettes.find((e) => /^(t[ée]l[ée]phone|appel)$/i.test(e.nom.trim())));

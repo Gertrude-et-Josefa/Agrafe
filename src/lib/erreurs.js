@@ -8,6 +8,7 @@ export function messageErreur(erreur) {
 	const texte = brut.toLowerCase();
 	if (texte.includes('paye_si_facture'))
 		return "Payé sans être facturé : la base n'est pas encore à jour (migration 3 à passer dans Supabase).";
+	if (texte.includes('entreprises_nom_unique')) return 'Cette entreprise existe déjà pour ce client.';
 	if (texte.includes('entreprise'))
 		if (texte.includes('relation') || texte.includes('schema cache') || texte.includes('does not exist') || texte.includes('could not find'))
 			return "Entreprises : la base n'est pas encore à jour (migration 6 à passer dans Supabase).";

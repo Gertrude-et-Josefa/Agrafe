@@ -70,6 +70,12 @@ export function entreprisesDuClient(clientId) {
 	return ref.entreprises.filter((x) => x.client_id === clientId && actif(x));
 }
 
+/** Entreprise par défaut d'un client (si elle est toujours active) @param {string | null} clientId */
+export function entrepriseParDefaut(clientId) {
+	const id = ref.clients.find((c) => c.id === clientId)?.entreprise_defaut_id;
+	return id && entreprisesDuClient(clientId).some((e) => e.id === id) ? id : null;
+}
+
 /** @param {string | null} id */
 export function nomEntreprise(id) {
 	return ref.entreprises.find((x) => x.id === id)?.nom ?? '';

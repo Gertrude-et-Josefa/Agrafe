@@ -112,6 +112,18 @@
 		});
 	}
 
+	/** Une entreprise par défaut (ou aucune) : proposée d'office sur les temps du client @param {string} id */
+	function choisirDefaut(id) {
+		const valeur = fiche.entreprise_defaut_id === id ? null : id;
+		agir(async () => {
+			const { error } = await supabase.from('clients').update({ entreprise_defaut_id: valeur }).eq('id', fiche.id);
+			if (error) throw error;
+			fiche.entreprise_defaut_id = valeur;
+			const c = ref.clients.find((x) => x.id === fiche.id);
+			if (c) c.entreprise_defaut_id = valeur;
+		});
+	}
+
 	async function ajouterEntreprise() {
 		if (!nouvelleEntreprise.nom.trim() || !fiche?.id) return;
 		await agir(async () => {
@@ -247,6 +259,17 @@
 					{#each entreprisesDuClient(fiche.id) as e (e.id)}
 						<li>
 							<span>{e.nom}{#if e.siret} <span class="doux">· {e.siret}</span>{/if}</span>
+							{#if entreprisesDuClient(fiche.id).length > 1}
+								<button
+									type="button"
+									class="defaut"
+									class:actif={fiche.entreprise_defaut_id === e.id}
+									aria-pressed={fiche.entreprise_defaut_id === e.id}
+									onclick={() => choisirDefaut(e.id)}
+								>
+									{fiche.entreprise_defaut_id === e.id ? '★ Par défaut' : '☆ Par défaut'}
+								</button>
+							{/if}
 							<button class="lien" onclick={() => agir(() => archiver('entreprises', e.id))}>Archiver</button>
 						</li>
 					{:else}
@@ -318,7 +341,7 @@
 	.liste .entreprises {
 		flex-basis: 100%;
 		order: 3;
-		color: var(--petrole);
+		color: var(--texte-doux);
 		font-size: 0.95rem;
 		font-weight: 500;
 	}
@@ -470,6 +493,24 @@
 	}
 	.ajout-entreprise input:nth-of-type(2) {
 		max-width: 9rem;
+	}
+	.defaut {
+		font: inherit;
+		font-size: 0.8rem;
+		margin-left: auto;
+		margin-right: 0.75rem;
+		padding: 0.1rem 0.55rem;
+		border-radius: 999px;
+		border: 1px solid var(--bord);
+		background: none;
+		color: var(--texte-doux);
+		cursor: pointer;
+	}
+	.defaut.actif {
+		background: var(--citron);
+		border-color: var(--citron);
+		color: var(--petrole);
+		font-weight: 600;
 	}
 	.ajout-projet .bouton {
 		white-space: nowrap;

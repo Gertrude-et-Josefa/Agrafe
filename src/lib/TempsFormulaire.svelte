@@ -1,6 +1,6 @@
 <script>
 	import { supabase } from '#lib/supabase.js';
-	import { ref, projetsDuClient, creerProjet, creerClient, clientsActifs, entreprisesDuClient } from '#lib/referentiel.svelte.js';
+	import { ref, projetsDuClient, creerProjet, creerClient, clientsActifs, entreprisesDuClient, entrepriseParDefaut } from '#lib/referentiel.svelte.js';
 	import ChoixCreation from '#lib/ChoixCreation.svelte';
 	import NoteRapide from '#lib/NoteRapide.svelte';
 	import EtiquettesChoix from '#lib/EtiquettesChoix.svelte';
@@ -163,7 +163,7 @@
 						vide="Aucun"
 						nouveau="Nouveau client"
 						oncreer={async (nom) => (await creerClient(nom)).id}
-						onchoix={() => ((projetId = ''), (entrepriseId = ''))}
+						onchoix={(id) => ((projetId = ''), (entrepriseId = entrepriseParDefaut(id) ?? ''))}
 					/>
 				</div>
 				<div>
@@ -196,7 +196,10 @@
 				{clientId}
 				{etiquettes}
 				onclient={(id) => {
-					if (id !== clientId) projetId = '';
+					if (id !== clientId) {
+						projetId = '';
+						entrepriseId = entrepriseParDefaut(id) ?? '';
+					}
 					clientId = id;
 				}}
 				onprojet={(id) => {
