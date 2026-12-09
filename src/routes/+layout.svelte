@@ -24,9 +24,22 @@
 		if (auth.recuperation && chemin !== '/nouveau-mot-de-passe') {
 			goto('/nouveau-mot-de-passe');
 		} else if (!auth.session && !PAGES_PUBLIQUES.includes(chemin)) {
+			// On garde la page demandée (ex. /temps?chrono=1 du raccourci) pour y revenir après la connexion
+			try {
+				sessionStorage.setItem('agrafe.apresConnexion', chemin + page.url.search);
+			} catch {
+				// stockage indisponible
+			}
 			goto('/connexion');
 		} else if (auth.session && !auth.recuperation && chemin === '/connexion') {
-			goto('/');
+			let suite = '/';
+			try {
+				suite = sessionStorage.getItem('agrafe.apresConnexion') || '/';
+				sessionStorage.removeItem('agrafe.apresConnexion');
+			} catch {
+				// stockage indisponible
+			}
+			goto(suite);
 		}
 	});
 </script>
