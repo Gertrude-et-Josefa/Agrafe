@@ -21,6 +21,8 @@
 	let etiquetteId = $state('');
 	/** @type {'tous' | 'a_facturer' | 'facture' | 'non_paye' | 'paye' | 'non_facturable'} */
 	let statut = $state('tous');
+	let filtresOuverts = $state(false);
+	let nbFiltres = $derived([clientId, entrepriseId, projetId, etiquetteId].filter(Boolean).length + (statut !== 'tous' ? 1 : 0));
 
 	/** @type {any[]} */
 	let temps = $state([]);
@@ -391,13 +393,7 @@
 </div>
 
 <section class="filtres no-print" aria-label="Filtres">
-	<div class="periode">
-		<div class="pastilles" role="group" aria-label="Période">
-			{#each PERIODES as [cle, libelle] (cle)}
-				<button type="button" aria-pressed={periodeActive === cle} onclick={() => periode(cle)}>{libelle}</button>
-			{/each}
-			<button type="button" class="reinitialiser" onclick={reinitialiser}>Réinitialiser</button>
-		</div>
+	<div class="ligne-periode">
 		<div class="dates">
 			<button type="button" class="fleche" aria-label="Période précédente" onclick={() => decaler(-1)}>←</button>
 			<label for="f-du">Du</label>
@@ -405,6 +401,18 @@
 			<label for="f-au">au</label>
 			<input id="f-au" type="date" bind:value={au} />
 			<button type="button" class="fleche" aria-label="Période suivante" onclick={() => decaler(1)}>→</button>
+		</div>
+		<button type="button" class="deplier" aria-expanded={filtresOuverts} aria-controls="filtres-detail" onclick={() => (filtresOuverts = !filtresOuverts)}>
+			Filtres{#if nbFiltres}<span class="compte">{nbFiltres}</span>{/if} <span aria-hidden="true">{filtresOuverts ? '▴' : '▾'}</span>
+		</button>
+	</div>
+	<div id="filtres-detail" hidden={!filtresOuverts}>
+	<div class="periode">
+		<div class="pastilles" role="group" aria-label="Période">
+			{#each PERIODES as [cle, libelle] (cle)}
+				<button type="button" aria-pressed={periodeActive === cle} onclick={() => periode(cle)}>{libelle}</button>
+			{/each}
+			<button type="button" class="reinitialiser" onclick={reinitialiser}>Réinitialiser</button>
 		</div>
 	</div>
 	<div class="criteres">
@@ -448,6 +456,7 @@
 			<option value="paye">Payé</option>
 			<option value="non_facturable">Non facturable</option>
 		</select>
+	</div>
 	</div>
 	</div>
 </section>
@@ -646,13 +655,49 @@
 		padding: 1rem;
 		margin: 1rem 0;
 	}
+	.ligne-periode {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+	}
+	.deplier {
+		font: inherit;
+		font-weight: 600;
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
+		padding: 0.5rem 0.9rem;
+		border-radius: 999px;
+		border: 1px solid var(--bord);
+		background: var(--carte);
+		color: var(--petrole);
+		cursor: pointer;
+	}
+	.deplier[aria-expanded='true'] {
+		border-color: var(--petrole);
+	}
+	.compte {
+		display: inline-grid;
+		place-items: center;
+		min-width: 1.4rem;
+		height: 1.4rem;
+		padding: 0 0.35rem;
+		border-radius: 999px;
+		background: var(--citron);
+		color: var(--petrole);
+		font-size: 0.8rem;
+	}
 	.periode {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
 		gap: 0.75rem 1.5rem;
-		padding-bottom: 1rem;
+		padding: 1rem 0;
+		margin-top: 1rem;
+		border-top: 1px solid var(--bord);
 		border-bottom: 1px solid var(--bord);
 	}
 	.pastilles {
