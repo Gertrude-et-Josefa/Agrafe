@@ -34,8 +34,6 @@
 		<button aria-current={section === 'entreprise' ? 'page' : undefined} onclick={() => (section = 'entreprise')}>Fiches entreprise</button>
 		<span class="groupe">Packs</span>
 		<button aria-current={section === 'packs' ? 'page' : undefined} onclick={() => (section = 'packs')}>Pack viticole</button>
-		<span class="groupe">Gestion des temps</span>
-		<a href="/temps/reglages">Étiquettes et réglages des temps</a>
 	</nav>
 
 	<div class="contenu">
