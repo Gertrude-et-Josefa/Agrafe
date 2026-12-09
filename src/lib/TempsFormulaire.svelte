@@ -323,7 +323,7 @@
 	}
 	.horaires {
 		display: grid;
-		grid-template-columns: 1fr 1fr;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 		gap: 0 1rem;
 	}
 	.horaires > div {
@@ -334,12 +334,15 @@
 	}
 	.horaires input,
 	.horaires :global(input) {
+		-webkit-appearance: none;
+		appearance: none;
 		min-width: 0;
 		width: 100%;
 	}
-	@media (max-width: 480px) {
-		.deux {
-			grid-template-columns: 1fr;
+	@media (max-width: 560px) {
+		.deux,
+		.horaires {
+			grid-template-columns: minmax(0, 1fr);
 		}
 	}
 </style>

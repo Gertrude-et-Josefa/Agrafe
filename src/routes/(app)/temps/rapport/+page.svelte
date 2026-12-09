@@ -830,12 +830,22 @@
 	}
 	@media (max-width: 760px) {
 		.criteres {
-			grid-template-columns: 1fr 1fr;
+			grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
 		}
+	}
+	/* Un nom long ne doit pas élargir la case : il est coupé à la largeur du champ */
+	.criteres > div {
+		min-width: 0;
+	}
+	.criteres :global(select),
+	.criteres :global(input),
+	.criteres :global(button) {
+		max-width: 100%;
+		min-width: 0;
 	}
 	.synthese {
 		display: grid;
-		grid-template-columns: repeat(2, 1fr);
+		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: 1rem;
 		margin-bottom: 1rem;
 	}

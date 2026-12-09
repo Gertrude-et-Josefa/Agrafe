@@ -138,6 +138,7 @@
 <style>
 	.choix {
 		position: relative;
+		min-width: 0;
 	}
 	.declencheur {
 		display: flex;
@@ -160,6 +161,7 @@
 		background: var(--fond);
 	}
 	.declencheur span:first-child {
+		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
