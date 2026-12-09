@@ -12,12 +12,15 @@
 	import { libelleStatut } from '#lib/statut.js';
 	import { secondes, minutesArrondies, hm, hms, heure, jour, decimales, versChampJour } from '#lib/duree.js';
 	import { messageErreur } from '#lib/erreurs.js';
+	import { page } from '$app/state';
 
 	// --- Filtres (par défaut : le mois en cours) ---
 	const auj = new Date();
-	let du = $state(versChampJour(new Date(auj.getFullYear(), auj.getMonth(), 1)));
-	let au = $state(versChampJour(new Date(auj.getFullYear(), auj.getMonth() + 1, 0)));
-	let clientId = $state('');
+	// Lien depuis une fiche client : ?client=…&du=…&au=…
+	const demande = page.url.searchParams;
+	let du = $state(demande.get('du') ?? versChampJour(new Date(auj.getFullYear(), auj.getMonth(), 1)));
+	let au = $state(demande.get('au') ?? versChampJour(new Date(auj.getFullYear(), auj.getMonth() + 1, 0)));
+	let clientId = $state(demande.get('client') ?? '');
 	let projetId = $state('');
 	let entrepriseId = $state('');
 	let etiquetteId = $state('');

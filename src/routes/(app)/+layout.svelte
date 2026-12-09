@@ -5,6 +5,7 @@
 	import { auth, deconnexion } from '#lib/session.svelte.js';
 	import { espaces, espaceActif, chargerEspaces, choisirEspace } from '#lib/espace.svelte.js';
 	import { chargerReferentiel } from '#lib/referentiel.svelte.js';
+	import { chargerFiches } from '#lib/fiches.svelte.js';
 	import { chrono, chargerChrono, demarrer, annulerRemplacement, reprendre } from '#lib/chrono.svelte.js';
 	import { goto } from '$app/navigation';
 	import { secondes, hms } from '#lib/duree.js';
@@ -25,6 +26,8 @@
 	const MENU = [
 		{ href: '/temps', libelle: 'Gestion des temps' },
 		{ href: '/clients', libelle: 'Clients' },
+		{ href: '/partenaires', libelle: 'Partenaires' },
+		{ href: '/personnalisation', libelle: 'Personnalisation' },
 		{ href: '/reglages', libelle: 'Mon compte' }
 	];
 
@@ -110,6 +113,8 @@
 		const id = espaces.actifId;
 		if (!id) return;
 		Promise.all([chargerReferentiel(id), chargerChrono(id)]).catch((e) => (erreur = messageErreur(e)));
+		// Module Fiches : chargé à part, pour ne jamais gêner la gestion des temps
+		chargerFiches(id).catch(() => {});
 	});
 
 	// Au retour sur l'onglet, on relit le chrono (il a pu être arrêté ailleurs)
@@ -397,8 +402,11 @@
 		nav {
 			order: 10;
 			flex-basis: 100%;
+			min-width: 0;
+			max-width: 100%;
 			flex-direction: row;
 			overflow-x: auto;
+			scrollbar-width: none;
 		}
 		nav a {
 			white-space: nowrap;

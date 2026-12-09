@@ -12,6 +12,9 @@ export function messageErreur(erreur) {
 	if (texte.includes('entreprise'))
 		if (texte.includes('relation') || texte.includes('schema cache') || texte.includes('does not exist') || texte.includes('could not find'))
 			return "Entreprises : la base n'est pas encore à jour (migration 6 à passer dans Supabase).";
+	if (/fiches_types|rubriques|champs|options_champs|valeurs_champs|contacts|organismes|installer_fiches/.test(texte))
+		if (texte.includes('relation') || texte.includes('schema cache') || texte.includes('does not exist') || texte.includes('could not find'))
+			return "Fiches : la base n'est pas encore à jour (migration 10 à passer dans Supabase).";
 	if (texte.includes('archived_at'))
 		return "Archives : la base n'est pas encore à jour (migration 4 à passer dans Supabase).";
 	if (texte.includes('invalid login credentials')) return 'E-mail ou mot de passe incorrect.';

@@ -1,0 +1,273 @@
+<script>
+	import { messageErreur } from '#lib/erreurs.js';
+	import ChampFiche from '#lib/ChampFiche.svelte';
+	import {
+		fiches,
+		nomContact,
+		entreprisesDuContact,
+		reseauDuClient,
+		nomOrganisme,
+		creerContact,
+		modifier,
+		mettreALaCorbeille,
+		lierEntreprise,
+		delierEntreprise
+	} from '#lib/fiches.svelte.js';
+
+	/** @type {{ client: any, entreprises: any[] }} */
+	let { client, entreprises } = $props();
+
+	let erreur = $state('');
+	/** @type {any | null} contact en cours de saisie ({} = nouveau) */
+	let edition = $state(null);
+
+	const ids = $derived(entreprises.map((e) => e.id));
+	const directs = $derived(
+		fiches.contacts.filter((c) => !c.archived_at && !c.reseau && entreprisesDuContact(c.id).some((x) => ids.includes(x)))
+	);
+	const reseau = $derived(reseauDuClient(client.id));
+	/** @param {string} contactId */
+	const nomsEntreprises = (contactId) =>
+		entreprisesDuContact(contactId)
+			.map((x) => entreprises.find((e) => e.id === x)?.nom)
+			.filter(Boolean)
+			.join(', ');
+
+	/** @param {any} c */
+	function ouvrir(c) {
+		erreur = '';
+		edition = c
+			? { ...c, liens: entreprisesDuContact(c.id).filter((x) => ids.includes(x)) }
+			: { prenom: '', nom: '', fonction: '', telephone: '', email: '', note: '', liens: entreprises.length === 1 ? [entreprises[0].id] : [] };
+	}
+
+	/** @param {string} x */
+	function basculer(x) {
+		edition.liens = edition.liens.includes(x) ? edition.liens.filter((/** @type {string} */ y) => y !== x) : [...edition.liens, x];
+	}
+
+	async function enregistrer() {
+		if (!edition.nom?.trim()) {
+			erreur = 'Le nom est obligatoire.';
+			return;
+		}
+		erreur = '';
+		const valeurs = {
+			prenom: edition.prenom?.trim() || null,
+			nom: edition.nom.trim(),
+			fonction: edition.fonction?.trim() || null,
+			telephone: edition.telephone?.trim() || null,
+			email: edition.email?.trim() || null,
+			note: edition.note?.trim() || null
+		};
+		try {
+			if (edition.id) {
+				await modifier('contacts', edition.id, valeurs);
+				const avant = entreprisesDuContact(edition.id).filter((x) => ids.includes(x));
+				for (const x of edition.liens) if (!avant.includes(x)) await lierEntreprise(edition.id, x);
+				for (const x of avant) if (!edition.liens.includes(x)) await delierEntreprise(edition.id, x);
+			} else {
+				await creerContact(valeurs, edition.liens);
+			}
+			edition = null;
+		} catch (e) {
+			erreur = messageErreur(e);
+		}
+	}
+
+	async function retirer() {
+		if (!edition?.id || !confirm(`Supprimer « ${nomContact(edition)} » ? Il part dans la corbeille pendant 30 jours.`)) return;
+		try {
+			await mettreALaCorbeille('contacts', edition.id);
+			edition = null;
+		} catch (e) {
+			erreur = messageErreur(e);
+		}
+	}
+</script>
+
+{#if !fiches.disponible}
+	<p class="message erreur">Contacts : la base n'est pas encore à jour (migration 10 à passer dans Supabase).</p>
+{:else}
+	<div class="entete">
+		<button class="bouton secondaire" onclick={() => ouvrir(null)}>+ Ajouter un contact</button>
+	</div>
+
+	{#if edition}
+		<section class="carte">
+			<h2>{edition.id ? nomContact(edition) : 'Nouveau contact'}</h2>
+			<form onsubmit={(e) => (e.preventDefault(), enregistrer())}>
+				<div class="deux">
+					<div><label for="ct-prenom">Prénom</label><input id="ct-prenom" bind:value={edition.prenom} /></div>
+					<div><label for="ct-nom">Nom</label><input id="ct-nom" bind:value={edition.nom} required /></div>
+					<div><label for="ct-fonction">Fonction</label><input id="ct-fonction" bind:value={edition.fonction} /></div>
+					<div><label for="ct-tel">Téléphone</label><input id="ct-tel" type="tel" bind:value={edition.telephone} /></div>
+					<div class="large"><label for="ct-mail">E-mail</label><input id="ct-mail" type="email" bind:value={edition.email} /></div>
+				</div>
+				{#if entreprises.length}
+					<fieldset>
+						<legend>Entreprises</legend>
+						{#each entreprises as e (e.id)}
+							<label class="case"><input type="checkbox" checked={edition.liens.includes(e.id)} onchange={() => basculer(e.id)} />{e.nom}</label>
+						{/each}
+					</fieldset>
+				{/if}
+				<label for="ct-note">Note</label>
+				<textarea id="ct-note" rows="2" bind:value={edition.note}></textarea>
+				{#if erreur}<p class="message erreur" role="alert">{erreur}</p>{/if}
+				<div class="actions">
+					{#if edition.id}<button type="button" class="lien danger" onclick={retirer}>Supprimer</button>{/if}
+					<span class="espace"></span>
+					<button type="button" class="bouton secondaire" onclick={() => (edition = null)}>Fermer</button>
+					<button type="submit" class="bouton">Enregistrer</button>
+				</div>
+			</form>
+		</section>
+	{/if}
+
+	{#if directs.length || reseau.length}
+		<div class="defile">
+			<table>
+				<thead>
+					<tr><th scope="col">Nom</th><th scope="col">Fonction</th><th scope="col">Entreprises</th><th scope="col">Téléphone</th><th scope="col">E-mail</th></tr>
+				</thead>
+				<tbody>
+					{#each directs as c (c.id)}
+						<tr>
+							<th scope="row"><button class="nom" onclick={() => ouvrir(c)}>{nomContact(c)}</button></th>
+							<td>{c.fonction ?? ''}</td>
+							<td>{nomsEntreprises(c.id)}</td>
+							<td class="copie"><ChampFiche champ={{ id: `t-${c.id}`, nom: 'Téléphone', type: 'telephone' }} valeur={c.telephone} onsave={(v) => modifier('contacts', c.id, { telephone: v || null })} /></td>
+							<td class="copie"><ChampFiche champ={{ id: `m-${c.id}`, nom: 'E-mail', type: 'email' }} valeur={c.email} onsave={(v) => modifier('contacts', c.id, { email: v || null })} /></td>
+						</tr>
+					{/each}
+					{#each reseau as c (c.id)}
+						<tr>
+							<th scope="row"><a class="nom" href="/partenaires?contact={c.id}">{nomContact(c)}</a> <span class="reseau">Réseau</span></th>
+							<td>{[c.fonction, nomOrganisme(c.organisme_id)].filter(Boolean).join(', ')}</td>
+							<td></td>
+							<td class="copie"><ChampFiche champ={{ id: `t-${c.id}`, nom: 'Téléphone', type: 'telephone' }} valeur={c.telephone} onsave={(v) => modifier('contacts', c.id, { telephone: v || null })} /></td>
+							<td class="copie"><ChampFiche champ={{ id: `m-${c.id}`, nom: 'E-mail', type: 'email' }} valeur={c.email} onsave={(v) => modifier('contacts', c.id, { email: v || null })} /></td>
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		</div>
+	{:else if !edition}
+		<p class="vide">Aucun contact.</p>
+	{/if}
+{/if}
+
+<style>
+	.entete {
+		display: flex;
+		justify-content: flex-end;
+		margin-bottom: 1rem;
+	}
+	.carte {
+		background: var(--carte);
+		border: 1px solid var(--bord);
+		border-radius: var(--rayon);
+		padding: 1.25rem;
+		margin-bottom: 1rem;
+		max-width: 640px;
+	}
+	h2 {
+		margin: 0;
+		font-size: 1.05rem;
+	}
+	.deux {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+		gap: 0 1rem;
+	}
+	.large {
+		grid-column: 1 / -1;
+	}
+	fieldset {
+		border: 0;
+		padding: 0;
+		margin: 1rem 0 0;
+	}
+	legend {
+		font-weight: 600;
+		font-size: 0.9rem;
+		margin-bottom: 0.35rem;
+	}
+	.case {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		font-weight: 400;
+		margin: 0.3rem 0;
+	}
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+		align-items: center;
+		margin-top: 1rem;
+	}
+	.espace {
+		flex: 1;
+	}
+	.danger {
+		color: var(--erreur);
+	}
+	.defile {
+		position: relative;
+		overflow-x: auto;
+		background: var(--carte);
+		border: 1px solid var(--bord);
+		border-radius: var(--rayon);
+	}
+	table {
+		width: 100%;
+		border-collapse: collapse;
+	}
+	th,
+	td {
+		text-align: left;
+		padding: 0.6rem 0.75rem;
+		border-bottom: 1px solid var(--bord);
+		vertical-align: middle;
+	}
+	thead th {
+		font-size: 0.8rem;
+		color: var(--texte-doux);
+		font-weight: 600;
+	}
+	.nom {
+		font: inherit;
+		font-weight: 600;
+		background: none;
+		border: 0;
+		padding: 0;
+		color: var(--petrole);
+		cursor: pointer;
+		text-align: left;
+		text-decoration: none;
+	}
+	.copie {
+		min-width: 12rem;
+	}
+	/* Dans le tableau, le libellé du champ est déjà en tête de colonne */
+	.copie :global(label) {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip: rect(0 0 0 0);
+	}
+	.reseau {
+		padding: 0.1rem 0.5rem;
+		border-radius: 999px;
+		background: #ffe4d9;
+		color: #8a2a10;
+		font-size: 0.75rem;
+		font-weight: 600;
+	}
+	.vide {
+		color: var(--texte-doux);
+	}
+</style>

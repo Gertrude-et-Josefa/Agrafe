@@ -3,6 +3,7 @@
 	import { espaces } from '#lib/espace.svelte.js';
 	import { ref, chargerReferentiel, projetsDuClient, creerProjet, clientsActifs, archiver, supprimer, entreprisesDuClient, creerEntreprise } from '#lib/referentiel.svelte.js';
 	import { messageErreur } from '#lib/erreurs.js';
+	import { goto } from '$app/navigation';
 
 	/** @type {any | null} client en cours de modification ({} = nouveau) */
 	let fiche = $state(null);
@@ -29,6 +30,11 @@
 
 	/** @param {any} c */
 	function ouvrir(c) {
+		// Un client existant s'ouvre sur sa fiche complète
+		if (c) {
+			goto(`/clients/${c.id}`);
+			return;
+		}
 		erreur = '';
 		nouveauProjet = '';
 		onglet = 'fiche';
@@ -40,7 +46,11 @@
 	/** @param {SubmitEvent} e */
 	async function enregistrer(e) {
 		e.preventDefault();
-		if (await sauver()) fiche = null;
+		if (await sauver()) {
+			const id = fiche.id;
+			fiche = null;
+			goto(`/clients/${id}`);
+		}
 	}
 
 	/** Enregistre la fiche (sans fermer). @returns {Promise<boolean>} */

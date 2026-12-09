@@ -1,0 +1,71 @@
+code_produit,libelle
+MCRUE,MCR UE
+MCUE,MC UE
+MFR,Moût FR
+MUE,Moût UE
+1B900M,vin mousseux UE  AOP Blanc
+1B900S,vin tranquille UE  AOP Blanc
+1B998M,vin mousseux FR  AOP Blanc
+1B998S,vin tranquille FR  AOP Blanc
+1B998S VC,vin tranquille FR  AOP VCI Blanc
+1R900M,vin mousseux UE  AOP Rouge
+1R900S,vin tranquille UE  AOP Rouge
+1R998M,vin mousseux FR  AOP Rouge
+1R998S,vin tranquille FR  AOP Rouge
+1R998S VC,vin tranquille FR  AOP VCI Rouge
+1S900M,vin mousseux UE  AOP Rosé
+1S900S,vin tranquille UE  AOP Rosé
+1S998M,vin mousseux FR  AOP Rosé
+1S998S,vin tranquille FR  AOP Rosé
+1S998S VC,vin tranquille FR  AOP VCI Rosé
+3B900M,vin mousseux UE IGP Blanc
+3B900S,vin tranquille UE  IGP Blanc
+3B900SCP,vin tranquille UE  IGP avec cépage Blanc
+3B998M,vin mousseux FR IGP Blanc
+3B998S,vin tranquille FR  IGP Blanc
+3B998SCP,vin tranquille FR  IGP avec cépage Blanc
+3B998S VC,vin tranquille FR  IGP VCI Blanc
+3R900M,vin mousseux UE IGP Rouge
+3R900S,vin tranquille UE  IGP Rouge
+3R900SCP,vin tranquille UE  IGP avec cépage Rouge
+3R998M,vin mousseux FR IGP Rouge
+3R998S,vin tranquille FR  IGP Rouge
+3R998SCP,vin tranquille FR  IGP avec cépage Rouge
+3R998S VC,vin tranquille FR  IGP VCI Rouge
+3S900M,vin mousseux UE IGP Rosé
+3S900S,vin tranquille UE  IGP Rosé
+3S900SCP,vin tranquille UE  IGP avec cépage Rosé
+3S998M,vin mousseux FR IGP Rosé
+3S998S,vin tranquille FR  IGP Rosé
+3S998SCP,vin tranquille FR  IGP avec cépage Rosé
+3S998S VC,vin tranquille FR  IGP VCI Rosé
+4B500SCP,vin tranquille FR  VSIG avec cépage Blanc
+4B900M,vin mousseux FR VSIG Blanc
+4B900S,vin tranquille UE  VSIG Blanc
+4B900SCP,vin tranquille UE  VSIG avec cépage Blanc
+4B911M,vin mousseux pays tiers  Blanc
+4B911S,vin tranquille pays tiers  Blanc
+4B998M,vin mousseux UE VSIG Blanc
+4B999S,vin tranquille FR  VSIG Blanc
+4R500SCP,vin tranquille FR  VSIG avec cépage Rouge
+4R900M,vin mousseux FR VSIG Rouge
+4R900S,vin tranquille UE  VSIG Rouge
+4R900SCP,vin tranquille UE  VSIG avec cépage Rouge
+4R911M,vin mousseux pays tiers  Rouge
+4R911S,vin tranquille pays tiers  Rouge
+4R998M,vin mousseux UE VSIG Rouge
+4R999S,vin tranquille FR  VSIG Rouge
+4S500SCP,vin tranquille FR  VSIG avec cépage Rosé
+4S900M,vin mousseux FR VSIG Rosé
+4S900S,vin tranquille UE  VSIG Rosé
+4S900SCP,vin tranquille UE  VSIG avec cépage Rosé
+4S911M,vin mousseux pays tiers  Rosé
+4S911S,vin tranquille pays tiers  Rosé
+4S998M,vin mousseux UE VSIG Rosé
+4S999S,vin tranquille FR  VSIG Rosé
+MC,MOUTS CONCENTRES
+MCR,MOUTS CONCENTRES RECTIFIES
+LIES,lies soutirées
+REBECHE,vins de rebêche
+VDRA,vins en dépassement de rendement autorisé
+VNC,vins non conformes
