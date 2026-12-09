@@ -49,7 +49,7 @@ export function heure(date) {
 export function versChampDate(date) {
 	const d = new Date(date);
 	const p = (n) => String(n).padStart(2, '0');
-	return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+	return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
 }
 
 /** Valeur d'un champ <input type="date"> (aaaa-mm-jj) en heure locale */

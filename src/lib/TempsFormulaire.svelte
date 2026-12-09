@@ -41,10 +41,10 @@
 	// Saisir une durée décale la fin (si on vient du début) ou le début (si on vient de la fin)
 	/** @type {'debut' | 'fin'} */
 	let ancre = $state('fin');
-	/** @param {number} m */
-	function appliquerDuree(m) {
-		if (ancre === 'debut') fin = versChampDate(new Date(new Date(debut).getTime() + m * 60_000));
-		else debut = versChampDate(new Date(new Date(fin).getTime() - m * 60_000));
+	/** @param {number} sec */
+	function appliquerDuree(sec) {
+		if (ancre === 'debut') fin = versChampDate(new Date(new Date(debut).getTime() + sec * 1000));
+		else debut = versChampDate(new Date(new Date(fin).getTime() - sec * 1000));
 	}
 
 	// Proposés : les actifs, plus la valeur déjà choisie si elle a été archivée depuis
@@ -141,11 +141,11 @@
 			<div class="horaires">
 				<div>
 					<label for="t-debut">Début</label>
-					<input id="t-debut" type="datetime-local" bind:value={debut} onfocus={() => (ancre = 'debut')} required />
+					<input id="t-debut" type="datetime-local" step="1" bind:value={debut} onfocus={() => (ancre = 'debut')} required />
 				</div>
 				<div>
 					<label for="t-fin">Fin</label>
-					<input id="t-fin" type="datetime-local" bind:value={fin} onfocus={() => (ancre = 'fin')} required />
+					<input id="t-fin" type="datetime-local" step="1" bind:value={fin} onfocus={() => (ancre = 'fin')} required />
 				</div>
 				<div>
 					<label for="t-duree">Durée</label>

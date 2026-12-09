@@ -35,6 +35,17 @@ export async function chargerReferentiel(espaceId) {
 	ref.etiquettes = e.data ?? [];
 	ref.reglages = r.data ?? { arrondi_minutes: 15, objectif_jour_minutes: 180, taux_horaire: null };
 	ref.espaceId = espaceId;
+	await etiquettesParDefaut();
+}
+
+/** Les étiquettes « téléphone » et « déplacement » (liées aux interrupteurs du chrono) existent toujours. */
+async function etiquettesParDefaut() {
+	try {
+		if (!ref.etiquettes.some((e) => /^(t[ée]l[ée]phone|appel)$/i.test(e.nom.trim()))) await creerEtiquette('téléphone');
+		if (!ref.etiquettes.some((e) => e.compte_deplacement)) await creerEtiquette('déplacement', true);
+	} catch {
+		// déjà créées ailleurs entre-temps : rien à faire
+	}
 }
 
 /** @param {string | null} id */
