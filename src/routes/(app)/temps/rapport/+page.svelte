@@ -407,7 +407,7 @@
 							`${heure(t.debut)}–${heure(t.fin)}`,
 							...(libellesVaries ? [nomAffiche(t)] : []),
 							nomProjet(t.projet_id) ? `#${nomProjet(t.projet_id)}` : '',
-							[t.note ?? '', etiq].filter(Boolean).join('\n'),
+							{ note: t.note ?? '', etiquettes: etiq },
 							hms(duree(t)),
 							...(statutsVaries ? [libelleStatut(t)] : [])
 						];
@@ -990,6 +990,11 @@
 		font-size: 0.85rem;
 		color: var(--texte-doux);
 		font-style: italic;
+	}
+	@media print {
+		.etiq {
+			color: #8a9496;
+		}
 	}
 	tfoot th,
 	tfoot td {

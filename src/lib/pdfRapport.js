@@ -39,7 +39,7 @@ async function image(url) {
  *   emetteur: string, titre: string, sousTitre: string, periode: string,
  *   heures: [string, string][],
  *   parClient: { entetes: string[], lignes: string[][] } | null,
- *   detail: { entetes: string[], lignes: string[][], total: string, colonneDuree: number },
+ *   detail: { entetes: string[], lignes: (string | { note: string, etiquettes: string })[][], total: string, colonneDuree: number },
  *   nomFichier: string
  * }} r
  * @returns {Promise<File>}
@@ -110,6 +110,18 @@ export async function fabriquerPdf(r) {
 	doc.setTextColor(...PETROLE);
 	doc.text('Détail des temps', marge, y + 2);
 	const nbCol = r.detail.entetes.length;
+	// Description : la note en texte normal, les étiquettes dessous en italique et plus clair
+	const colDesc = r.detail.entetes.indexOf('Description');
+	/** @type {string[]} */
+	const etiquettesParLigne = [];
+	const corps = r.detail.lignes.map((ligne, i) =>
+		ligne.map((v) => {
+			if (typeof v === 'string') return v;
+			etiquettesParLigne[i] = v.etiquettes;
+			return [v.note, v.etiquettes].filter(Boolean).join('\n');
+		})
+	);
+	const ETIQ = /** @type {[number, number, number]} */ ([138, 148, 150]);
 	const pied = Array(nbCol).fill('');
 	pied[0] = 'Total';
 	pied[r.detail.colonneDuree] = r.detail.total;
@@ -117,7 +129,27 @@ export async function fabriquerPdf(r) {
 		...style,
 		startY: y + 4,
 		head: [r.detail.entetes],
-		body: r.detail.lignes,
+		body: corps,
+		willDrawCell: (/** @type {any} */ d) => {
+			const etiq = d.section === 'body' && d.column.index === colDesc ? etiquettesParLigne[d.row.index] : '';
+			if (!etiq) return;
+			doc.setFont('helvetica', 'normal');
+			doc.setFontSize(d.cell.styles.fontSize);
+			const n = doc.splitTextToSize(etiq, d.cell.width - d.cell.padding('horizontal')).length;
+			d.cell._etiq = { lignes: d.cell.text.slice(-n), debut: d.cell.text.length - n };
+			d.cell.text = d.cell.text.slice(0, -n);
+		},
+		didDrawCell: (/** @type {any} */ d) => {
+			const e = d.cell._etiq;
+			if (!e) return;
+			const pas = (d.cell.styles.fontSize * doc.getLineHeightFactor()) / doc.internal.scaleFactor;
+			const y0 = d.cell.y + d.cell.padding('top') + pas * e.debut + d.cell.styles.fontSize / doc.internal.scaleFactor * 0.8;
+			doc.setFont('helvetica', 'italic');
+			doc.setFontSize(d.cell.styles.fontSize - 0.5);
+			doc.setTextColor(...ETIQ);
+			e.lignes.forEach((/** @type {string} */ l, /** @type {number} */ k) => doc.text(l, d.cell.x + d.cell.padding('left'), y0 + pas * k));
+			doc.setFont('helvetica', 'normal');
+		},
 		foot: [pied],
 		showFoot: 'lastPage',
 		footStyles: /** @type {any} */ ({ fontStyle: 'bold', textColor: PETROLE, lineWidth: { top: 0.4 }, lineColor: PETROLE }),
