@@ -84,8 +84,45 @@ export async function chargerChrono(espaceId) {
 		const { data: et } = await supabase.from('temps_etiquettes').select('etiquette_id').eq('temps_id', data.id);
 		chrono.etiquettes = (et ?? []).map((e) => e.etiquette_id);
 	}
+	await chargerPause(espaceId, utilisateur.user?.id);
 	demarrerHorloge();
 }
+
+/** Lecture des champs à reprendre depuis un temps. @param {any} t @param {string[]} etiquettes */
+function infosDe(t, etiquettes) {
+	return {
+		espaceId: t.espace_id,
+		client_id: t.client_id ?? null,
+		projet_id: t.projet_id ?? null,
+		...('entreprise_id' in t ? { entreprise_id: t.entreprise_id ?? null } : {}),
+		note: t.note ?? null,
+		etiquettes
+	};
+}
+
+/** La pause est gardée sur le serveur (temps marqué en_pause) : la même sur tous les appareils. @param {string} espaceId @param {string | undefined} userId */
+async function chargerPause(espaceId, userId) {
+	const { data, error } = await supabase
+		.from('temps')
+		.select('*, temps_etiquettes(etiquette_id)')
+		.eq('espace_id', espaceId)
+		.eq('user_id', userId)
+		.eq('en_pause', true)
+		.is('deleted_at', null)
+		.maybeSingle();
+	if (error) return; // base pas encore à jour : on garde la pause de cet appareil
+	pauseServeur = true;
+	garderPause(
+		data
+			? {
+					...infosDe(data, (data.temps_etiquettes ?? []).map((/** @type {any} */ e) => e.etiquette_id)),
+					id: data.id,
+					depuis: data.fin
+				}
+			: null
+	);
+}
+let pauseServeur = false;
 
 /** @param {string} espaceId @param {{client_id?: string|null, projet_id?: string|null, note?: string|null}} [valeurs] */
 export async function demarrer(espaceId, valeurs = {}) {
@@ -163,17 +200,13 @@ export async function reprendre() {
 export async function pauser() {
 	const c = chrono.enCours;
 	if (!c) return;
-	const infos = {
-		espaceId: c.espace_id,
-		client_id: c.client_id ?? null,
-		projet_id: c.projet_id ?? null,
-		...('entreprise_id' in c ? { entreprise_id: c.entreprise_id ?? null } : {}),
-		note: c.note ?? null,
-		etiquettes: [...chrono.etiquettes],
-		depuis: new Date().toISOString()
-	};
-	await arreter();
+	const infos = { ...infosDe(c, [...chrono.etiquettes]), id: c.id, depuis: new Date().toISOString() };
+	await arreter(new Date(infos.depuis));
 	chrono.reprise = null;
+	if (pauseServeur) {
+		const { error } = await supabase.from('temps').update({ en_pause: true }).eq('id', c.id);
+		if (error) throw error;
+	}
 	garderPause(infos);
 }
 
@@ -187,8 +220,13 @@ export async function reprendrePause() {
 }
 
 /** Abandonne la pause (le temps déjà enregistré reste). */
-export function terminerPause() {
+export async function terminerPause() {
+	const p = chrono.pause;
 	garderPause(null);
+	if (p?.id && pauseServeur) {
+		const { error } = await supabase.from('temps').update({ en_pause: false }).eq('id', p.id);
+		if (error) throw error;
+	}
 }
 
 /** Met à jour le chrono en cours (client, projet, note…). @param {Record<string, any>} champs */
