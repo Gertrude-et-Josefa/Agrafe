@@ -1,41 +1,73 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 110" role="img" aria-label="Chargement">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="40 220 1840 1600" role="img" aria-label="Chargement">
+	<!-- Le symbole Agrafe se dessine : l'arche verte, puis l'arche orange qui passe sous la jambe droite devenue orange -->
 	<style>
-		.arche {
+		.trait {
 			fill: none;
-			stroke-width: 16;
+			stroke-width: 262;
 			stroke-linecap: round;
 			stroke-linejoin: round;
-			stroke-dasharray: 210;
-			stroke-dashoffset: 210;
-			animation: tracer 2.4s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+			stroke-dasharray: 1 1;
+			stroke-dashoffset: 1;
 		}
-		.citron {
+		.vert {
 			stroke: #cae331;
+			animation: vert 2.8s cubic-bezier(0.65, 0, 0.35, 1) infinite;
 		}
-		.corail {
+		.orange {
 			stroke: #fe7953;
-			opacity: 0.95;
-			animation-delay: 0.35s;
+			animation: orange 2.8s cubic-bezier(0.65, 0, 0.35, 1) infinite;
 		}
-		@keyframes tracer {
-			0% {
-				stroke-dashoffset: 210;
-			}
-			45%,
-			65% {
-				stroke-dashoffset: 0;
-			}
-			100% {
-				stroke-dashoffset: -210;
-			}
+		.jambe {
+			stroke: #fe7953;
+			animation: jambe 2.8s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+		}
+		.ombre {
+			opacity: 0;
+			animation: ombre 2.8s ease infinite;
+		}
+		.tout {
+			animation: tout 2.8s ease infinite;
+		}
+		@keyframes vert {
+			0% { stroke-dashoffset: 1; }
+			38%, 100% { stroke-dashoffset: 0; }
+		}
+		@keyframes orange {
+			0%, 28% { stroke-dashoffset: 1; }
+			60%, 100% { stroke-dashoffset: 0; }
+		}
+		@keyframes jambe {
+			0%, 50% { stroke-dashoffset: 1; }
+			74%, 100% { stroke-dashoffset: 0; }
+		}
+		@keyframes ombre {
+			0%, 60% { opacity: 0; }
+			74%, 100% { opacity: 1; }
+		}
+		@keyframes tout {
+			0%, 86% { opacity: 1; }
+			100% { opacity: 0; }
 		}
 		@media (prefers-reduced-motion: reduce) {
-			.arche {
-				animation: none;
-				stroke-dashoffset: 0;
-			}
+			.vert, .orange, .jambe, .ombre, .tout { animation: none; stroke-dashoffset: 0; opacity: 1; }
 		}
 	</style>
-	<path class="arche citron" d="M12 82 L40 30 Q52 10 64 30 L90 76" />
-	<path class="arche corail" d="M34 98 L58 54 Q70 36 84 54 L106 92" />
+	<defs>
+		<mask id="arche" maskUnits="userSpaceOnUse" x="0" y="0" width="1932" height="1932">
+			<path d="M585 1655 L 870 1130 C 975 960, 1110 908, 1270 908 C 1390 908, 1450 922, 1495 950" fill="none" stroke="#fff" stroke-width="262" stroke-linecap="round" />
+		</mask>
+		<mask id="bas" maskUnits="userSpaceOnUse" x="0" y="0" width="1932" height="1932">
+			<path d="M1200 777 L 1290 777 C 1400 778, 1500 790, 1570 825 C 1610 845, 1640 875, 1660 905 L 1932 1300 L 1932 1932 L 1200 1932 Z" fill="#fff" />
+		</mask>
+		<linearGradient id="degrade" x1="1" y1="0" x2="0" y2="0.15">
+			<stop offset="0" stop-color="#d9481f" stop-opacity="0.85" />
+			<stop offset="1" stop-color="#d9481f" stop-opacity="0" />
+		</linearGradient>
+	</defs>
+	<g class="tout">
+		<path class="trait vert" pathLength="1" d="M190 1460 L 655 600 C 760 420, 880 368, 1000 368 C 1120 368, 1250 420, 1340 600 L 1705 1390" />
+		<path class="trait orange" pathLength="1" d="M585 1655 L 870 1130 C 975 960, 1110 908, 1270 908 C 1390 908, 1450 922, 1495 950" />
+		<polygon class="ombre" points="1215,640 1290,610 1520,1110 1440,1140" fill="url(#degrade)" mask="url(#arche)" />
+		<path class="trait jambe" pathLength="1" d="M1340 600 L 1705 1390" mask="url(#bas)" />
+	</g>
 </svg>

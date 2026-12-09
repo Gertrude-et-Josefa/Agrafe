@@ -1,5 +1,5 @@
 <div class="chargement" role="status">
-	<img src="/marque/chargement.svg" alt="" width="72" height="66" />
+	<img src="/marque/chargement.svg" alt="" width="80" height="70" />
 	<span class="visuellement-cache">Chargement…</span>
 </div>
 

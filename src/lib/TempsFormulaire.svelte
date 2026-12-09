@@ -312,10 +312,21 @@
 		display: flex;
 		align-items: center;
 		gap: 0.5rem;
+		flex-wrap: wrap;
 		margin-top: 1.5rem;
 	}
 	.espace {
 		flex: 1;
+	}
+	/* Sur téléphone, les boutons passent à la ligne au lieu de sortir de la fenêtre */
+	@media (max-width: 560px) {
+		.actions .espace {
+			flex-basis: 100%;
+			height: 0;
+		}
+		.actions .bouton {
+			flex: 1;
+		}
 	}
 	.danger {
 		background: var(--erreur);
