@@ -788,12 +788,32 @@
 		padding: 0.45rem 0.6rem;
 	}
 	@media (max-width: 560px) {
+		/* Sur téléphone : flèche, deux dates, flèche, sur une ligne qui tient dans l'écran */
 		.dates {
 			width: 100%;
+			display: grid;
+			grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) auto;
+			gap: 0.4rem;
+		}
+		.dates label {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip: rect(0 0 0 0);
+			white-space: nowrap;
 		}
 		.dates input {
-			flex: 1;
+			-webkit-appearance: none;
+			appearance: none;
+			width: 100%;
 			min-width: 0;
+			padding-left: 0.3rem;
+			padding-right: 0.3rem;
+			text-align: center;
+		}
+		.dates input::-webkit-date-and-time-value {
+			text-align: center;
 		}
 	}
 	.criteres {
