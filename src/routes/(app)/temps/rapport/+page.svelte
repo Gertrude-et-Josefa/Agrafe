@@ -155,7 +155,8 @@
 		const cli = nomClient(t.client_id) || 'Sans client';
 		return ent ? `${ent} - ${cli}` : cli;
 	};
-	let libellesVaries = $derived(new Set(temps.map(libelleClient)).size > 1);
+	/** Colonne Client : toujours là sans filtre client ou entreprise, sinon seulement si plusieurs */
+	let libellesVaries = $derived((!clientId && !entrepriseId) || new Set(temps.map(libelleClient)).size > 1);
 
 	/** Entreprises proposées dans le filtre : celles du client choisi, sinon toutes */
 	let entreprisesFiltre = $derived(
