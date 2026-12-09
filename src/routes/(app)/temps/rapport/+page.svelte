@@ -8,7 +8,7 @@
 	import { supabase } from '#lib/supabase.js';
 	import { espaces, espaceActif } from '#lib/espace.svelte.js';
 	import { ref, nomClient, nomProjet, projetsDuClient, nomEntreprise, nomAffiche } from '#lib/referentiel.svelte.js';
-	import { secondes, minutesArrondies, hm, heure, jour, decimales, versChampJour } from '#lib/duree.js';
+	import { secondes, minutesArrondies, hm, hms, heure, jour, decimales, versChampJour } from '#lib/duree.js';
 	import { messageErreur } from '#lib/erreurs.js';
 
 	// --- Filtres (par défaut : le mois en cours) ---
@@ -138,13 +138,15 @@
 	});
 
 	/** @param {any} t */
-	const minutes = (t) => minutesArrondies(secondes(t.debut, t.fin), pas);
+	const duree = (t) => secondes(t.debut, t.fin);
+	/** Chaque temps garde sa durée exacte ; seul le total est arrondi. @param {any[]} liste */
+	const totalArrondi = (liste) => minutesArrondies(liste.reduce((s, t) => s + duree(t), 0), pas);
 	/** @param {any} t */
 	const etiquettesDe = (t) => (t.temps_etiquettes ?? []).map((x) => ref.etiquettes.find((e) => e.id === x.etiquette_id)).filter(Boolean);
 	/** @param {any} t */
 
-	let totalMinutes = $derived(temps.reduce((s, t) => s + minutes(t), 0));
-	let totalFacturable = $derived(temps.filter((t) => t.facturable).reduce((s, t) => s + minutes(t), 0));
+	let totalMinutes = $derived(totalArrondi(temps));
+	let totalFacturable = $derived(totalArrondi(temps.filter((t) => t.facturable)));
 
 	/** Synthèse par client : heures, étiquettes, montant estimé */
 	/** Libellé d'un temps : « Entreprise - Client » quand l'entreprise est précisée @param {any} t */
@@ -170,18 +172,20 @@
 			const cle = `${t.client_id ?? ''}|${nomAffiche(t)}`;
 			if (!m.has(cle)) {
 				const c = ref.clients.find((x) => x.id === t.client_id);
-				m.set(cle, { cle, nom: nomAffiche(t), minutes: 0, facturables: 0, etiquettes: new Map(), taux: c?.taux_horaire ?? ref.reglages.taux_horaire, distance: Number(c?.distance_ar_km || 0), deplacements: 0 });
+				m.set(cle, { cle, nom: nomAffiche(t), sec: 0, secFact: 0, etiquettes: new Map(), taux: c?.taux_horaire ?? ref.reglages.taux_horaire, distance: Number(c?.distance_ar_km || 0), deplacements: 0 });
 			}
 			const ligne = m.get(cle);
-			ligne.minutes += minutes(t);
+			ligne.sec += duree(t);
 			if ((t.temps_etiquettes ?? []).some((x) => ref.etiquettes.find((e) => e.id === x.etiquette_id)?.compte_deplacement)) ligne.deplacements += 1;
-			if (t.facturable) ligne.facturables += minutes(t);
+			if (t.facturable) ligne.secFact += duree(t);
 			for (const { etiquette_id } of t.temps_etiquettes ?? []) {
 				const nom = ref.etiquettes.find((e) => e.id === etiquette_id)?.nom;
 				if (nom) ligne.etiquettes.set(nom, (ligne.etiquettes.get(nom) ?? 0) + 1);
 			}
 		}
-		return [...m.values()].sort((a, b) => a.nom.localeCompare(b.nom));
+		return [...m.values()]
+			.map((l) => ({ ...l, minutes: minutesArrondies(l.sec, pas), facturables: minutesArrondies(l.secFact, pas) }))
+			.sort((a, b) => a.nom.localeCompare(b.nom));
 	});
 
 	/** Sur le PDF, la colonne Statut n'apparaît que si les temps n'ont pas tous le même statut */
@@ -204,7 +208,7 @@
 			.join(', ');
 
 	let selectionnes = $derived(temps.filter((t) => selection.has(t.id)));
-	let minutesSelection = $derived(selectionnes.reduce((s, t) => s + minutes(t), 0));
+	let minutesSelection = $derived(totalArrondi(selectionnes));
 	let toutCoche = $derived(temps.length > 0 && selection.size === temps.length);
 
 	/** @param {string} id */
@@ -293,7 +297,7 @@
 				nomProjet(t.projet_id),
 				t.note ?? '',
 				etiquettesDe(t).map((e) => e.nom).join(', '),
-				decimales(minutes(t)),
+				decimales(duree(t) / 60),
 				t.facturable ? 'oui' : 'non',
 				t.facture ? 'oui' : 'non',
 				t.paye ? 'oui' : 'non'
@@ -498,7 +502,7 @@
 						{t.note ?? ''}
 						{#if etiquettesDe(t).length}<span class="etiq">{etiquettesDe(t).map((e) => e.nom).join(', ')}</span>{/if}
 					</td>
-					<td class="nombre">{hm(minutes(t))}</td>
+					<td class="nombre">{hms(duree(t))}</td>
 					<td class="no-print"><StatutTemps {t} onchange={(champs) => changerStatut(t, champs)} /></td>
 					{#if statutsVaries}<td class="seulement-impression"><StatutTemps {t} /></td>{/if}
 					<td class="no-print">
