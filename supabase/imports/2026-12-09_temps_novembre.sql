@@ -11,15 +11,20 @@ declare
   v_user      uuid;
   v_n         int;
 begin
-  select id, espace_id into v_balmigere, v_espace from public.clients
-   where lower(trim(nom)) = lower('Maison Balmigère') and deleted_at is null;
-  get diagnostics v_n = row_count;
-  if v_n <> 1 then raise exception 'Client « Maison Balmigère » introuvable ou en double (% trouvé)', v_n; end if;
+  -- Recherche par nom du client ou de l'une de ses entreprises
+  select count(distinct c.id), min(c.id::text)::uuid into v_n, v_balmigere
+    from public.clients c
+    left join public.entreprises e on e.client_id = c.id and e.deleted_at is null
+   where c.deleted_at is null and (c.nom ilike '%balmig%' or e.nom ilike '%balmig%');
+  if v_n <> 1 then raise exception 'Client Balmigère introuvable ou en double (% trouvé)', v_n; end if;
+  select espace_id into v_espace from public.clients where id = v_balmigere;
 
-  select id into v_jacky from public.clients
-   where lower(trim(nom)) = lower('Jacky Jacob') and deleted_at is null and espace_id = v_espace;
-  get diagnostics v_n = row_count;
-  if v_n <> 1 then raise exception 'Client « Jacky Jacob » introuvable ou en double (% trouvé)', v_n; end if;
+  select count(distinct c.id), min(c.id::text)::uuid into v_n, v_jacky
+    from public.clients c
+    left join public.entreprises e on e.client_id = c.id and e.deleted_at is null
+   where c.deleted_at is null and c.espace_id = v_espace
+     and (c.nom ilike '%jacky%' or c.nom ilike '%jacob%' or e.nom ilike '%jacky%' or e.nom ilike '%jacob%');
+  if v_n <> 1 then raise exception 'Client Jacky Jacob introuvable ou en double (% trouvé)', v_n; end if;
 
   select user_id into v_user from public.membres where espace_id = v_espace;
   get diagnostics v_n = row_count;
