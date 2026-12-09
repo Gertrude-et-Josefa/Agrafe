@@ -159,7 +159,7 @@
 					<ChoixCreation
 						id="t-client"
 						bind:value={clientId}
-						options={clients.map((c) => ({ id: c.id, libelle: c.nom }))}
+						options={clients.map((c) => ({ id: c.id, libelle: c.nom, detail: entreprisesDuClient(c.id).map((e) => e.nom).join(', ') }))}
 						vide="Aucun"
 						nouveau="Nouveau client"
 						oncreer={async (nom) => (await creerClient(nom)).id}

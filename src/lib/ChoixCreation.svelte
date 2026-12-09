@@ -3,11 +3,12 @@
 	import { messageErreur } from '#lib/erreurs.js';
 
 	/**
-	 * Liste déroulante avec une entrée « + Nouveau… » qui ouvre un petit champ de création.
+	 * Liste déroulante avec zone de recherche et création sur place (« + Nouveau… »).
+	 * Une option peut porter un texte de recherche en plus de son libellé (ex. les entreprises d'un client).
 	 * @type {{
 	 *   id: string,
 	 *   value: string,
-	 *   options: { id: string, libelle: string }[],
+	 *   options: { id: string, libelle: string, detail?: string }[],
 	 *   vide?: string,
 	 *   nouveau: string,
 	 *   disabled?: boolean,
@@ -17,83 +18,210 @@
 	 */
 	let { id, value = $bindable(''), options, vide = 'Aucun', nouveau, disabled = false, oncreer, onchoix = undefined } = $props();
 
-	const NOUVEAU = '__nouveau__';
-	let creation = $state(false);
-	let nom = $state('');
+	let ouvert = $state(false);
+	let recherche = $state('');
+	let choix = $state(0);
 	let erreur = $state('');
 	let occupe = $state(false);
 	/** @type {HTMLInputElement | undefined} */
 	let champ = $state();
 
-	/** @param {Event & { currentTarget: HTMLSelectElement }} e */
-	async function changer(e) {
-		const v = e.currentTarget.value;
-		if (v === NOUVEAU) {
-			e.currentTarget.value = value;
-			creation = true;
-			await tick();
-			champ?.focus();
-			return;
-		}
-		value = v;
-		onchoix?.(v);
+	const sansAccent = (/** @type {string} */ s) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+
+	let libelle = $derived(options.find((o) => o.id === value)?.libelle ?? vide);
+
+	/** Lignes affichées : « aucun », les options filtrées, puis la création */
+	let lignes = $derived.by(() => {
+		const q = sansAccent(recherche.trim());
+		const trouvees = options.filter((o) => !q || sansAccent(`${o.libelle} ${o.detail ?? ''}`).includes(q));
+		/** @type {{ type: 'vide' | 'option' | 'creer', id?: string, libelle: string, detail?: string }[]} */
+		const l = [];
+		if (!q) l.push({ type: 'vide', libelle: vide });
+		for (const o of trouvees) l.push({ type: 'option', id: o.id, libelle: o.libelle, detail: o.detail });
+		l.push({ type: 'creer', libelle: q ? `+ Créer « ${recherche.trim()} »` : `+ ${nouveau}…` });
+		return l;
+	});
+
+	async function ouvrir() {
+		if (disabled) return;
+		ouvert = true;
+		recherche = '';
+		erreur = '';
+		choix = Math.max(0, lignes.findIndex((l) => l.id === value));
+		await tick();
+		champ?.focus();
 	}
 
-	async function creer() {
-		if (!nom.trim()) return;
-		occupe = true;
-		erreur = '';
-		try {
-			const nv = await oncreer(nom.trim());
-			value = nv;
-			onchoix?.(nv);
-			creation = false;
-			nom = '';
-		} catch (err) {
-			erreur = messageErreur(err);
-		} finally {
-			occupe = false;
+	/** @param {(typeof lignes)[number]} l */
+	async function valider(l) {
+		if (l.type === 'creer') {
+			const nom = recherche.trim();
+			if (!nom) {
+				champ?.focus();
+				erreur = '';
+				return;
+			}
+			occupe = true;
+			try {
+				const nv = await oncreer(nom);
+				value = nv;
+				onchoix?.(nv);
+				ouvert = false;
+			} catch (e) {
+				erreur = messageErreur(e);
+			} finally {
+				occupe = false;
+			}
+			return;
 		}
+		value = l.type === 'vide' ? '' : (l.id ?? '');
+		onchoix?.(value);
+		ouvert = false;
 	}
 
 	/** @param {KeyboardEvent} e */
 	function touche(e) {
-		if (e.key === 'Enter') {
+		if (e.key === 'ArrowDown') {
 			e.preventDefault();
-			creer();
+			choix = (choix + 1) % lignes.length;
+		} else if (e.key === 'ArrowUp') {
+			e.preventDefault();
+			choix = (choix - 1 + lignes.length) % lignes.length;
+		} else if (e.key === 'Enter') {
+			e.preventDefault();
+			valider(lignes[choix]);
 		} else if (e.key === 'Escape') {
 			e.preventDefault();
-			creation = false;
+			ouvert = false;
 		}
 	}
 </script>
 
-{#if creation}
-	<div class="creation">
-		<input {id} bind:this={champ} bind:value={nom} placeholder={nouveau} onkeydown={touche} />
-		<button type="button" class="bouton" disabled={occupe || !nom.trim()} onclick={creer}>Créer</button>
-		<button type="button" class="lien" onclick={() => (creation = false)}>Annuler</button>
-	</div>
-	{#if erreur}<p class="message erreur" role="alert">{erreur}</p>{/if}
-{:else}
-	<select {id} {value} {disabled} onchange={changer}>
-		<option value="">{vide}</option>
-		{#each options as o (o.id)}<option value={o.id}>{o.libelle}</option>{/each}
-		<option value={NOUVEAU}>+ {nouveau}…</option>
-	</select>
-{/if}
+<div class="choix">
+	<button type="button" {id} class="declencheur" {disabled} aria-haspopup="listbox" aria-expanded={ouvert} onclick={ouvrir}>
+		<span class:vide={!value}>{libelle}</span>
+		<span class="fleche" aria-hidden="true">▾</span>
+	</button>
+
+	{#if ouvert}
+		<div class="voile" role="presentation" onclick={() => (ouvert = false)}></div>
+		<div class="panneau">
+			<input
+				bind:this={champ}
+				bind:value={recherche}
+				placeholder="Rechercher"
+				autocomplete="off"
+				oninput={() => (choix = 0)}
+				onkeydown={touche}
+				aria-label="Rechercher"
+			/>
+			<ul role="listbox">
+				{#each lignes as l, i (l.type + (l.id ?? '') + l.libelle)}
+					<li
+						role="option"
+						aria-selected={i === choix}
+						class:creer={l.type === 'creer'}
+						class:courant={l.type !== 'creer' && (l.id ?? '') === value}
+						onmousedown={(e) => (e.preventDefault(), valider(l))}
+					>
+						{l.libelle}
+						{#if l.detail}<span class="detail">{l.detail}</span>{/if}
+					</li>
+				{/each}
+			</ul>
+			{#if occupe}<p class="info">Création…</p>{/if}
+			{#if erreur}<p class="message erreur" role="alert">{erreur}</p>{/if}
+		</div>
+	{/if}
+</div>
 
 <style>
-	.creation {
+	.choix {
+		position: relative;
+	}
+	.declencheur {
 		display: flex;
-		gap: 0.4rem;
 		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+		width: 100%;
+		font: inherit;
+		text-align: left;
+		padding: 0.65rem 0.8rem;
+		border: 1px solid var(--bord);
+		border-radius: var(--rayon-champ);
+		background: var(--carte);
+		color: var(--texte);
+		cursor: pointer;
 	}
-	.creation input {
-		flex: 1;
-		min-width: 0;
+	.declencheur:disabled {
+		cursor: default;
+		color: var(--texte-doux);
+		background: var(--fond);
 	}
-	.creation .bouton {
-		padding: 0.45rem 0.8rem;
+	.declencheur span:first-child {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.vide,
+	.fleche {
+		color: var(--texte-doux);
+	}
+	.voile {
+		position: fixed;
+		inset: 0;
+		z-index: 24;
+	}
+	.panneau {
+		position: absolute;
+		left: 0;
+		right: 0;
+		top: calc(100% + 0.25rem);
+		z-index: 25;
+		min-width: 14rem;
+		padding: 0.4rem;
+		border: 1px solid var(--bord);
+		border-radius: var(--rayon);
+		background: var(--carte);
+		box-shadow: 0 6px 20px rgb(3 45 50 / 0.15);
+	}
+	.panneau input {
+		margin-bottom: 0.3rem;
+	}
+	ul {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		max-height: 260px;
+		overflow: auto;
+	}
+	li {
+		padding: 0.5rem 0.6rem;
+		border-radius: calc(var(--rayon-champ) - 2px);
+		cursor: pointer;
+	}
+	li[aria-selected='true'] {
+		background: var(--accent-clair);
+	}
+	li.courant {
+		font-weight: 600;
+	}
+	li.creer {
+		color: var(--petrole);
+		font-weight: 600;
+		border-top: 1px solid var(--bord);
+		border-radius: 0;
+		margin-top: 0.2rem;
+	}
+	.detail {
+		display: block;
+		font-size: 0.8rem;
+		color: var(--texte-doux);
+	}
+	.info {
+		margin: 0.3rem 0.6rem;
+		font-size: 0.85rem;
+		color: var(--texte-doux);
 	}
 </style>

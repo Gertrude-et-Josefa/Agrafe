@@ -145,7 +145,7 @@
 				<ChoixCreation
 					id="chrono-client"
 					value={chrono.enCours.client_id ?? ''}
-					options={clients.map((c) => ({ id: c.id, libelle: c.nom }))}
+					options={clients.map((c) => ({ id: c.id, libelle: c.nom, detail: entreprisesDuClient(c.id).map((e) => e.nom).join(', ') }))}
 					vide="Choisir…"
 					nouveau="Nouveau client"
 					oncreer={async (nom) => (await creerClient(nom)).id}
