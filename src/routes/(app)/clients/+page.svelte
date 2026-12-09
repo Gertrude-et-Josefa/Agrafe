@@ -154,7 +154,7 @@
 			<li>
 				<button onclick={() => ouvrir(c)}>
 					<strong>{c.nom}</strong>
-					{#if nomsEntreprises(c.id)}<span>{nomsEntreprises(c.id)}</span>{/if}
+					{#if nomsEntreprises(c.id)}<span class="entreprises">{nomsEntreprises(c.id)}</span>{/if}
 					<span class="droite">
 						{projetsDuClient(c.id).length} projet{projetsDuClient(c.id).length > 1 ? 's' : ''}
 						{#if c.distance_ar_km}· {c.distance_ar_km} km A/R{/if}
@@ -315,6 +315,13 @@
 {/if}
 
 <style>
+	.liste .entreprises {
+		flex-basis: 100%;
+		order: 3;
+		color: var(--petrole);
+		font-size: 0.95rem;
+		font-weight: 500;
+	}
 	.voir-archives {
 		margin-top: 1rem;
 		font-size: 0.9rem;
@@ -392,7 +399,7 @@
 	}
 	.liste button {
 		display: flex;
-		gap: 0.75rem;
+		gap: 0.15rem 0.75rem;
 		flex-wrap: wrap;
 		width: 100%;
 		text-align: left;

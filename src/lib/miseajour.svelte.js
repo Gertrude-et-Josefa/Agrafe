@@ -22,6 +22,12 @@ export async function verifierMiseAJour(discret = true) {
 		if (!r.ok) throw new Error(String(r.status));
 		const { version } = await r.json();
 		miseAJour.disponible = version && version !== VERSION ? version : null;
+		// Déjà rechargé pour cette version sans l'obtenir (mise en ligne pas finie) : on ne réaffiche pas la fenêtre
+		try {
+			if (miseAJour.disponible && sessionStorage.getItem('agrafe.majTentee') === version) miseAJour.reportee = true;
+		} catch {
+			// stockage indisponible
+		}
 		miseAJour.etat = miseAJour.disponible ? 'disponible' : 'a-jour';
 	} catch {
 		if (!discret) miseAJour.etat = 'erreur';
@@ -45,6 +51,11 @@ export function surveillerMisesAJour() {
 /** Mise à jour forcée : fichiers rechargés, caches vidés, service worker mis à jour, page rechargée. */
 export async function installerMiseAJour() {
 	miseAJour.enCours = true;
+	try {
+		if (miseAJour.disponible) sessionStorage.setItem('agrafe.majTentee', miseAJour.disponible);
+	} catch {
+		// stockage indisponible
+	}
 	try {
 		await Promise.all(['./', 'index.html', 'version.json', 'sw.js'].map((f) => fetch('/' + f.replace('./', ''), { cache: 'reload' }).catch(() => {})));
 		if ('caches' in window) await Promise.all((await caches.keys()).map((c) => caches.delete(c)));
