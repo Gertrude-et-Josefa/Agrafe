@@ -249,7 +249,8 @@
 	let montantPaye = $derived(montantDe((t) => t.facturable && t.paye));
 	let montantAFacturer = $derived(montantDe((t) => t.facturable && !t.facture));
 	/** @param {number | null} v */
-	const euros = (v) => (v === null ? '–' : v.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' }));
+	const euros = (v) =>
+		v === null ? '–' : v.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
 
 	/** @param {Map<string, number>} m */
 	const listeEtiquettes = (m) =>
@@ -473,17 +474,23 @@
 {#if info}<p class="message succes no-print" role="status">{info}</p>{/if}
 
 <section class="synthese" aria-label="Synthèse">
-	<div>
-		<p class="titre">Total réalisé</p><p class="valeur">{hm(totalMinutes)} <span class="decimal">{decimales(totalMinutes)} h</span></p>
-		<p class="sous-valeur">Facturable {hm(totalFacturable)} <span class="decimal">{decimales(totalFacturable)} h</span></p>
-		<p class="sous-valeur">Déjà facturé {hm(totalFacture)} <span class="decimal">{decimales(totalFacture)} h</span></p>
+	<div class="bloc">
+		<p class="titre">Heures</p>
+		<dl>
+			<div><dt>Réalisé</dt><dd>{hm(totalMinutes)}</dd></div>
+			<div><dt>Facturable</dt><dd>{hm(totalFacturable)}</dd></div>
+			<div class="no-print"><dt>Déjà facturé</dt><dd>{hm(totalFacture)}</dd></div>
+		</dl>
 	</div>
-	<div class="no-print"><p class="titre">Total facturable</p><p class="valeur">{euros(montantFacturable)}</p></div>
-	<div class="no-print">
-		<p class="titre">Déjà facturé</p><p class="valeur">{euros(montantFacture)}</p>
-		<p class="sous-valeur">Dont payé {euros(montantPaye)}</p>
+	<div class="bloc no-print">
+		<p class="titre">Montants</p>
+		<dl>
+			<div><dt>Facturable</dt><dd>{euros(montantFacturable)}</dd></div>
+			<div><dt>Déjà facturé</dt><dd>{euros(montantFacture)}</dd></div>
+			<div class="detail-ligne"><dt>dont payé</dt><dd>{euros(montantPaye)}</dd></div>
+			<div class="fort"><dt>Reste à facturer</dt><dd>{euros(montantAFacturer)}</dd></div>
+		</dl>
 	</div>
-	<div class="no-print"><p class="titre">Reste à facturer</p><p class="valeur">{euros(montantAFacturer)}</p></div>
 </section>
 
 {#if parClient.length > 0}
@@ -828,11 +835,54 @@
 	}
 	.synthese {
 		display: grid;
-		grid-template-columns: repeat(4, 1fr);
+		grid-template-columns: repeat(2, 1fr);
 		gap: 1rem;
 		margin-bottom: 1rem;
 	}
-	.synthese > div {
+	.synthese dl {
+		margin: 0.4rem 0 0;
+	}
+	.synthese dl > div {
+		display: flex;
+		justify-content: space-between;
+		align-items: baseline;
+		gap: 1rem;
+		padding: 0.3rem 0;
+		border-top: 1px solid var(--bord);
+	}
+	.synthese dl > div:first-child {
+		border-top: none;
+	}
+	.synthese dt {
+		color: var(--texte-doux);
+	}
+	.synthese dd {
+		margin: 0;
+		font-weight: 600;
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+	}
+	.synthese .detail-ligne {
+		border-top: none;
+		padding-top: 0;
+		font-size: 0.85rem;
+	}
+	.synthese .detail-ligne dt {
+		padding-left: 0.75rem;
+	}
+	.synthese .detail-ligne dd {
+		font-weight: 400;
+		color: var(--texte-doux);
+	}
+	.synthese .fort dt {
+		color: var(--encre);
+		font-weight: 600;
+	}
+	.synthese .fort dd {
+		font-family: var(--police-titre);
+		font-size: 1.25rem;
+	}
+	.synthese > .bloc {
 		background: var(--carte);
 		border: 1px solid var(--bord);
 		border-radius: var(--rayon);
@@ -842,18 +892,6 @@
 		margin: 0;
 		font-size: 0.85rem;
 		color: var(--texte-doux);
-	}
-	.sous-valeur {
-		margin: 0.15rem 0 0;
-		font-size: 0.9rem;
-		color: var(--texte-doux);
-		font-variant-numeric: tabular-nums;
-	}
-	.valeur {
-		margin: 0.2rem 0 0;
-		font-size: 1.4rem;
-		font-weight: 700;
-		font-variant-numeric: tabular-nums;
 	}
 	table {
 		width: 100%;
@@ -1009,7 +1047,7 @@
 			text-align: center;
 		}
 		.synthese {
-			grid-template-columns: repeat(3, 1fr);
+			grid-template-columns: repeat(2, 1fr);
 		}
 		.mention-editeur img {
 			height: 0.85rem;
@@ -1048,7 +1086,7 @@
 			font-size: 0.85rem;
 		}
 		.synthese {
-			grid-template-columns: 1fr 1fr;
+			grid-template-columns: 1fr;
 			gap: 0.5rem;
 		}
 	}
@@ -1070,7 +1108,7 @@
 		.emetteur {
 			font-weight: 700;
 		}
-		.synthese > div,
+		.synthese > .bloc,
 		table {
 			border-color: #999;
 		}
