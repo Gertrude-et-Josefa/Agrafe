@@ -34,8 +34,9 @@
 
 	let pas = $derived(ref.reglages.arrondi_minutes ?? 15);
 
-	/** @type {['semaine' | 'mois' | 'precedent' | 'annee', string][]} */
+	/** @type {['jour' | 'semaine' | 'mois' | 'precedent' | 'annee', string][]} */
 	const PERIODES = [
+		['jour', "Aujourd'hui"],
 		['semaine', 'Cette semaine'],
 		['mois', 'Ce mois'],
 		['precedent', 'Mois dernier'],
@@ -60,18 +61,41 @@
 		statut = 'tous';
 	}
 
-	/** @param {'semaine' | 'mois' | 'precedent' | 'annee'} p */
+	/**
+	 * Flèches : période précédente (-1) ou suivante (+1), de même nature.
+	 * Mois entiers (mois, année, trimestre…) : de mois en mois ; sinon du même nombre de jours.
+	 * @param {number} sens
+	 */
+	function decaler(sens) {
+		const d = new Date(`${du}T00:00:00`);
+		const a = new Date(`${au}T00:00:00`);
+		if (isNaN(d.getTime()) || isNaN(a.getTime())) return;
+		const finDeMois = new Date(a.getFullYear(), a.getMonth() + 1, 0).getDate() === a.getDate();
+		if (d.getDate() === 1 && finDeMois) {
+			const mois = (a.getFullYear() - d.getFullYear()) * 12 + a.getMonth() - d.getMonth() + 1;
+			du = versChampJour(new Date(d.getFullYear(), d.getMonth() + sens * mois, 1));
+			au = versChampJour(new Date(a.getFullYear(), a.getMonth() + sens * mois + 1, 0));
+		} else {
+			const jours = Math.round((a.getTime() - d.getTime()) / 86400000) + 1;
+			du = versChampJour(new Date(d.getFullYear(), d.getMonth(), d.getDate() + sens * jours));
+			au = versChampJour(new Date(a.getFullYear(), a.getMonth(), a.getDate() + sens * jours));
+		}
+	}
+
+	/** @param {'jour' | 'semaine' | 'mois' | 'precedent' | 'annee'} p */
 	function periode(p) {
 		[du, au] = bornes(p);
 	}
 
-	/** @param {'semaine' | 'mois' | 'precedent' | 'annee'} p @returns {[string, string]} */
+	/** @param {'jour' | 'semaine' | 'mois' | 'precedent' | 'annee'} p @returns {[string, string]} */
 	function bornes(p) {
 		let du, au;
 		const d = new Date();
 		const a = d.getFullYear();
 		const m = d.getMonth();
-		if (p === 'semaine') {
+		if (p === 'jour') {
+			du = au = versChampJour(d);
+		} else if (p === 'semaine') {
 			const lundi = new Date(a, m, d.getDate() - ((d.getDay() + 6) % 7));
 			du = versChampJour(lundi);
 			au = versChampJour(new Date(lundi.getFullYear(), lundi.getMonth(), lundi.getDate() + 6));
@@ -351,10 +375,12 @@
 			<button type="button" class="reinitialiser" onclick={reinitialiser}>Réinitialiser</button>
 		</div>
 		<div class="dates">
+			<button type="button" class="fleche" aria-label="Période précédente" onclick={() => decaler(-1)}>←</button>
 			<label for="f-du">Du</label>
 			<input id="f-du" type="date" bind:value={du} />
 			<label for="f-au">au</label>
 			<input id="f-au" type="date" bind:value={au} />
+			<button type="button" class="fleche" aria-label="Période suivante" onclick={() => decaler(1)}>→</button>
 		</div>
 	</div>
 	<div class="criteres">
@@ -621,6 +647,21 @@
 		color: var(--petrole);
 		font-weight: 600;
 	}
+	.fleche {
+		font: inherit;
+		font-size: 1.1rem;
+		line-height: 1;
+		width: 2.4rem;
+		height: 2.4rem;
+		border-radius: 999px;
+		border: 1px solid var(--bord);
+		background: var(--carte);
+		color: var(--petrole);
+		cursor: pointer;
+	}
+	.fleche:hover {
+		border-color: var(--petrole);
+	}
 	.dates {
 		display: flex;
 		align-items: center;
@@ -637,7 +678,22 @@
 		padding: 0.45rem 0.6rem;
 	}
 	@media (max-width: 560px) {
-		.dates {
+		.fleche {
+		font: inherit;
+		font-size: 1.1rem;
+		line-height: 1;
+		width: 2.4rem;
+		height: 2.4rem;
+		border-radius: 999px;
+		border: 1px solid var(--bord);
+		background: var(--carte);
+		color: var(--petrole);
+		cursor: pointer;
+	}
+	.fleche:hover {
+		border-color: var(--petrole);
+	}
+	.dates {
 			width: 100%;
 		}
 		.dates input {
