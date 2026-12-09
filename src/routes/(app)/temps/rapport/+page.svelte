@@ -171,6 +171,9 @@
 
 	let totalMinutes = $derived(totalArrondi(temps));
 	let totalFacturable = $derived(totalArrondi(temps.filter((t) => t.facturable)));
+	let totalFacture = $derived(totalArrondi(temps.filter((t) => t.facturable && t.facture)));
+	let totalPaye = $derived(totalArrondi(temps.filter((t) => t.facturable && t.paye)));
+	let totalAFacturer = $derived(totalArrondi(temps.filter((t) => t.facturable && !t.facture)));
 
 	/** Synthèse par client : heures, étiquettes, montant estimé */
 	/** Libellé d'un temps : « Entreprise - Client » quand l'entreprise est précisée @param {any} t */
@@ -440,8 +443,12 @@
 {#if info}<p class="message succes no-print" role="status">{info}</p>{/if}
 
 <section class="synthese" aria-label="Synthèse">
-	<div><p class="titre">Total</p><p class="valeur">{hm(totalMinutes)} <span class="decimal">{decimales(totalMinutes)} h</span></p></div>
-	<div><p class="titre">Dont facturable</p><p class="valeur">{hm(totalFacturable)} <span class="decimal">{decimales(totalFacturable)} h</span></p></div>
+	<div><p class="titre">Total facturable</p><p class="valeur">{hm(totalFacturable)} <span class="decimal">{decimales(totalFacturable)} h</span></p></div>
+	<div>
+		<p class="titre">Déjà facturé</p><p class="valeur">{hm(totalFacture)} <span class="decimal">{decimales(totalFacture)} h</span></p>
+		<p class="sous-valeur">Dont payé {hm(totalPaye)} <span class="decimal">{decimales(totalPaye)} h</span></p>
+	</div>
+	<div><p class="titre">Reste à facturer</p><p class="valeur">{hm(totalAFacturer)} <span class="decimal">{decimales(totalAFacturer)} h</span></p></div>
 	<div class="no-print"><p class="titre">Montant estimé</p><p class="valeur">{montantEstime === null ? '–' : montantEstime.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })}</p></div>
 </section>
 
@@ -712,7 +719,7 @@
 	}
 	.synthese {
 		display: grid;
-		grid-template-columns: repeat(3, 1fr);
+		grid-template-columns: repeat(4, 1fr);
 		gap: 1rem;
 		margin-bottom: 1rem;
 	}
@@ -726,6 +733,12 @@
 		margin: 0;
 		font-size: 0.85rem;
 		color: var(--texte-doux);
+	}
+	.sous-valeur {
+		margin: 0.15rem 0 0;
+		font-size: 0.9rem;
+		color: var(--texte-doux);
+		font-variant-numeric: tabular-nums;
 	}
 	.valeur {
 		margin: 0.2rem 0 0;
@@ -887,7 +900,7 @@
 			text-align: center;
 		}
 		.synthese {
-			grid-template-columns: repeat(2, 1fr);
+			grid-template-columns: repeat(3, 1fr);
 		}
 		.mention-editeur img {
 			height: 0.85rem;
