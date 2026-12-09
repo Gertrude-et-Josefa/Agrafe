@@ -11,20 +11,27 @@ declare
   v_user      uuid;
   v_n         int;
 begin
-  -- Recherche par nom du client ou de l'une de ses entreprises
-  select count(distinct c.id), min(c.id::text)::uuid into v_n, v_balmigere
-    from public.clients c
-    left join public.entreprises e on e.client_id = c.id and e.deleted_at is null
-   where c.deleted_at is null and (c.nom ilike '%balmig%' or e.nom ilike '%balmig%');
-  if v_n <> 1 then raise exception 'Client Balmigère introuvable ou en double (% trouvé)', v_n; end if;
-  select espace_id into v_espace from public.clients where id = v_balmigere;
-
+  -- Jacky Jacob d'abord : il fixe l'espace de travail
   select count(distinct c.id), min(c.id::text)::uuid into v_n, v_jacky
     from public.clients c
     left join public.entreprises e on e.client_id = c.id and e.deleted_at is null
-   where c.deleted_at is null and c.espace_id = v_espace
-     and (c.nom ilike '%jacky%' or c.nom ilike '%jacob%' or e.nom ilike '%jacky%' or e.nom ilike '%jacob%');
+   where c.deleted_at is null
+     and (c.nom ilike '%jacky%jacob%' or e.nom ilike '%jacky%jacob%');
   if v_n <> 1 then raise exception 'Client Jacky Jacob introuvable ou en double (% trouvé)', v_n; end if;
+  select espace_id into v_espace from public.clients where id = v_jacky;
+
+  -- Balmigère dans le même espace ; s'il y a plusieurs fiches, celle qui a le plus de temps
+  select c.id into v_balmigere
+    from public.clients c
+   where c.deleted_at is null and c.espace_id = v_espace
+     and (c.nom ilike '%balmig%' or exists (
+           select 1 from public.entreprises e
+            where e.client_id = c.id and e.deleted_at is null and e.nom ilike '%balmig%'))
+   order by (select count(*) from public.temps t where t.client_id = c.id and t.deleted_at is null) desc,
+            (c.archived_at is null) desc, c.created_at
+   limit 1;
+  if v_balmigere is null then raise exception 'Client Balmigère introuvable dans l''espace de Jacky Jacob'; end if;
+  raise notice 'Balmigère : fiche %', v_balmigere;
 
   select user_id into v_user from public.membres where espace_id = v_espace;
   get diagnostics v_n = row_count;
