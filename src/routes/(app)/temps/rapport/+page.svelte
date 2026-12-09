@@ -425,7 +425,7 @@
 		<thead>
 			<tr>
 				<th scope="col">Client</th>
-				{#if parClient.length > 1}<th scope="col">Heures</th>{/if}
+				{#if parClient.length > 1 || (!clientId && !entrepriseId)}<th scope="col">Heures</th>{/if}
 				{#if avecDeplacements}<th scope="col" class="no-print">Déplacements</th>{/if}
 				<th scope="col">Étiquettes</th>
 				{#if avecTaux}<th scope="col" class="no-print">Montant estimé</th>{/if}
@@ -435,7 +435,7 @@
 			{#each parClient as l (l.cle)}
 				<tr>
 					<td>{l.nom}</td>
-					{#if parClient.length > 1}<td class="nombre">{hm(l.minutes)} <span class="decimal">{decimales(l.minutes)} h</span></td>{/if}
+					{#if parClient.length > 1 || (!clientId && !entrepriseId)}<td class="nombre">{hm(l.minutes)} <span class="decimal">{decimales(l.minutes)} h</span></td>{/if}
 					{#if avecDeplacements}
 						<td class="nombre no-print">
 							{#if l.deplacements}{l.deplacements} × {l.distance.toLocaleString('fr-FR')} km = {(l.deplacements * l.distance).toLocaleString('fr-FR')} km{/if}
