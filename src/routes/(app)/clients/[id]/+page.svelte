@@ -71,7 +71,9 @@
 	// --- Client : champs de base (colonnes de la table clients) ---
 	const CHAMPS_CLIENT = [
 		{ id: 'telephone', nom: 'Téléphone', type: 'telephone' },
-		{ id: 'email', nom: 'E-mail', type: 'email' },
+		{ id: 'email', nom: 'E-mail', type: 'email' }
+	];
+	const CHAMPS_RELATION = [
 		{ id: 'date_debut', nom: 'Début de la mission', type: 'date' },
 		{ id: 'taux_horaire', nom: 'Taux horaire (€), si différent', type: 'nombre' }
 	];
@@ -229,7 +231,7 @@
 	{#if onglet === 'coordonnees'}
 		<div class="grille">
 			<section class="carte">
-				<h2>Client</h2>
+				<h2>Coordonnées</h2>
 				<ChampFiche champ={{ id: 'nom', nom: 'Nom', type: 'texte' }} valeur={client.nom} onsave={(v) => v && majClient('nom', v)} />
 				<div class="deux">
 					{#each CHAMPS_CLIENT as c (c.id)}
@@ -248,9 +250,9 @@
 						{/if}
 					{/each}
 				{/if}
-				<ChampFiche champ={{ id: 'note', nom: 'Note', type: 'texte_long' }} valeur={client.note} onsave={(v) => majClient('note', v)} />
 			</section>
 
+			<div class="colonne">
 			<section class="carte">
 				<h2>Entreprises</h2>
 				<ul class="entreprises">
@@ -272,6 +274,17 @@
 				</ul>
 				<button type="button" class="bouton secondaire" onclick={() => (onglet = 'nouvelle')}>+ Nouvelle entreprise</button>
 			</section>
+
+			<section class="carte">
+				<h2>Relation</h2>
+				<div class="deux">
+					{#each CHAMPS_RELATION as c (c.id)}
+						<ChampFiche champ={c} valeur={client[c.id]} onsave={(v) => majClient(c.id, v)} />
+					{/each}
+				</div>
+				<ChampFiche champ={{ id: 'note', nom: 'Note', type: 'texte_long' }} valeur={client.note} onsave={(v) => majClient('note', v)} />
+			</section>
+			</div>
 		</div>
 
 		<div class="actions-bas">
@@ -464,6 +477,12 @@
 		display: flex;
 		flex-direction: column;
 		gap: 0.9rem;
+		min-width: 0;
+	}
+	.colonne {
+		display: flex;
+		flex-direction: column;
+		gap: 1rem;
 		min-width: 0;
 	}
 	.carte.etroite {

@@ -3,7 +3,8 @@
 -- Fiches types (modèles de fiche entreprise et fiche client), rubriques,
 -- champs personnalisés et leurs choix, valeurs ; contacts (salariés d'une
 -- entreprise ou contacts du réseau), organismes et liens.
--- Migration additive : aucune table existante n'est supprimée ni vidée,
+-- Migration additive et rejouable (on peut l'exécuter deux fois sans dégât) :
+-- aucune table existante n'est supprimée ni vidée,
 -- la gestion des temps n'est pas touchée.
 -- =====================================================================
 
@@ -32,7 +33,7 @@ update public.entreprises e
 -- ---------------------------------------------------------------------
 -- 2. Fiches types, rubriques, champs, choix
 -- ---------------------------------------------------------------------
-create table public.fiches_types (
+create table if not exists public.fiches_types (
   id          uuid primary key default gen_random_uuid(),
   espace_id   uuid not null references public.espaces (id) on delete cascade,
   cible       text not null check (cible in ('client', 'entreprise')),
@@ -45,14 +46,15 @@ create table public.fiches_types (
   archived_at timestamptz,
   deleted_at  timestamptz
 );
-create index fiches_types_par_espace on public.fiches_types (espace_id) where deleted_at is null;
-create unique index fiches_types_un_defaut on public.fiches_types (espace_id, cible)
+alter table public.fiches_types add column if not exists origine text;
+create index if not exists fiches_types_par_espace on public.fiches_types (espace_id) where deleted_at is null;
+create unique index if not exists fiches_types_un_defaut on public.fiches_types (espace_id, cible)
   where par_defaut and deleted_at is null;
 
 alter table public.entreprises
   add column if not exists fiche_type_id uuid references public.fiches_types (id) on delete set null;
 
-create table public.rubriques (
+create table if not exists public.rubriques (
   id             uuid primary key default gen_random_uuid(),
   espace_id      uuid not null references public.espaces (id) on delete cascade,
   fiche_type_id  uuid not null references public.fiches_types (id) on delete cascade,
@@ -62,11 +64,11 @@ create table public.rubriques (
   updated_at     timestamptz not null default now(),
   deleted_at     timestamptz
 );
-create index rubriques_par_fiche on public.rubriques (fiche_type_id) where deleted_at is null;
+create index if not exists rubriques_par_fiche on public.rubriques (fiche_type_id) where deleted_at is null;
 
 -- cle : le champ est rangé dans une colonne de l'entreprise (adresse, distance…)
 -- au lieu de la table des valeurs, pour rester utilisable par le reste de l'application
-create table public.champs (
+create table if not exists public.champs (
   id              uuid primary key default gen_random_uuid(),
   espace_id       uuid not null references public.espaces (id) on delete cascade,
   rubrique_id     uuid not null references public.rubriques (id) on delete cascade,
@@ -82,9 +84,9 @@ create table public.champs (
   archived_at     timestamptz,
   deleted_at      timestamptz
 );
-create index champs_par_rubrique on public.champs (rubrique_id) where deleted_at is null;
+create index if not exists champs_par_rubrique on public.champs (rubrique_id) where deleted_at is null;
 
-create table public.options_champs (
+create table if not exists public.options_champs (
   id          uuid primary key default gen_random_uuid(),
   espace_id   uuid not null references public.espaces (id) on delete cascade,
   champ_id    uuid not null references public.champs (id) on delete cascade,
@@ -95,11 +97,11 @@ create table public.options_champs (
   archived_at timestamptz,
   deleted_at  timestamptz
 );
-create index options_par_champ on public.options_champs (champ_id) where deleted_at is null;
+create index if not exists options_par_champ on public.options_champs (champ_id) where deleted_at is null;
 
 -- Valeur d'un champ pour une fiche (cible_id = id du client ou de l'entreprise).
 -- Liste : l'id du choix (texte) ; choix multiples : tableau d'ids ; sinon le texte saisi.
-create table public.valeurs_champs (
+create table if not exists public.valeurs_champs (
   champ_id    uuid not null references public.champs (id) on delete cascade,
   cible_id    uuid not null,
   espace_id   uuid not null references public.espaces (id) on delete cascade,
@@ -107,12 +109,12 @@ create table public.valeurs_champs (
   updated_at  timestamptz not null default now(),
   primary key (champ_id, cible_id)
 );
-create index valeurs_par_cible on public.valeurs_champs (cible_id);
+create index if not exists valeurs_par_cible on public.valeurs_champs (cible_id);
 
 -- ---------------------------------------------------------------------
 -- 3. Contacts, organismes, liens
 -- ---------------------------------------------------------------------
-create table public.organismes (
+create table if not exists public.organismes (
   id          uuid primary key default gen_random_uuid(),
   espace_id   uuid not null references public.espaces (id) on delete cascade,
   nom         text not null check (length(trim(nom)) > 0),
@@ -126,10 +128,10 @@ create table public.organismes (
   archived_at timestamptz,
   deleted_at  timestamptz
 );
-create index organismes_par_espace on public.organismes (espace_id) where deleted_at is null;
+create index if not exists organismes_par_espace on public.organismes (espace_id) where deleted_at is null;
 
 -- reseau = contact du réseau (partenaire) ; sinon salarié d'une ou plusieurs entreprises
-create table public.contacts (
+create table if not exists public.contacts (
   id           uuid primary key default gen_random_uuid(),
   espace_id    uuid not null references public.espaces (id) on delete cascade,
   prenom       text,
@@ -145,9 +147,9 @@ create table public.contacts (
   archived_at  timestamptz,
   deleted_at   timestamptz
 );
-create index contacts_par_espace on public.contacts (espace_id) where deleted_at is null;
+create index if not exists contacts_par_espace on public.contacts (espace_id) where deleted_at is null;
 
-create table public.contacts_entreprises (
+create table if not exists public.contacts_entreprises (
   contact_id    uuid not null references public.contacts (id) on delete cascade,
   entreprise_id uuid not null references public.entreprises (id) on delete cascade,
   espace_id     uuid not null references public.espaces (id) on delete cascade,
@@ -156,7 +158,7 @@ create table public.contacts_entreprises (
   primary key (contact_id, entreprise_id)
 );
 
-create table public.contacts_clients (
+create table if not exists public.contacts_clients (
   contact_id  uuid not null references public.contacts (id) on delete cascade,
   client_id   uuid not null references public.clients (id) on delete cascade,
   espace_id   uuid not null references public.espaces (id) on delete cascade,
@@ -235,6 +237,7 @@ begin
   return new;
 end;
 $$;
+drop trigger if exists fiche_type on public.entreprises;
 create trigger fiche_type before insert or update of fiche_type_id on public.entreprises
   for each row execute function public.verifier_fiche_type_entreprise();
 
@@ -243,22 +246,29 @@ declare
   t text;
 begin
   foreach t in array array['rubriques', 'champs', 'options_champs', 'valeurs_champs', 'contacts', 'contacts_entreprises', 'contacts_clients'] loop
+    execute format('drop trigger if exists coherence on public.%I', t);
     execute format('create trigger coherence before insert or update on public.%I for each row execute function public.verifier_coherence_fiches()', t);
   end loop;
   foreach t in array array['fiches_types', 'rubriques', 'champs', 'options_champs', 'organismes', 'contacts'] loop
+    execute format('drop trigger if exists maj_updated_at on public.%I', t);
     execute format('create trigger maj_updated_at before update on public.%I for each row execute function public.maj_updated_at()', t);
   end loop;
   foreach t in array array['fiches_types', 'rubriques', 'champs', 'options_champs', 'valeurs_champs', 'organismes', 'contacts', 'contacts_entreprises', 'contacts_clients'] loop
+    execute format('drop trigger if exists journal_%s on public.%I', t, t);
     execute format('create trigger journal_%s after insert or update or delete on public.%I for each row execute function public.journaliser()', t, t);
     execute format('alter table public.%I enable row level security', t);
+    execute format('drop policy if exists lecture on public.%I', t);
     execute format('create policy lecture on public.%I for select to authenticated using (public.est_membre(espace_id))', t);
+    execute format('drop policy if exists ajout on public.%I', t);
     execute format('create policy ajout on public.%I for insert to authenticated with check (public.est_membre(espace_id))', t);
+    execute format('drop policy if exists modif on public.%I', t);
     execute format('create policy modif on public.%I for update to authenticated using (public.est_membre(espace_id)) with check (public.est_membre(espace_id))', t);
     execute format('grant select, insert, update on public.%I to authenticated', t);
     execute format('revoke all on public.%I from anon', t);
   end loop;
   -- Les liens se défont (retirer un contact d'une entreprise) : effacement permis, journalisé
   foreach t in array array['contacts_entreprises', 'contacts_clients'] loop
+    execute format('drop policy if exists retrait on public.%I', t);
     execute format('create policy retrait on public.%I for delete to authenticated using (public.est_membre(espace_id))', t);
     execute format('grant delete on public.%I to authenticated', t);
   end loop;
@@ -568,3 +578,7 @@ alter table public.espaces
   add column if not exists email      text,
   add column if not exists site_web   text,
   add column if not exists modules    text[] not null default '{}';
+
+-- Fiche Viticole créée par une première version de cette migration : rattachée au pack
+update public.fiches_types set origine = 'viticole'
+ where cible = 'entreprise' and nom = 'Viticole' and origine is null;
