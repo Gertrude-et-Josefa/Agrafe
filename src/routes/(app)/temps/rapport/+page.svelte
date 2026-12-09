@@ -172,8 +172,6 @@
 	let totalMinutes = $derived(totalArrondi(temps));
 	let totalFacturable = $derived(totalArrondi(temps.filter((t) => t.facturable)));
 	let totalFacture = $derived(totalArrondi(temps.filter((t) => t.facturable && t.facture)));
-	let totalPaye = $derived(totalArrondi(temps.filter((t) => t.facturable && t.paye)));
-	let totalAFacturer = $derived(totalArrondi(temps.filter((t) => t.facturable && !t.facture)));
 
 	/** Synthèse par client : heures, étiquettes, montant estimé */
 	/** Libellé d'un temps : « Entreprise - Client » quand l'entreprise est précisée @param {any} t */
@@ -221,12 +219,35 @@
 
 	let avecDeplacements = $derived(parClient.some((l) => l.deplacements > 0));
 
-	/** Montant estimé : heures facturables × taux du client (ou taux général) */
-	let montantEstime = $derived(
-		parClient.some((l) => l.taux) ? parClient.reduce((s, l) => s + (l.taux ? (l.facturables / 60) * l.taux : 0), 0) : null
-	);
-
 	let avecTaux = $derived(parClient.some((l) => l.taux));
+
+	/**
+	 * Montant d'une partie des temps : durée arrondie par client × taux du client (ou taux général).
+	 * @param {(t: any) => boolean} garder @returns {number | null}
+	 */
+	function montantDe(garder) {
+		if (!avecTaux) return null;
+		/** @type {Map<string, { sec: number, taux: number }>} */
+		const m = new Map();
+		for (const t of temps) {
+			if (!garder(t)) continue;
+			const cle = `${t.client_id ?? ''}|${nomAffiche(t)}`;
+			let ligne = m.get(cle);
+			if (!ligne) {
+				const c = ref.clients.find((x) => x.id === t.client_id);
+				ligne = { sec: 0, taux: Number(c?.taux_horaire ?? ref.reglages.taux_horaire ?? 0) };
+				m.set(cle, ligne);
+			}
+			ligne.sec += duree(t);
+		}
+		return [...m.values()].reduce((s, l) => s + (minutesArrondies(l.sec, pas) / 60) * l.taux, 0);
+	}
+	let montantFacturable = $derived(montantDe((t) => t.facturable));
+	let montantFacture = $derived(montantDe((t) => t.facturable && t.facture));
+	let montantPaye = $derived(montantDe((t) => t.facturable && t.paye));
+	let montantAFacturer = $derived(montantDe((t) => t.facturable && !t.facture));
+	/** @param {number | null} v */
+	const euros = (v) => (v === null ? '–' : v.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' }));
 
 	/** @param {Map<string, number>} m */
 	const listeEtiquettes = (m) =>
@@ -443,13 +464,16 @@
 {#if info}<p class="message succes no-print" role="status">{info}</p>{/if}
 
 <section class="synthese" aria-label="Synthèse">
-	<div><p class="titre">Total facturable</p><p class="valeur">{hm(totalFacturable)} <span class="decimal">{decimales(totalFacturable)} h</span></p></div>
 	<div>
-		<p class="titre">Déjà facturé</p><p class="valeur">{hm(totalFacture)} <span class="decimal">{decimales(totalFacture)} h</span></p>
-		<p class="sous-valeur">Dont payé {hm(totalPaye)} <span class="decimal">{decimales(totalPaye)} h</span></p>
+		<p class="titre">Heures facturables</p><p class="valeur">{hm(totalFacturable)} <span class="decimal">{decimales(totalFacturable)} h</span></p>
+		<p class="sous-valeur">Dont facturé {hm(totalFacture)} <span class="decimal">{decimales(totalFacture)} h</span></p>
 	</div>
-	<div><p class="titre">Reste à facturer</p><p class="valeur">{hm(totalAFacturer)} <span class="decimal">{decimales(totalAFacturer)} h</span></p></div>
-	<div class="no-print"><p class="titre">Montant estimé</p><p class="valeur">{montantEstime === null ? '–' : montantEstime.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })}</p></div>
+	<div class="no-print"><p class="titre">Total facturable</p><p class="valeur">{euros(montantFacturable)}</p></div>
+	<div class="no-print">
+		<p class="titre">Déjà facturé</p><p class="valeur">{euros(montantFacture)}</p>
+		<p class="sous-valeur">Dont payé {euros(montantPaye)}</p>
+	</div>
+	<div class="no-print"><p class="titre">Reste à facturer</p><p class="valeur">{euros(montantAFacturer)}</p></div>
 </section>
 
 {#if parClient.length > 0}
