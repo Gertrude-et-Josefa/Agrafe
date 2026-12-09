@@ -478,6 +478,7 @@
 </section>
 
 {#if parClient.length > 0}
+	<div class="defile">
 	<table class="par-client">
 		<caption>Par client</caption>
 		<thead>
@@ -505,6 +506,7 @@
 			{/each}
 		</tbody>
 	</table>
+	</div>
 {/if}
 
 {#if selection.size > 0}
@@ -533,6 +535,7 @@
 {:else if temps.length === 0}
 	<p class="doux">Aucun temps pour ces filtres.</p>
 {:else}
+	<div class="defile">
 	<table class="detail">
 		<caption>Détail des temps</caption>
 		<thead>
@@ -589,6 +592,7 @@
 			</tr>
 		</tfoot>
 	</table>
+	</div>
 {/if}
 
 <p class="mention-editeur">
@@ -698,6 +702,35 @@
 		display: flex;
 		align-items: center;
 		gap: 0.5rem;
+		min-width: 0;
+	}
+	.fleche {
+		font: inherit;
+		font-size: 1.1rem;
+		line-height: 1;
+		width: 2.4rem;
+		height: 2.4rem;
+		flex: none;
+		border-radius: 999px;
+		border: 1px solid var(--bord);
+		background: var(--carte);
+		color: var(--petrole);
+		cursor: pointer;
+	}
+	.fleche:hover {
+		border-color: var(--petrole);
+	}
+	/* Tableaux larges : ils défilent dans leur cadre sur petit écran, la page reste à sa largeur */
+	.defile {
+		position: relative;
+		overflow-x: auto;
+		-webkit-overflow-scrolling: touch;
+		max-width: 100%;
+	}
+	@media print {
+		.defile {
+			overflow: visible;
+		}
 	}
 	.dates label {
 		margin: 0;
@@ -710,26 +743,12 @@
 		padding: 0.45rem 0.6rem;
 	}
 	@media (max-width: 560px) {
-		.fleche {
-		font: inherit;
-		font-size: 1.1rem;
-		line-height: 1;
-		width: 2.4rem;
-		height: 2.4rem;
-		border-radius: 999px;
-		border: 1px solid var(--bord);
-		background: var(--carte);
-		color: var(--petrole);
-		cursor: pointer;
-	}
-	.fleche:hover {
-		border-color: var(--petrole);
-	}
-	.dates {
+		.dates {
 			width: 100%;
 		}
 		.dates input {
 			flex: 1;
+			min-width: 0;
 		}
 	}
 	.criteres {
