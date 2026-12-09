@@ -188,7 +188,7 @@
 					bind:value={saisieNote}
 					clientId={chrono.enCours.client_id}
 					etiquettes={chrono.etiquettes}
-					onclient={(id) => agir(() => modifier(changementClient(id)))}
+					onclient={(id, ent) => agir(() => modifier({ ...changementClient(id), ...(ent && ref.avecEntreprises ? { entreprise_id: ent } : {}) }))}
 					onprojet={(id) => agir(() => modifier({ projet_id: id }))}
 					onnouveauprojet={projetDepuisNote}
 					onnouveauclient={(nom) =>

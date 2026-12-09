@@ -1,6 +1,6 @@
 <script>
 	import { tick } from 'svelte';
-	import { ref, projetsDuClient, creerEtiquette, clientsActifs, etiquettesActives } from '#lib/referentiel.svelte.js';
+	import { ref, projetsDuClient, creerEtiquette, clientsActifs, etiquettesActives, entreprisesDuClient } from '#lib/referentiel.svelte.js';
 
 	/**
 	 * Champ de note avec raccourcis :
@@ -15,7 +15,7 @@
 	 *   placeholder?: string,
 	 *   clientId: string | null,
 	 *   etiquettes?: string[],
-	 *   onclient: (id: string) => void | Promise<void>,
+	 *   onclient: (id: string, entrepriseId?: string | null) => void | Promise<void>,
 	 *   onprojet: (id: string) => void | Promise<void>,
 	 *   onnouveauprojet: (nom: string) => void | Promise<void>,
  *   onnouveauclient?: (nom: string) => void | Promise<void>,
@@ -57,7 +57,7 @@
 		choix = 0;
 	}
 
-	/** @typedef {{ type: string, libelle: string, id?: string, nom?: string }} Proposition */
+	/** @typedef {{ type: string, libelle: string, id?: string, nom?: string, entreprise?: string | null }} Proposition */
 	/** @type {Proposition[]} */
 	let propositions = $derived.by(() => {
 		if (!jeton) return [];
@@ -65,9 +65,17 @@
 		const garde = (nom) => !q || sansAccent(nom).includes(q);
 		if (jeton.signe === '@') {
 			/** @type {Proposition[]} */
-			const liste = clientsActifs().filter((c) => garde(c.nom)).slice(0, 8).map((c) => ({ type: 'client', id: c.id, libelle: '@' + c.nom }));
+			// Un client est trouvé par son nom ou par le nom de l'une de ses entreprises (affichées entre parenthèses)
+			const liste = [];
+			for (const c of clientsActifs()) {
+				const entreprises = q ? entreprisesDuClient(c.id).filter((e) => garde(e.nom)) : [];
+				if (!garde(c.nom) && !entreprises.length) continue;
+				const parenthese = entreprises.length ? ` (${entreprises.map((e) => e.nom).join(', ')})` : '';
+				liste.push({ type: 'client', id: c.id, libelle: '@' + c.nom + parenthese, entreprise: entreprises.length === 1 ? entreprises[0].id : null });
+				if (liste.length === 8) break;
+			}
 			const nom = jeton.requete.trim();
-			if (onnouveauclient && nom && !ref.clients.some((c) => sansAccent(c.nom) === q)) {
+			if (onnouveauclient && nom && !ref.clients.some((c) => sansAccent(c.nom) === q) && !ref.entreprises.some((e) => sansAccent(e.nom) === q)) {
 				liste.push({ type: 'nouveauclient', nom, libelle: `Créer le client @${nom}` });
 			}
 			return liste;
@@ -115,7 +123,7 @@
 		const curseur = Math.min(debut, reste.length);
 		value = reste.trimStart();
 		jeton = null;
-		if (p.type === 'client') await onclient(p.id);
+		if (p.type === 'client') await onclient(p.id, p.entreprise ?? null);
 		else if (p.type === 'projet') await onprojet(p.id);
 		else if (p.type === 'nouveau') await onnouveauprojet(p.nom);
 		else if (p.type === 'nouveauclient') await onnouveauclient?.(p.nom);

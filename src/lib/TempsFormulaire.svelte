@@ -195,11 +195,12 @@
 				bind:value={note}
 				{clientId}
 				{etiquettes}
-				onclient={(id) => {
+				onclient={(id, ent) => {
 					if (id !== clientId) {
 						projetId = '';
 						entrepriseId = entrepriseParDefaut(id) ?? '';
 					}
+					if (ent) entrepriseId = ent;
 					clientId = id;
 				}}
 				onprojet={(id) => {

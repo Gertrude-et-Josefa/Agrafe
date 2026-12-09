@@ -4,7 +4,7 @@
 	import { espaces } from '#lib/espace.svelte.js';
 	import { ref, nomClient, nomProjet } from '#lib/referentiel.svelte.js';
 	import { chrono } from '#lib/chrono.svelte.js';
-	import { secondes, minutesArrondies, hm, heure, jour, joursOuvres } from '#lib/duree.js';
+	import { secondes, minutesArrondies, hm, hms, heure, jour, joursOuvres } from '#lib/duree.js';
 	import { messageErreur } from '#lib/erreurs.js';
 	import ChronoBarre from '#lib/ChronoBarre.svelte';
 	import TempsFormulaire from '#lib/TempsFormulaire.svelte';
@@ -196,7 +196,7 @@
 						{#if nomsEtiquettes(t)}<span class="etiq">{nomsEtiquettes(t)}</span>{/if}
 					</span>
 					<span class="duree">
-						{hm(minutesArrondies(secondes(t.debut, t.fin), pas))}
+						{hms(secondes(t.debut, t.fin))}
 						{#if libelleStatut(t) !== 'À facturer'}<small>{libelleStatut(t).toLowerCase()}</small>{/if}
 					</span>
 					</span>
