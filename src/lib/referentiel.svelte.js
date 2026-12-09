@@ -28,10 +28,12 @@ export async function chargerReferentiel(espaceId) {
 	]);
 	for (const res of [c, p, e, r]) if (res.error) throw res.error;
 	// Avant la migration 6, la table n'existe pas encore : liste vide
-	ref.entreprises = en.error ? [] : (en.data ?? []);
+	// Les entreprises et projets d'un client supprimé ne sont plus proposés
+	const clientsConnus = new Set((c.data ?? []).map((x) => x.id));
+	ref.entreprises = en.error ? [] : (en.data ?? []).filter((x) => clientsConnus.has(x.client_id));
 	ref.avecEntreprises = !en.error;
 	ref.clients = c.data ?? [];
-	ref.projets = p.data ?? [];
+	ref.projets = (p.data ?? []).filter((x) => (c.data ?? []).some((cl) => cl.id === x.client_id));
 	ref.etiquettes = e.data ?? [];
 	ref.reglages = r.data ?? { arrondi_minutes: 15, objectif_jour_minutes: 180, taux_horaire: null };
 	ref.espaceId = espaceId;

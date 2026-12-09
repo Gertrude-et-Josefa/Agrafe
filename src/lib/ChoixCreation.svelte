@@ -10,13 +10,13 @@
 	 *   value: string,
 	 *   options: { id: string, libelle: string, detail?: string }[],
 	 *   vide?: string,
-	 *   nouveau: string,
+	 *   nouveau?: string,
 	 *   disabled?: boolean,
-	 *   oncreer: (nom: string) => Promise<string>,
+	 *   oncreer?: (nom: string) => Promise<string>,
 	 *   onchoix?: (id: string) => void
 	 * }}
 	 */
-	let { id, value = $bindable(''), options, vide = 'Aucun', nouveau, disabled = false, oncreer, onchoix = undefined } = $props();
+	let { id, value = $bindable(''), options, vide = 'Aucun', nouveau = '', disabled = false, oncreer = undefined, onchoix = undefined } = $props();
 
 	let ouvert = $state(false);
 	let recherche = $state('');
@@ -38,7 +38,7 @@
 		const l = [];
 		if (!q) l.push({ type: 'vide', libelle: vide });
 		for (const o of trouvees) l.push({ type: 'option', id: o.id, libelle: o.libelle, detail: o.detail });
-		l.push({ type: 'creer', libelle: q ? `+ Créer « ${recherche.trim()} »` : `+ ${nouveau}…` });
+		if (oncreer) l.push({ type: 'creer', libelle: q ? `+ Créer « ${recherche.trim()} »` : `+ ${nouveau}…` });
 		return l;
 	});
 
@@ -56,7 +56,7 @@
 	async function valider(l) {
 		if (l.type === 'creer') {
 			const nom = recherche.trim();
-			if (!nom) {
+			if (!nom || !oncreer) {
 				champ?.focus();
 				erreur = '';
 				return;

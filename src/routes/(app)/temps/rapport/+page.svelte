@@ -1,6 +1,7 @@
 <script>
 	import Chargement from '#lib/Chargement.svelte';
 	import StatutTemps from '#lib/StatutTemps.svelte';
+	import ChoixCreation from '#lib/ChoixCreation.svelte';
 	import TempsFormulaire from '#lib/TempsFormulaire.svelte';
 
 	const MENTION = 'Application Agrafe créée et éditée par Gertrude & Josefa';
@@ -148,7 +149,7 @@
 	let entreprisesFiltre = $derived(
 		ref.entreprises
 			.filter((e) => !clientId || e.client_id === clientId)
-			.map((e) => ({ id: e.id, libelle: clientId ? e.nom : `${e.nom} (${nomClient(e.client_id)})` }))
+			.map((e) => ({ id: e.id, libelle: e.nom }))
 			.sort((a, b) => a.libelle.localeCompare(b.libelle))
 	);
 
@@ -343,18 +344,18 @@
 	<div class="criteres">
 	<div>
 		<label for="f-client">Client</label>
-		<select id="f-client" bind:value={clientId} onchange={() => ((projetId = ''), (entrepriseId = ''))}>
-			<option value="">Tous</option>
-			{#each ref.clients as c (c.id)}<option value={c.id}>{c.nom}</option>{/each}
-		</select>
+		<ChoixCreation
+			id="f-client"
+			bind:value={clientId}
+			vide="Tous"
+			options={ref.clients.map((c) => ({ id: c.id, libelle: c.nom, detail: ref.entreprises.filter((e) => e.client_id === c.id).map((e) => e.nom).join(', ') }))}
+			onchoix={() => ((projetId = ''), (entrepriseId = ''))}
+		/>
 	</div>
 	{#if ref.entreprises.length}
 		<div>
 			<label for="f-entreprise">Entreprise</label>
-			<select id="f-entreprise" bind:value={entrepriseId}>
-				<option value="">Toutes</option>
-				{#each entreprisesFiltre as e (e.id)}<option value={e.id}>{e.libelle}</option>{/each}
-			</select>
+			<ChoixCreation id="f-entreprise" bind:value={entrepriseId} vide="Toutes" options={entreprisesFiltre} />
 		</div>
 	{/if}
 	<div>
