@@ -45,8 +45,25 @@
 			demarrage = false;
 		}
 	}
+	// Raccourci (widget, icône) : si un chrono tourne déjà, on l'affiche simplement, sans en démarrer un autre
+	async function ouvrirDepuisRaccourci() {
+		if (demarrage || !espaces.actifId) return;
+		demarrage = true;
+		try {
+			await chargerChrono(espaces.actifId);
+		} catch {
+			// on tente quand même
+		}
+		demarrage = false;
+		if (chrono.enCours || chrono.pause) {
+			await goto('/temps', { replaceState: true });
+			chrono.saisie = !!chrono.enCours;
+		} else {
+			await demarrerSuivi();
+		}
+	}
 	$effect(() => {
-		if (pret && espaces.actifId && page.url.searchParams.has('chrono')) demarrerSuivi();
+		if (pret && espaces.actifId && page.url.searchParams.has('chrono')) ouvrirDepuisRaccourci();
 	});
 
 	// Le message « chrono précédent arrêté » disparaît après 8 secondes
