@@ -1,0 +1,67 @@
+# Sauvegarde de la base Agrafe, chaque nuit (et à la demande).
+# Le fichier est chiffré avant d'être déposé : le dépôt est public, la sauvegarde ne doit être lisible qu'avec la phrase secrète.
+# Secrets à créer dans GitHub (Settings > Secrets and variables > Actions) :
+#   SUPABASE_DB_URL     chaîne de connexion « Session pooler » de Supabase, mot de passe compris
+#   SAUVEGARDE_PHRASE   phrase secrète de chiffrement, gardée aussi dans un gestionnaire de mots de passe
+name: Sauvegarde de la base
+
+on:
+  schedule:
+    - cron: '37 1 * * *' # 02:37 à Paris en hiver, 03:37 en été
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sauvegarde:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Vérifier les secrets
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          SAUVEGARDE_PHRASE: ${{ secrets.SAUVEGARDE_PHRASE }}
+        run: |
+          test -n "$SUPABASE_DB_URL" || { echo "Secret SUPABASE_DB_URL manquant"; exit 1; }
+          test -n "$SAUVEGARDE_PHRASE" || { echo "Secret SAUVEGARDE_PHRASE manquant"; exit 1; }
+
+      - name: Installer le client PostgreSQL 17
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq postgresql-client-17
+
+      - name: Exporter la base
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          NOM="agrafe-$(date -u +%Y-%m-%d-%H%M)"
+          echo "NOM=$NOM" >> "$GITHUB_ENV"
+          /usr/lib/postgresql/17/bin/pg_dump "$SUPABASE_DB_URL" \
+            --format=custom --no-owner --no-privileges \
+            --schema=public --schema=auth \
+            --file="$NOM.dump"
+          # Contrôle : le fichier se relit et contient bien les tables principales
+          /usr/lib/postgresql/17/bin/pg_restore --list "$NOM.dump" > contenu.txt
+          for t in espaces membres clients temps entreprises journal; do
+            grep -q "TABLE DATA public $t " contenu.txt || { echo "Table $t absente de la sauvegarde"; exit 1; }
+          done
+          echo "Sauvegarde : $(du -h "$NOM.dump" | cut -f1), $(grep -c 'TABLE DATA' contenu.txt) tables"
+
+      - name: Chiffrer
+        env:
+          SAUVEGARDE_PHRASE: ${{ secrets.SAUVEGARDE_PHRASE }}
+        run: |
+          gpg --batch --yes --pinentry-mode loopback --passphrase "$SAUVEGARDE_PHRASE" \
+            --symmetric --cipher-algo AES256 --output "$NOM.dump.gpg" "$NOM.dump"
+          shred -u "$NOM.dump" contenu.txt
+
+      - name: Déposer la sauvegarde (gardée 30 jours)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.NOM }}
+          path: ${{ env.NOM }}.dump.gpg
+          retention-days: 30
+          if-no-files-found: error
