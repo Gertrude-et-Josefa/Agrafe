@@ -8,6 +8,8 @@
 	import { supabase } from '#lib/supabase.js';
 	import { espaces, espaceActif } from '#lib/espace.svelte.js';
 	import { ref, nomClient, nomProjet, projetsDuClient, nomEntreprise, nomAffiche } from '#lib/referentiel.svelte.js';
+	import { fabriquerPdf, remettre, sansImpression } from '#lib/pdfRapport.js';
+	import { libelleStatut } from '#lib/statut.js';
 	import { secondes, minutesArrondies, hm, hms, heure, jour, decimales, versChampJour } from '#lib/duree.js';
 	import { messageErreur } from '#lib/erreurs.js';
 
@@ -365,9 +367,60 @@
 		URL.revokeObjectURL(a.href);
 	}
 
-	function exporterPDF() {
-		// Le navigateur propose « Enregistrer au format PDF » ; la mise en page d'impression masque les menus
-		window.print();
+	let pdfEnCours = $state(false);
+	async function exporterPDF() {
+		// Ordinateur et Android : le navigateur propose « Enregistrer au format PDF » (mise en page d'impression).
+		// iPhone et iPad : pas d'impression dans l'appli installée, le PDF est fabriqué ici puis partagé.
+		if (!sansImpression()) {
+			window.print();
+			return;
+		}
+		pdfEnCours = true;
+		erreur = '';
+		try {
+			const avecHeuresClient = parClient.length > 1 || (!clientId && !entrepriseId);
+			const dateFr = (/** @type {string} */ d) => new Date(`${d}T00:00:00`).toLocaleDateString('fr-FR');
+			const entetes = ['Date', 'Horaires', ...(libellesVaries ? ['Client'] : []), 'Projet', 'Description', 'Durée', ...(statutsVaries ? ['Statut'] : [])];
+			const fichier = await fabriquerPdf({
+				emetteur: espaceActif()?.nom ?? '',
+				titre: 'Relevé de temps',
+				sousTitre: `${titreClient}${projetId ? ` · #${nomProjet(projetId)}` : ''}`,
+				periode: `Du ${dateFr(du)} au ${dateFr(au)}`,
+				heures: [
+					['Réalisé', hm(totalMinutes)],
+					['Facturable', hm(totalFacturable)]
+				],
+				parClient: parClient.length
+					? {
+							entetes: ['Client', ...(avecHeuresClient ? ['Heures'] : []), 'Étiquettes'],
+							lignes: parClient.map((l) => [l.nom, ...(avecHeuresClient ? [`${hm(l.minutes)}  (${decimales(l.minutes)} h)`] : []), listeEtiquettes(l.etiquettes)])
+						}
+					: null,
+				detail: {
+					entetes,
+					colonneDuree: entetes.indexOf('Durée'),
+					total: `${hm(totalMinutes)}  (${decimales(totalMinutes)} h)`,
+					lignes: temps.map((t) => {
+						const etiq = etiquettesDe(t).map((e) => e.nom).join(', ');
+						return [
+							jour(t.debut),
+							`${heure(t.debut)}–${heure(t.fin)}`,
+							...(libellesVaries ? [nomAffiche(t)] : []),
+							nomProjet(t.projet_id) ? `#${nomProjet(t.projet_id)}` : '',
+							[t.note ?? '', etiq].filter(Boolean).join('\n'),
+							hms(duree(t)),
+							...(statutsVaries ? [libelleStatut(t)] : [])
+						];
+					})
+				},
+				nomFichier: `Releve-temps-${(titreClient || 'tous').replace(/[^\p{L}\p{N}]+/gu, '-')}-${du}-${au}.pdf`
+			});
+			await remettre(fichier);
+		} catch (e) {
+			erreur = 'Le PDF n\'a pas pu être créé.';
+		} finally {
+			pdfEnCours = false;
+		}
 	}
 
 	let titreClient = $derived.by(() => {
@@ -389,7 +442,7 @@
 	<h1>Rapport</h1>
 	<div class="exports">
 		<button class="bouton secondaire" onclick={exporterCSV} disabled={!temps.length}>Exporter en Excel</button>
-		<button class="bouton" onclick={exporterPDF} disabled={!temps.length}>Exporter en PDF</button>
+		<button class="bouton" onclick={exporterPDF} disabled={!temps.length || pdfEnCours}>{pdfEnCours ? 'PDF…' : 'Exporter en PDF'}</button>
 	</div>
 </div>
 
