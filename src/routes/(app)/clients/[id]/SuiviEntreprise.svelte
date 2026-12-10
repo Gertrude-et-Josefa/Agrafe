@@ -62,6 +62,23 @@
 		agir(() => modifierSuivi(e, { deleted_at: new Date().toISOString() }));
 	}
 
+	// Modification d'une note déposée
+	/** @type {string | null} */
+	let enEdition = $state(null);
+	let texteEdition = $state('');
+	/** @param {any} e */
+	function editer(e) {
+		enEdition = e.id;
+		texteEdition = e.texte ?? '';
+	}
+	/** @param {any} e */
+	async function validerEdition(e) {
+		const t = texteEdition.trim();
+		if (!t) return;
+		await agir(() => modifierSuivi(e, { texte: t }));
+		enEdition = null;
+	}
+
 	/** @param {() => Promise<any>} action */
 	async function agir(action) {
 		erreur = '';
@@ -77,6 +94,24 @@
 	<button type="button" class="icone" aria-label={e.type === 'message' ? 'Supprimer le message' : 'Supprimer la note'} title="Supprimer" onclick={() => supprimer(e)}>
 		<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>
 	</button>
+{/snippet}
+
+{#snippet stylo(/** @type {any} */ e)}
+	<button type="button" class="icone" aria-label="Modifier la note" title="Modifier" onclick={() => editer(e)}>
+		<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>
+	</button>
+{/snippet}
+
+{#snippet edition(/** @type {any} */ e)}
+	<form class="edition" onsubmit={(ev) => (ev.preventDefault(), validerEdition(e))}>
+		<label for="ed-{e.id}" class="visuellement-cache">Texte de la note</label>
+		<!-- svelte-ignore a11y_autofocus -->
+		<textarea id="ed-{e.id}" rows="3" bind:value={texteEdition} autofocus onkeydown={(ev) => ev.key === 'Escape' && (enEdition = null)}></textarea>
+		<div class="edition-boutons">
+			<button type="button" class="lien" onclick={() => (enEdition = null)}>Annuler</button>
+			<button type="submit" class="bouton" disabled={!texteEdition.trim()}>Enregistrer</button>
+		</div>
+	</form>
 {/snippet}
 
 {#snippet pj(/** @type {any} */ e)}
@@ -119,13 +154,18 @@
 						<ul class="cases">
 							{#each it.notes as n (n.id)}
 								<li class:sans-case={!n.a_cocher}>
-									{#if n.a_cocher}
+									{#if enEdition === n.id}
+										{@render edition(n)}
+									{:else if n.a_cocher}
 										<input type="checkbox" checked={n.coche} aria-label="Fait : {n.texte}" onchange={(ev) => agir(() => cocher(n, /** @type {HTMLInputElement} */ (ev.currentTarget).checked))} />
 										<span class:barre={n.coche}>{n.texte}</span>
 									{:else}
 										<span class="texte-note">{n.texte}{#if n.type === 'message'} <small>· message</small>{/if} <small>· {quand(n)}</small>{@render pj(n)}</span>
 									{/if}
-									{@render poubelle(n)}
+									{#if enEdition !== n.id}
+										{@render stylo(n)}
+										{@render poubelle(n)}
+									{/if}
 								</li>
 							{/each}
 						</ul>
@@ -154,12 +194,17 @@
 				{:else}
 					<li class="note">
 						<span class="date">{quand(it.e)}</span>
-						<span class="texte">
-							{it.e.texte}
-							{#if auteur(it.e) && auteur(it.e) !== 'Moi'}<small> · {auteur(it.e)}</small>{/if}
-							{@render pj(it.e)}
-						</span>
-						{@render poubelle(it.e)}
+						{#if enEdition === it.e.id}
+							{@render edition(it.e)}
+						{:else}
+							<span class="texte">
+								{it.e.texte}
+								{#if auteur(it.e) && auteur(it.e) !== 'Moi'}<small> · {auteur(it.e)}</small>{/if}
+								{@render pj(it.e)}
+							</span>
+							{@render stylo(it.e)}
+							{@render poubelle(it.e)}
+						{/if}
 					</li>
 				{/if}
 			{/each}
@@ -225,6 +270,22 @@
 		margin-top: 0.2rem;
 	}
 	.cases span,
+	.edition {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 0.4rem;
+	}
+	.edition textarea {
+		width: 100%;
+	}
+	.edition-boutons {
+		display: flex;
+		justify-content: flex-end;
+		align-items: center;
+		gap: 0.75rem;
+	}
 	.texte-note {
 		flex: 1;
 		min-width: 0;
