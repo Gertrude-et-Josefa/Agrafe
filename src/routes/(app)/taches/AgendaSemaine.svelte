@@ -269,8 +269,17 @@
 		background: var(--carte);
 		padding: 0.5rem 0.55rem 0.4rem;
 	}
+	/* Choses à faire : leur propre couleur, pour les distinguer des tâches */
 	.groupe.chose {
-		border-style: dashed;
+		background: color-mix(in srgb, var(--client-6) 16%, var(--carte));
+		border-color: color-mix(in srgb, var(--client-6) 60%, var(--carte));
+	}
+	.groupe.chose .genre {
+		color: color-mix(in srgb, var(--client-6) 55%, var(--petrole));
+	}
+	.groupe.chose .ligne.faite .pastille {
+		background: var(--client-6);
+		border-color: var(--client-6);
 	}
 	.groupe-titre {
 		margin: 0 0 0.3rem;

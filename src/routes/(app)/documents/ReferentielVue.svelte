@@ -39,6 +39,7 @@
 		['appellation', 'Appellation'],
 		['libelle', 'Libellé'],
 		['couleur', 'Couleur'],
+		['cepage', 'Cépage'],
 		['type', 'Type'],
 		['code_negociant', 'Code négociant'],
 		['nc8_moins_2l', 'NC8 moins de 2 L'],

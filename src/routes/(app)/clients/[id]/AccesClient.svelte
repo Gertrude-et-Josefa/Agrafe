@@ -146,6 +146,7 @@
 
 	<section class="carte">
 		<h2>Autres liens</h2>
+		{#if liste.length}
 		<div class="defile">
 			<table>
 				<thead>
@@ -200,6 +201,7 @@
 				</tbody>
 			</table>
 		</div>
+		{/if}
 		<form class="nouveau" onsubmit={(e) => (e.preventDefault(), ajouter())}>
 			<label for="nv-type" class="visuellement-cache">Type</label>
 			<input id="nv-type" bind:value={nouveau.type} placeholder="Type" />
