@@ -6,6 +6,7 @@
 	import { auth } from '#lib/session.svelte.js';
 	import { miseAJour, surveillerMisesAJour } from '#lib/miseajour.svelte.js';
 	import FenetreMiseAJour from '#lib/FenetreMiseAJour.svelte';
+	import { activerChampsNotes } from '#lib/champsNotes.js';
 
 	/** @type {{children: import('svelte').Snippet}} */
 	let { children } = $props();
@@ -17,6 +18,7 @@
 	if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 
 	surveillerMisesAJour();
+	activerChampsNotes();
 
 	$effect(() => {
 		if (!auth.pret) return;
@@ -92,6 +94,16 @@
 		border-radius: var(--rayon-champ);
 		background: #fff;
 		color: var(--texte);
+	}
+	/* Notes : plus petites, et elles s'allongent avec le texte jusqu'à une limite */
+	:global(textarea) {
+		font-size: 0.92rem;
+		line-height: 1.45;
+		field-sizing: content;
+		min-height: 4.5rem;
+		max-height: 20rem;
+		overflow-y: auto;
+		resize: vertical;
 	}
 	/* iPhone : 16 px minimum dans les champs, sinon Safari zoome à la saisie */
 	@media (max-width: 900px) {
