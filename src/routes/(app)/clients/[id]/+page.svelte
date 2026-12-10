@@ -85,6 +85,7 @@
 
 	// --- Client : champs de base (colonnes de la table clients) ---
 	const CHAMPS_CLIENT = [
+		{ id: 'role', nom: 'Rôle', type: 'texte' },
 		{ id: 'telephone', nom: 'Téléphone', type: 'telephone' },
 		{ id: 'email', nom: 'E-mail', type: 'email' }
 	];
@@ -279,11 +280,9 @@
 			<section class="carte">
 				<h2>Coordonnées</h2>
 				<ChampFiche champ={{ id: 'nom', nom: 'Nom', type: 'texte' }} valeur={client.nom} onsave={(v) => v && majClient('nom', v)} />
-				<div class="deux">
-					{#each CHAMPS_CLIENT as c (c.id)}
-						<ChampFiche champ={c} valeur={client[c.id]} onsave={(v) => majClient(c.id, v)} />
-					{/each}
-				</div>
+				{#each CHAMPS_CLIENT as c (c.id)}
+					<ChampFiche champ={c} valeur={client[c.id]} onsave={(v) => majClient(c.id, v)} />
+				{/each}
 				{#if fiches.disponible}
 					{#each rubriquesDe(typeParDefaut('client')?.id ?? '') as r (r.id)}
 						{#if champsDe(r.id).length}

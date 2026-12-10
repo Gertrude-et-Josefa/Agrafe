@@ -1,4 +1,5 @@
 <script>
+	import { couleurClient, initiales } from '#lib/couleurs.js';
 	import { messageErreur } from '#lib/erreurs.js';
 	import {
 		fiches,
@@ -164,15 +165,20 @@
 							{@const c = l.c}
 							<tr>
 								<th scope="row">
+									<span class="personne">
+									<span class="avatar" style:background={couleurClient(c.id)} aria-hidden="true">{initiales(nomContact(c))}</span>
+									<span>
 									{#if l.reseau}
 										<a class="nom" href="/partenaires?contact={c.id}">{nomContact(c)}</a> <span class="reseau">Réseau</span>
 										{#if contexte(c.id)}<em class="contexte">{contexte(c.id)}</em>{/if}
 									{:else}
 										<button class="nom" onclick={() => ouvrir(c)}>{nomContact(c)}</button>
 									{/if}
+									</span>
+									</span>
 								</th>
-								<td>{c.fonction ?? ''}</td>
-								<td>{l.reseau ? nomOrganisme(c.organisme_id) : nomsEntreprises(c.id)}</td>
+								<td>{#if c.fonction}<span class="role">{c.fonction}</span>{/if}</td>
+								<td>{#if l.reseau ? nomOrganisme(c.organisme_id) : nomsEntreprises(c.id)}<span class="organisme">{l.reseau ? nomOrganisme(c.organisme_id) : nomsEntreprises(c.id)}</span>{/if}</td>
 								<td class="nowrap">{#if c.telephone}<a href="tel:{c.telephone}">{c.telephone}</a> {@render copier(c.telephone, 'le téléphone')}{/if}</td>
 								<td class="nowrap">{#if c.email}<a href="mailto:{c.email}">{c.email}</a> {@render copier(c.email, "l'e-mail")}{/if}</td>
 							</tr>
@@ -187,6 +193,43 @@
 {/if}
 
 <style>
+	.personne {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.6rem;
+	}
+	.avatar {
+		flex: none;
+		width: 2.1rem;
+		height: 2.1rem;
+		border-radius: 50%;
+		display: grid;
+		place-items: center;
+		font-size: 0.78rem;
+		font-weight: 700;
+		color: var(--client-texte);
+	}
+	.role {
+		display: inline-block;
+		padding: 0.15rem 0.6rem;
+		border-radius: 999px;
+		background: var(--accent-clair);
+		color: var(--petrole);
+		font-size: 0.85rem;
+		font-weight: 600;
+		white-space: nowrap;
+	}
+	.organisme {
+		display: inline-block;
+		padding: 0.15rem 0.6rem;
+		border-radius: 999px;
+		background: var(--gris-bleute);
+		color: var(--petrole);
+		font-size: 0.85rem;
+	}
+	tbody tr:hover {
+		background: color-mix(in srgb, var(--accent-clair) 40%, transparent);
+	}
 	.liste {
 		background: var(--carte);
 		border: 1px solid var(--bord);
