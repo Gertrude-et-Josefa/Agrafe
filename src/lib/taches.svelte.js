@@ -1,6 +1,7 @@
 import { supabase } from '#lib/supabase.js';
 import { ref } from '#lib/referentiel.svelte.js';
 import { demarrer } from '#lib/chrono.svelte.js';
+import { versChampJour } from '#lib/duree.js';
 
 /**
  * Module Tâches : statuts, catalogue, assignations, tâches (occurrences),
@@ -377,4 +378,32 @@ export async function arreterPrestation(clientId, garder) {
 	const { error } = await supabase.rpc('arreter_prestation', { p_client: clientId, p_garder: garder });
 	if (error) throw error;
 	await chargerTaches(taches.espaceId);
+}
+
+/**
+ * Échéance proposée : la prochaine selon la règle de la tâche (jour du mois, JJ/MM),
+ * sinon la plus proche à venir parmi les tâches déjà créées ; sinon rien, à saisir.
+ * @param {string} catId
+ */
+export function prochaineEcheance(catId) {
+	const c = ficheCatalogue(catId);
+	if (!c) return '';
+	const auj = new Date();
+	auj.setHours(0, 0, 0, 0);
+	const jour = Number(c.jour_mois) || (c.mois_annee ? 1 : 0);
+	/** @param {number} a @param {number} m */
+	const dateDe = (a, m) => new Date(a, m, Math.min(jour, new Date(a, m + 1, 0).getDate()));
+	if (jour && c.mois_annee) {
+		let d = dateDe(auj.getFullYear(), Number(c.mois_annee) - 1);
+		if (d < auj) d = dateDe(auj.getFullYear() + 1, Number(c.mois_annee) - 1);
+		return versChampJour(d);
+	}
+	if (jour && c.frequence === 'mois') {
+		let d = dateDe(auj.getFullYear(), auj.getMonth());
+		if (d < auj) d = dateDe(auj.getFullYear(), auj.getMonth() + 1);
+		return versChampJour(d);
+	}
+	const aujTexte = versChampJour(auj);
+	const avenir = taches.liste.filter((t) => t.catalogue_id === catId && t.echeance && t.echeance >= aujTexte).map((t) => t.echeance).sort();
+	return avenir[0] ?? '';
 }

@@ -4,7 +4,7 @@
 	import { messageErreur } from '#lib/erreurs.js';
 	import { lireDuree, ecrireDuree } from '#lib/duree.js';
 	import { nomEntreprise, nomClient } from '#lib/referentiel.svelte.js';
-	import { taches, rythme, creerCatalogue, modifierTache, assigner, chargerTaches, pointsDe, enregistrerPoints } from '#lib/taches.svelte.js';
+	import { taches, rythme, creerCatalogue, modifierTache, assigner, chargerTaches, pointsDe, enregistrerPoints, prochaineEcheance } from '#lib/taches.svelte.js';
 	import Interrupteur from '#lib/Interrupteur.svelte';
 	import { acces, chargerAcces, modifierSite } from '#lib/acces.svelte.js';
 	import { ref as referentiel, clientsActifs } from '#lib/referentiel.svelte.js';
@@ -21,7 +21,23 @@
 	});
 
 	// Assignation depuis le catalogue
-	let assignation = $state(/** @type {{ entreprise: string, premiere: string } | null} */ (null));
+	let assignation = $state(/** @type {{ choisies: string[], premiere: string, recherche: string } | null} */ (null));
+	const sansAccent = (/** @type {string} */ t) => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+	const assignablesFiltrees = $derived.by(() => {
+		const q = sansAccent(assignation?.recherche?.trim() ?? '');
+		return q ? entreprisesAssignables.filter((e) => sansAccent(e.libelle).includes(q)) : entreprisesAssignables;
+	});
+	/** @param {string} id */
+	function cocherEntreprise(id) {
+		if (!assignation) return;
+		assignation.choisies = assignation.choisies.includes(id) ? assignation.choisies.filter((x) => x !== id) : [...assignation.choisies, id];
+	}
+	function toutCocher() {
+		if (!assignation) return;
+		const ids = assignablesFiltrees.map((e) => e.id);
+		const tous = ids.every((id) => assignation?.choisies.includes(id));
+		assignation.choisies = tous ? assignation.choisies.filter((x) => !ids.includes(x)) : [...new Set([...assignation.choisies, ...ids])];
+	}
 	const entreprisesAssignables = $derived.by(() => {
 		const actifs = new Set(clientsActifs().map((c) => c.id));
 		const deja = new Set(edition?.id ? taches.assignations.filter((a) => a.catalogue_id === edition.id).map((a) => a.entreprise_id) : []);
@@ -31,9 +47,9 @@
 			.sort((a, b) => a.libelle.localeCompare(b.libelle, 'fr'));
 	});
 	async function assignerIci() {
-		if (!assignation?.entreprise || !edition?.id) return;
+		if (!assignation?.choisies.length || !assignation.premiere || !edition?.id) return;
 		try {
-			await assigner(edition.id, assignation.entreprise, assignation.premiere);
+			for (const ent of assignation.choisies) await assigner(edition.id, ent, assignation.premiere);
 			assignation = null;
 		} catch (err) {
 			erreur = messageErreur(err);
@@ -366,17 +382,34 @@
 							<a class="pastille" href="/clients/{a.client_id}?onglet={a.entreprise_id}&sous=taches">{nomEntreprise(a.entreprise_id) || nomClient(a.client_id)}</a>
 						{/each}
 						{#if !assignation}
-							<button type="button" class="pastille ajout" onclick={() => (assignation = { entreprise: '', premiere: versChampJour(new Date()) })}>+ Assigner</button>
+							<button type="button" class="pastille ajout" onclick={() => (assignation = { choisies: [], premiere: prochaineEcheance(edition.id), recherche: '' })}>+ Assigner</button>
 						{/if}
 					</div>
 					{#if assignation}
-						<div class="ligne">
-							<label for="ca-ent" class="visuellement-cache">Entreprise</label>
-							<div class="recherche-ent"><ChoixCreation id="ca-ent" bind:value={assignation.entreprise} vide="Entreprise" options={entreprisesAssignables} /></div>
-							<label for="ca-prem" class="visuellement-cache">Première échéance</label>
-							<input id="ca-prem" class="auto" type="date" bind:value={assignation.premiere} />
-							<button type="button" class="bouton secondaire" disabled={!assignation.entreprise} onclick={assignerIci}>Assigner</button>
-							<button type="button" class="lien" onclick={() => (assignation = null)}>Annuler</button>
+						<div class="multi">
+							<div class="multi-tete">
+								<label for="ca-rech" class="visuellement-cache">Rechercher une entreprise</label>
+								<input id="ca-rech" type="search" bind:value={assignation.recherche} placeholder="Rechercher" />
+								<button type="button" class="lien" onclick={toutCocher}>{assignablesFiltrees.length && assignablesFiltrees.every((e) => assignation?.choisies.includes(e.id)) ? 'Tout décocher' : 'Tout cocher'}</button>
+							</div>
+							<div class="multi-liste" role="group" aria-label="Entreprises">
+								{#each assignablesFiltrees as e (e.id)}
+									<label class="multi-ligne" class:cochee={assignation.choisies.includes(e.id)}>
+										<input type="checkbox" checked={assignation.choisies.includes(e.id)} onchange={() => cocherEntreprise(e.id)} />
+										<span>{e.libelle}</span>
+									</label>
+								{:else}
+									<p class="vide-multi">Aucune entreprise.</p>
+								{/each}
+							</div>
+							<div class="ligne">
+								<label for="ca-prem" class="lib-prem">{edition.recurrente ? 'Première échéance' : 'Échéance'}</label>
+								<input id="ca-prem" class="auto" type="date" bind:value={assignation.premiere} />
+								<button type="button" class="bouton secondaire" disabled={!assignation.choisies.length || !assignation.premiere} onclick={assignerIci}>
+									Assigner{assignation.choisies.length > 1 ? ` (${assignation.choisies.length})` : ''}
+								</button>
+								<button type="button" class="lien" onclick={() => (assignation = null)}>Annuler</button>
+							</div>
 						</div>
 					{/if}
 				{/if}
@@ -551,9 +584,59 @@
 		flex-wrap: wrap;
 		gap: 0.4rem;
 	}
-	.recherche-ent {
-		flex: 1 1 16rem;
-		min-width: 0;
+	.multi {
+		display: flex;
+		flex-direction: column;
+		gap: 0.5rem;
+		padding: 0.75rem;
+		border: 1px solid var(--bord);
+		border-radius: var(--rayon-champ);
+	}
+	.multi-tete {
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+	}
+	.multi-tete input {
+		flex: 1;
+		width: auto;
+	}
+	.multi-liste {
+		max-height: 16rem;
+		overflow-y: auto;
+		display: flex;
+		flex-direction: column;
+		gap: 0.15rem;
+	}
+	.multi-ligne {
+		display: flex;
+		align-items: center;
+		gap: 0.55rem;
+		padding: 0.35rem 0.5rem;
+		border-radius: var(--rayon-champ);
+		font-weight: 400;
+		margin: 0;
+		cursor: pointer;
+	}
+	.multi-ligne:hover {
+		background: var(--gris-bleute);
+	}
+	.multi-ligne.cochee {
+		background: var(--accent-clair);
+	}
+	.multi-ligne input {
+		flex: none;
+		width: 1.1rem;
+		height: 1.1rem;
+		padding: 0;
+	}
+	.lib-prem {
+		margin: 0;
+		font-size: 0.9rem;
+	}
+	.vide-multi {
+		margin: 0;
+		color: var(--texte-doux);
 	}
 	.pastille.ajout {
 		font: inherit;
