@@ -382,11 +382,22 @@
 		URL.revokeObjectURL(a.href);
 	}
 
+	// Nom proposé à l'enregistrement : Suivi des temps « client » au date d'extraction
+	const nomExport = $derived.by(() => {
+		const e = entrepriseId ? ref.entreprises.find((x) => x.id === entrepriseId) : null;
+		const client = clientId ? nomClient(clientId) : e ? nomClient(e.client_id) : titreClient;
+		const auj = new Date().toLocaleDateString('fr-FR').replaceAll('/', '-');
+		return `Suivi des temps ${client || 'tous les clients'} au ${auj}`.replace(/[\\/:*?"<>|]+/g, '-');
+	});
+
 	let pdfEnCours = $state(false);
 	async function exporterPDF() {
 		// Ordinateur et Android : le navigateur propose « Enregistrer au format PDF » (mise en page d'impression).
 		// iPhone et iPad : pas d'impression dans l'appli installée, le PDF est fabriqué ici puis partagé.
 		if (!sansImpression()) {
+			const avant = document.title;
+			document.title = nomExport;
+			window.addEventListener('afterprint', () => (document.title = avant), { once: true });
 			window.print();
 			return;
 		}
@@ -402,8 +413,8 @@
 				sousTitre: `${titreClient}${projetId ? ` · #${nomProjet(projetId)}` : ''}`,
 				periode: `Du ${dateFr(du)} au ${dateFr(au)}`,
 				heures: [
-					['Réalisé', hm(totalMinutes)],
-					['Facturable', hm(totalFacturable)]
+					['Réalisé', `${hm(totalMinutes)}  (${decimales(totalMinutes)} h)`],
+					['Facturable', `${hm(totalFacturable)}  (${decimales(totalFacturable)} h)`]
 				],
 				parClient: parClient.length
 					? {
@@ -428,7 +439,7 @@
 						];
 					})
 				},
-				nomFichier: `Releve-temps-${(titreClient || 'tous').replace(/[^\p{L}\p{N}]+/gu, '-')}-${du}-${au}.pdf`
+				nomFichier: `${nomExport}.pdf`
 			});
 			await remettre(fichier);
 		} catch (e) {
@@ -558,9 +569,9 @@
 	<div class="bloc">
 		<p class="titre">Heures</p>
 		<dl>
-			<div><dt>Réalisé</dt><dd>{hm(totalMinutes)}</dd></div>
-			<div><dt>Facturable</dt><dd>{hm(totalFacturable)}</dd></div>
-			<div class="no-print"><dt>Déjà facturé</dt><dd>{hm(totalFacture)}</dd></div>
+			<div><dt>Réalisé</dt><dd>{hm(totalMinutes)} <span class="decimal">{decimales(totalMinutes)} h</span></dd></div>
+			<div><dt>Facturable</dt><dd>{hm(totalFacturable)} <span class="decimal">{decimales(totalFacturable)} h</span></dd></div>
+			<div class="no-print"><dt>Déjà facturé</dt><dd>{hm(totalFacture)} <span class="decimal">{decimales(totalFacture)} h</span></dd></div>
 		</dl>
 	</div>
 	<div class="bloc no-print">
@@ -1234,6 +1245,10 @@
 		}
 	}
 	@media print {
+		/* Impression plus compacte : tout le relevé suit la taille de base */
+		:global(html) {
+			font-size: 11px;
+		}
 		.no-print {
 			display: none !important;
 		}
