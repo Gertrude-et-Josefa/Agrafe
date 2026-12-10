@@ -1,4 +1,5 @@
 <script>
+	import { confirmer } from '#lib/confirmation.svelte.js';
 	import { couleurClient, initiales } from '#lib/couleurs.js';
 	import { taches, estFaite, enRetard } from '#lib/taches.svelte.js';
 	import { supabase } from '#lib/supabase.js';
@@ -137,8 +138,8 @@
 	}
 
 	/** @param {any} c */
-	function supprimerClient(c) {
-		if (!confirm(`Supprimer « ${c.nom} » ? Il part dans la corbeille pendant 30 jours.`)) return;
+	async function supprimerClient(c) {
+		if (!(await confirmer(`Supprimer « ${c.nom} » ? Il part dans la corbeille pendant 30 jours.`))) return;
 		agir(async () => {
 			await supprimer('clients', c.id);
 			if (fiche?.id === c.id) fiche = null;
@@ -187,14 +188,14 @@
 	}
 
 	/** @param {any} e */
-	function supprimerEntreprise(e) {
-		if (!confirm(`Supprimer l'entreprise « ${e.nom} » ? Elle part dans la corbeille pendant 30 jours.`)) return;
+	async function supprimerEntreprise(e) {
+		if (!(await confirmer(`Supprimer l'entreprise « ${e.nom} » ? Elle part dans la corbeille pendant 30 jours.`))) return;
 		agir(() => supprimer('entreprises', e.id));
 	}
 
 	/** @param {any} p */
-	function supprimerProjet(p) {
-		if (!confirm(`Supprimer le projet « #${p.nom} » ? Il part dans la corbeille pendant 30 jours.`)) return;
+	async function supprimerProjet(p) {
+		if (!(await confirmer(`Supprimer le projet « #${p.nom} » ? Il part dans la corbeille pendant 30 jours.`))) return;
 		agir(() => supprimer('projets', p.id));
 	}
 

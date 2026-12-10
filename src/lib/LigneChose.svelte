@@ -1,8 +1,9 @@
 <script>
 	import { messageErreur } from '#lib/erreurs.js';
+	import { confirmer } from '#lib/confirmation.svelte.js';
 	import { nomEntreprise, nomClient, ref } from '#lib/referentiel.svelte.js';
 	import { versChampJour } from '#lib/duree.js';
-	import { chronoSurChose, marquerChose, statutChose, statutsActifs, modifierTache } from '#lib/taches.svelte.js';
+	import { taches, chronoSurChose, marquerChose, statutChose, statutsActifs, modifierTache } from '#lib/taches.svelte.js';
 	import { chrono, pauser, arreter, reprendrePause, terminerPause } from '#lib/chrono.svelte.js';
 
 	/**
@@ -34,6 +35,14 @@
 		return !faite && x.ton === 'a_faire' && c.echeance && c.echeance < auj ? { libelle: 'En retard', ton: 'retard' } : x;
 	});
 	let menu = $state(false);
+	async function supprimer() {
+		menu = false;
+		if (!(await confirmer(`Supprimer « ${c.titre} » ? Elle part dans la corbeille pendant 30 jours.`))) return;
+		agir(async () => {
+			await modifierTache('choses_a_faire', c.id, { deleted_at: new Date().toISOString() });
+			taches.choses = taches.choses.filter((x) => x.id !== c.id);
+		});
+	}
 	/** @param {any} s */
 	function choisirStatut(s) {
 		menu = false;
@@ -85,6 +94,8 @@
 						onclick={() => choisirStatut(s)}>{s.nom}</button
 					>
 				{/each}
+				<hr />
+				<button type="button" role="menuitem" class="supprimer" onclick={supprimer}>Supprimer</button>
 			</span>
 		{/if}
 	</span>
@@ -240,6 +251,14 @@
 		color: var(--petrole);
 		cursor: pointer;
 		white-space: nowrap;
+	}
+	.menu hr {
+		border: 0;
+		border-top: 1px solid var(--bord);
+		margin: 0.25rem 0;
+	}
+	.menu .supprimer {
+		color: var(--erreur);
 	}
 	.menu button[aria-checked='true'] {
 		background: var(--accent-clair);

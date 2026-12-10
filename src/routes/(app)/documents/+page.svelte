@@ -1,4 +1,5 @@
 <script>
+	import { confirmer } from '#lib/confirmation.svelte.js';
 	import { page } from '$app/state';
 	import ChoixCreation from '#lib/ChoixCreation.svelte';
 	import { supabase } from '#lib/supabase.js';
@@ -152,8 +153,8 @@
 	}
 
 	/** @param {any} d */
-	function archiver(d) {
-		if (!confirm(`Archiver « ${d.titre} » ?`)) return;
+	async function archiver(d) {
+		if (!(await confirmer(`Archiver « ${d.titre} » ?`))) return;
 		agir(async () => {
 			const { error } = await supabase.from('documents').update({ archived_at: new Date().toISOString() }).eq('id', d.id);
 			if (error) throw error;

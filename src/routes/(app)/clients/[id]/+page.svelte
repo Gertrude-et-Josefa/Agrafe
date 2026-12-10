@@ -1,4 +1,5 @@
 <script>
+	import { confirmer } from '#lib/confirmation.svelte.js';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { supabase } from '#lib/supabase.js';
@@ -209,16 +210,16 @@
 	}
 
 	/** @param {any} e */
-	function supprimerEntreprise(e) {
-		if (!confirm(`Supprimer l'entreprise « ${e.nom} » ? Elle part dans la corbeille pendant 30 jours.`)) return;
+	async function supprimerEntreprise(e) {
+		if (!(await confirmer(`Supprimer l'entreprise « ${e.nom} » ? Elle part dans la corbeille pendant 30 jours.`))) return;
 		agir(async () => {
 			await supprimer('entreprises', e.id);
 			onglet = 'coordonnees';
 		});
 	}
 
-	function supprimerClient() {
-		if (!client || !confirm(`Supprimer « ${client.nom} » ? Il part dans la corbeille pendant 30 jours.`)) return;
+	async function supprimerClient() {
+		if (!client || !(await confirmer(`Supprimer « ${client.nom} » ? Il part dans la corbeille pendant 30 jours.`))) return;
 		agir(async () => {
 			await supprimer('clients', client.id);
 			goto('/clients');

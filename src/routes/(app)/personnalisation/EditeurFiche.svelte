@@ -1,4 +1,5 @@
 <script>
+	import { confirmer } from '#lib/confirmation.svelte.js';
 	import { messageErreur } from '#lib/erreurs.js';
 	import { ref } from '#lib/referentiel.svelte.js';
 	import {
@@ -146,8 +147,8 @@
 	}
 
 	/** @param {any} f */
-	function supprimerFiche(f) {
-		if (!confirm(`Supprimer la fiche type « ${f.nom} » ? Les entreprises qui l'utilisent passent sur la fiche par défaut.`)) return;
+	async function supprimerFiche(f) {
+		if (!(await confirmer(`Supprimer la fiche type « ${f.nom} » ? Les entreprises qui l'utilisent passent sur la fiche par défaut.`))) return;
 		agir(async () => {
 			await mettreALaCorbeille('fiches_types', f.id);
 			choisie = null;

@@ -1,4 +1,5 @@
 <script>
+	import { confirmer } from '#lib/confirmation.svelte.js';
 	import ChoixCreation from '#lib/ChoixCreation.svelte';
 	import { messageErreur } from '#lib/erreurs.js';
 	import { versChampJour } from '#lib/duree.js';
@@ -46,7 +47,39 @@
 		)
 	);
 
-	let saisie = $state({ catalogue: '', premiere: versChampJour(new Date()), fin: '', avecFin: false });
+	let saisie = $state({ catalogue: '', premiere: '', fin: '', avecFin: false });
+
+	/**
+	 * Échéance proposée : la prochaine selon la règle de la tâche (jour du mois, JJ/MM),
+	 * sinon la plus proche à venir parmi les tâches déjà créées ; sinon rien, à saisir.
+	 * @param {string} catId
+	 */
+	function prochaineEcheance(catId) {
+		const c = ficheCatalogue(catId);
+		if (!c) return '';
+		const auj = new Date();
+		auj.setHours(0, 0, 0, 0);
+		const jour = Number(c.jour_mois) || (c.mois_annee ? 1 : 0);
+		/** @param {number} a @param {number} m */
+		const dateDe = (a, m) => new Date(a, m, Math.min(jour, new Date(a, m + 1, 0).getDate()));
+		if (jour && c.mois_annee) {
+			let d = dateDe(auj.getFullYear(), Number(c.mois_annee) - 1);
+			if (d < auj) d = dateDe(auj.getFullYear() + 1, Number(c.mois_annee) - 1);
+			return versChampJour(d);
+		}
+		if (jour && c.frequence === 'mois') {
+			let d = dateDe(auj.getFullYear(), auj.getMonth());
+			if (d < auj) d = dateDe(auj.getFullYear(), auj.getMonth() + 1);
+			return versChampJour(d);
+		}
+		const aujTexte = versChampJour(auj);
+		const avenir = taches.liste.filter((t) => t.catalogue_id === catId && t.echeance && t.echeance >= aujTexte).map((t) => t.echeance).sort();
+		return avenir[0] ?? '';
+	}
+	$effect(() => {
+		const cat = saisie.catalogue;
+		saisie.premiere = cat ? prochaineEcheance(cat) : '';
+	});
 	/** @type {string | null} assignation dont on modifie la fin */
 	let finEditee = $state(null);
 	let nouvelleFin = $state('');
@@ -112,9 +145,9 @@
 	}
 
 	/** @param {any} a */
-	function retirer(a) {
+	async function retirer(a) {
 		const nom = ficheCatalogue(a.catalogue_id)?.nom ?? '';
-		if (!confirm(`Retirer « ${nom} » ? Les échéances à venir sont annulées, les passées restent.`)) return;
+		if (!(await confirmer(`Retirer « ${nom} » ? Les échéances à venir sont annulées, les passées restent.`))) return;
 		agir(() => desassigner(a.id));
 	}
 
@@ -154,7 +187,7 @@
 						</div>
 					{/if}
 				{/if}
-				<button class="bouton" type="submit" disabled={!saisie.catalogue}>Assigner</button>
+				<button class="bouton" type="submit" disabled={!saisie.catalogue || !saisie.premiere}>Assigner</button>
 			</form>
 			{#if !catalogueActif.length}
 				<p class="vide"><a href="/taches?onglet=catalogue">Créer des tâches dans le catalogue</a></p>

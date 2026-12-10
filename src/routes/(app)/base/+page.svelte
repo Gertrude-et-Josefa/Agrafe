@@ -1,4 +1,5 @@
 <script>
+	import { confirmer } from '#lib/confirmation.svelte.js';
 	import { messageErreur } from '#lib/erreurs.js';
 	import { espaceActif } from '#lib/espace.svelte.js';
 	import {
@@ -193,7 +194,7 @@
 							class="icone"
 							aria-label="Supprimer l'onglet"
 							title="Supprimer"
-							onclick={() => confirm(`Mettre l'onglet « ${o.nom} » à la corbeille ?`) && agir(() => modifierBase('bases_onglets', o.id, { deleted_at: new Date().toISOString() }))}
+							onclick={async () => (await confirmer(`Mettre l'onglet « ${o.nom} » à la corbeille ?`)) && agir(() => modifierBase('bases_onglets', o.id, { deleted_at: new Date().toISOString() }))}
 						>{@render icone(corbeille)}</button>
 					{/if}
 				</span>
@@ -243,7 +244,7 @@
 										<input id="ren-col" bind:value={nomColonne} />
 										<button class="icone" type="submit" aria-label="Enregistrer">✓</button>
 										{#if colonnes.length > 1}
-											<button class="icone" type="button" aria-label="Supprimer la colonne" title="Supprimer" onclick={() => confirm(`Supprimer la colonne « ${c.nom} » ?`) && agir(async () => { await modifierBase('bases_colonnes', c.id, { deleted_at: new Date().toISOString() }); colonneEditee = null; })}>{@render icone(corbeille)}</button>
+											<button class="icone" type="button" aria-label="Supprimer la colonne" title="Supprimer" onclick={async () => (await confirmer(`Supprimer la colonne « ${c.nom} » ?`)) && agir(async () => { await modifierBase('bases_colonnes', c.id, { deleted_at: new Date().toISOString() }); colonneEditee = null; })}>{@render icone(corbeille)}</button>
 										{/if}
 									</form>
 								{:else}
@@ -299,7 +300,7 @@
 								{/each}
 								<td class="droite">
 									<button class="bouton petit" onclick={enregistrerLigne}>OK</button>
-									<button class="icone" aria-label="Supprimer la ligne" title="Supprimer" onclick={() => confirm('Mettre cette ligne à la corbeille ?') && agir(async () => { await modifierBase('bases_lignes', l.id, { deleted_at: new Date().toISOString() }); edition = null; })}>{@render icone(corbeille)}</button>
+									<button class="icone" aria-label="Supprimer la ligne" title="Supprimer" onclick={async () => (await confirmer('Mettre cette ligne à la corbeille ?')) && agir(async () => { await modifierBase('bases_lignes', l.id, { deleted_at: new Date().toISOString() }); edition = null; })}>{@render icone(corbeille)}</button>
 									<button class="lien" onclick={() => (edition = null)}>Annuler</button>
 								</td>
 							</tr>

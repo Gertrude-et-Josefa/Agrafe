@@ -1,4 +1,5 @@
 <script>
+	import { confirmer } from '#lib/confirmation.svelte.js';
 	import { messageErreur } from '#lib/erreurs.js';
 	import { taches } from '#lib/taches.svelte.js';
 	import { acces, accesDuClient, chargerAcces, creerAcces, modifierAcces, supprimerAcces, ouvrirAcces } from '#lib/acces.svelte.js';
@@ -190,7 +191,7 @@
 							</td>
 							<td class="actions">
 								<button type="button" class="bouton secondaire petit" onclick={() => ouvrir(a)}>{copie === a.id ? 'Identifiant copié' : 'Ouvrir'}</button>
-								<button type="button" class="icone" aria-label="Supprimer ce lien" title="Supprimer" onclick={() => confirm(`Supprimer le lien « ${a.type} » ?`) && agir(() => supprimerAcces(a))}>
+								<button type="button" class="icone" aria-label="Supprimer ce lien" title="Supprimer" onclick={async () => (await confirmer(`Supprimer le lien « ${a.type} » ?`)) && agir(() => supprimerAcces(a))}>
 									<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>
 								</button>
 							</td>

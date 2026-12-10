@@ -6,6 +6,7 @@
 	import { auth } from '#lib/session.svelte.js';
 	import { miseAJour, surveillerMisesAJour } from '#lib/miseajour.svelte.js';
 	import FenetreMiseAJour from '#lib/FenetreMiseAJour.svelte';
+	import Confirmation from '#lib/Confirmation.svelte';
 	import { activerChampsNotes } from '#lib/champsNotes.js';
 
 	/** @type {{children: import('svelte').Snippet}} */
@@ -45,6 +46,8 @@
 		}
 	});
 </script>
+
+<Confirmation />
 
 {#if miseAJour.disponible && !miseAJour.reportee && !PAGES_PUBLIQUES.includes(page.url.pathname)}
 	<FenetreMiseAJour />

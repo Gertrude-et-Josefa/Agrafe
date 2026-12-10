@@ -1,4 +1,5 @@
 <script>
+	import { confirmer } from '#lib/confirmation.svelte.js';
 	import { supabase } from '#lib/supabase.js';
 	import { espaces } from '#lib/espace.svelte.js';
 	import { ref, chargerReferentiel, archiver, supprimer, etiquettesActives, etiquetteSpeciale } from '#lib/referentiel.svelte.js';
@@ -68,7 +69,7 @@
 
 	/** @param {any} et */
 	async function supprimerEtiquette(et) {
-		if (!confirm(`Supprimer l'étiquette « ${et.nom} » ? Elle part dans la corbeille pendant 30 jours.`)) return;
+		if (!(await confirmer(`Supprimer l'étiquette « ${et.nom} » ? Elle part dans la corbeille pendant 30 jours.`))) return;
 		try {
 			await supprimer('etiquettes', et.id);
 		} catch (e) {

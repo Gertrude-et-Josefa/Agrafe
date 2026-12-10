@@ -1,4 +1,5 @@
 <script>
+	import { confirmer as demanderConfirmation } from '#lib/confirmation.svelte.js';
 	import { taches, libelleTache, estFaite, statutCle, changerStatut, marquerChose } from '#lib/taches.svelte.js';
 	import { chrono, demarrer, arreter, modifier, basculerEtiquette, confirmer, pauser, reprendrePause, terminerPause, supprimerChrono } from '#lib/chrono.svelte.js';
 	import { ref, projetsDuClient, creerProjet, creerClient, creerEtiquette, clientsActifs, entreprisesDuClient, entrepriseParDefaut, nomAffiche } from '#lib/referentiel.svelte.js';
@@ -117,11 +118,11 @@
 
 
 	/** Chrono lancé par erreur : suppression, avec confirmation s'il contient déjà des informations ou plus de 5 minutes */
-	function supprimerEnCours() {
+	async function supprimerEnCours() {
 		const c = chrono.enCours;
 		if (!c) return;
 		const rempli = !!(c.client_id || c.projet_id || c.entreprise_id || c.note?.trim() || chrono.etiquettes.length);
-		if ((rempli || ecoule > 300) && !confirm('Supprimer ce chrono ? Le temps ne sera pas enregistré.')) return;
+		if ((rempli || ecoule > 300) && !(await demanderConfirmation('Supprimer ce chrono ? Le temps ne sera pas enregistré.'))) return;
 		agir(() => supprimerChrono());
 	}
 

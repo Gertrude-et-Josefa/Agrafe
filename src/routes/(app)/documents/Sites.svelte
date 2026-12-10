@@ -1,4 +1,5 @@
 <script>
+	import { confirmer } from '#lib/confirmation.svelte.js';
 	import { messageErreur } from '#lib/erreurs.js';
 	import { taches } from '#lib/taches.svelte.js';
 	import { acces, chargerAcces, creerSite, modifierSite, supprimerSite } from '#lib/acces.svelte.js';
@@ -83,7 +84,7 @@
 									{/if}
 								</td>
 								<td class="actions">
-									<button type="button" class="icone" aria-label="Supprimer {s.type}" title="Supprimer" onclick={() => confirm(`Supprimer le site « ${s.type} » ? Les identifiants saisis dans les fiches clients partent avec lui.`) && agir(() => supprimerSite(s))}>
+									<button type="button" class="icone" aria-label="Supprimer {s.type}" title="Supprimer" onclick={async () => (await confirmer(`Supprimer le site « ${s.type} » ? Les identifiants saisis dans les fiches clients partent avec lui.`)) && agir(() => supprimerSite(s))}>
 										<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>
 									</button>
 								</td>

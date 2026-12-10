@@ -1,4 +1,5 @@
 <script>
+	import { confirmer } from '#lib/confirmation.svelte.js';
 	import { messageErreur } from '#lib/erreurs.js';
 	import Composeur from '#lib/Composeur.svelte';
 	import LiensAffiches from '#lib/LiensAffiches.svelte';
@@ -57,8 +58,8 @@
 	const jourLong = (/** @type {string | null} */ d) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString('fr-FR') : '');
 
 	/** @param {any} e */
-	function supprimer(e) {
-		if (!confirm(e.type === 'message' ? 'Supprimer ce message ?' : 'Supprimer cette note ?')) return;
+	async function supprimer(e) {
+		if (!(await confirmer(e.type === 'message' ? 'Supprimer ce message ?' : 'Supprimer cette note ?'))) return;
 		agir(() => modifierSuivi(e, { deleted_at: new Date().toISOString() }));
 	}
 
@@ -115,7 +116,7 @@
 {/snippet}
 
 {#snippet pj(/** @type {any} */ e)}
-	<LiensAffiches liste={liensDuSuivi(e.id)} onretirer={(l) => confirm(`Retirer le lien « ${l.nom} » ?`) && agir(() => retirerLien(l))} />
+	<LiensAffiches liste={liensDuSuivi(e.id)} onretirer={async (l) => (await confirmer(`Retirer le lien « ${l.nom} » ?`)) && agir(() => retirerLien(l))} />
 	{#each fichiersDuSuivi(e.id) as f (f.id)}
 		{#if estImage(f)}
 			<ImageSuivi {f} />

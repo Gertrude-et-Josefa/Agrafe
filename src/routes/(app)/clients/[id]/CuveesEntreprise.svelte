@@ -1,4 +1,5 @@
 <script>
+	import { confirmer } from '#lib/confirmation.svelte.js';
 	import ChoixCreation from '#lib/ChoixCreation.svelte';
 	import { supabase } from '#lib/supabase.js';
 	import { messageErreur } from '#lib/erreurs.js';
@@ -108,7 +109,7 @@
 	}
 
 	async function supprimer() {
-		if (!edition?.id || !confirm(`Mettre la cuvée « ${edition.nom} » à la corbeille ?`)) return;
+		if (!edition?.id || !(await confirmer(`Mettre la cuvée « ${edition.nom} » à la corbeille ?`))) return;
 		const id = edition.id;
 		const { error } = await supabase.from('cuvees').update({ deleted_at: new Date().toISOString() }).eq('id', id);
 		if (error) erreur = messageErreur(error);

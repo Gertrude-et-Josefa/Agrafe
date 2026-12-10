@@ -1,4 +1,5 @@
 <script>
+	import { confirmer } from '#lib/confirmation.svelte.js';
 	import { supabase } from '#lib/supabase.js';
 	import { messageErreur } from '#lib/erreurs.js';
 	import { nomEntreprise } from '#lib/referentiel.svelte.js';
@@ -97,8 +98,8 @@
 	/** @type {any | null} temps ouvert dans le formulaire */
 	let tempsEdite = $state(null);
 	/** @param {any} x */
-	function supprimerTemps(x) {
-		if (!confirm('Mettre ce temps à la corbeille ?')) return;
+	async function supprimerTemps(x) {
+		if (!(await confirmer('Mettre ce temps à la corbeille ?'))) return;
 		agir(async () => {
 			const { error } = await supabase.from('temps').update({ deleted_at: new Date().toISOString() }).eq('id', x.id);
 			if (error) throw error;
@@ -184,8 +185,8 @@
 		enEdition = null;
 	}
 	/** @param {any} n */
-	function supprimerNote(n) {
-		if (!confirm('Supprimer cette note ?')) return;
+	async function supprimerNote(n) {
+		if (!(await confirmer('Supprimer cette note ?'))) return;
 		agir(() => (n ? modifierSuivi(n, { deleted_at: new Date().toISOString() }) : modifierTache('taches', t.id, { note: null })));
 	}
 
@@ -309,7 +310,7 @@
 					<span class="ligne-fichier">
 						<button type="button" class="fichier" title={f.nom} onclick={() => agir(() => ouvrirFichier(f))}>{f.nom}</button>
 						<button type="button" class="icone" aria-label="Renommer {f.nom}" title="Renommer" onclick={() => ((fichierRenomme = f.id), (nomFichier = f.nom))}>{@render crayon()}</button>
-						<button type="button" class="icone" aria-label="Supprimer {f.nom}" title="Supprimer" onclick={() => confirm(`Supprimer « ${f.nom} » ?`) && agir(() => supprimerJustificatif(f))}>
+						<button type="button" class="icone" aria-label="Supprimer {f.nom}" title="Supprimer" onclick={async () => (await confirmer(`Supprimer « ${f.nom} » ?`)) && agir(() => supprimerJustificatif(f))}>
 							<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>
 						</button>
 					</span>
@@ -397,7 +398,7 @@
 	<div class="bloc">
 		<span class="titre">Liens</span>
 		{#if liensTache.length}
-			<div><LiensAffiches liste={liensTache} onretirer={(l) => confirm(`Retirer le lien « ${l.nom} » ?`) && agir(() => retirerLien(l))} /></div>
+			<div><LiensAffiches liste={liensTache} onretirer={async (l) => (await confirmer(`Retirer le lien « ${l.nom} » ?`)) && agir(() => retirerLien(l))} /></div>
 		{/if}
 		{#if ajoutLien}
 			<AjoutLien

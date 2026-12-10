@@ -1,4 +1,5 @@
 <script>
+	import { confirmer } from '#lib/confirmation.svelte.js';
 	import { supabase } from '#lib/supabase.js';
 	import { messageErreur } from '#lib/erreurs.js';
 	import { espaces } from '#lib/espace.svelte.js';
@@ -115,9 +116,9 @@
 		}).finally(() => (envoi = false));
 	}
 
-	function archiver() {
+	async function archiver() {
 		const c = cdc;
-		if (!c || !confirm(`Archiver « ${c.nom} » ?`)) return;
+		if (!c || !(await confirmer(`Archiver « ${c.nom} » ?`))) return;
 		agir(async () => {
 			const { error } = await supabase.from('cahiers_charges').update({ archived_at: new Date().toISOString() }).eq('id', c.id);
 			if (error) throw error;

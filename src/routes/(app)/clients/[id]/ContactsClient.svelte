@@ -1,4 +1,5 @@
 <script>
+	import { confirmer } from '#lib/confirmation.svelte.js';
 	import { couleurClient, initiales } from '#lib/couleurs.js';
 	import { messageErreur } from '#lib/erreurs.js';
 	import {
@@ -97,7 +98,7 @@
 	}
 
 	async function retirer() {
-		if (!edition?.id || !confirm(`Supprimer « ${nomContact(edition)} » ? Il part dans la corbeille pendant 30 jours.`)) return;
+		if (!edition?.id || !(await confirmer(`Supprimer « ${nomContact(edition)} » ? Il part dans la corbeille pendant 30 jours.`))) return;
 		try {
 			await mettreALaCorbeille('contacts', edition.id);
 			edition = null;

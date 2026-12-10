@@ -1,4 +1,5 @@
 <script>
+	import { confirmer } from '#lib/confirmation.svelte.js';
 	import { page } from '$app/state';
 	import { supabase } from '#lib/supabase.js';
 	import { hm, secondes } from '#lib/duree.js';
@@ -147,8 +148,8 @@
 		});
 	}
 
-	function retirer() {
-		if (!contact || !confirm(`Supprimer « ${nomContact(contact)} » ? Il part dans la corbeille pendant 30 jours.`)) return;
+	async function retirer() {
+		if (!contact || !(await confirmer(`Supprimer « ${nomContact(contact)} » ? Il part dans la corbeille pendant 30 jours.`))) return;
 		agir(async () => {
 			await mettreALaCorbeille('contacts', contact.id);
 			choisi = null;

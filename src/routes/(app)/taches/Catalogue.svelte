@@ -1,4 +1,5 @@
 <script>
+	import { confirmer } from '#lib/confirmation.svelte.js';
 	import ChoixCreation from '#lib/ChoixCreation.svelte';
 	import { messageErreur } from '#lib/erreurs.js';
 	import { lireDuree, ecrireDuree } from '#lib/duree.js';
@@ -198,7 +199,7 @@
 	}
 
 	async function archiver() {
-		if (!edition?.id || !confirm(`Archiver « ${edition.nom} » ? Elle n'est plus proposée ; les tâches déjà créées restent.`)) return;
+		if (!edition?.id || !(await confirmer(`Archiver « ${edition.nom} » ? Elle n'est plus proposée ; les tâches déjà créées restent.`))) return;
 		try {
 			await modifierTache('taches_catalogue', edition.id, { archived_at: new Date().toISOString() });
 			edition = null;
