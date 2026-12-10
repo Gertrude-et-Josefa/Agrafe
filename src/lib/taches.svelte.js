@@ -224,6 +224,22 @@ export async function chronoSurTache(t) {
 	if (enCours && !estFaite(t) && t.statut_id !== enCours.id) await changerStatut(t, enCours.id);
 }
 
+/** Démarre le chrono sur une chose à faire liée à un client @param {any} c */
+export async function chronoSurChose(c) {
+	const clientId = c.client_id ?? ref.entreprises.find((e) => e.id === c.entreprise_id)?.client_id ?? null;
+	await demarrer(taches.espaceId ?? '', { client_id: clientId, note: c.titre });
+	/** @type {Record<string, any>} */
+	const champs = { chose_id: c.id };
+	if (c.entreprise_id) champs.entreprise_id = c.entreprise_id;
+	await modifierChrono(champs);
+}
+
+/** Coche ou décoche une chose à faire @param {any} c @param {boolean} faite */
+export async function marquerChose(c, faite) {
+	await modifierTache('choses_a_faire', c.id, { fait_le: faite ? new Date().toISOString() : null });
+	c.fait_le = faite ? new Date().toISOString() : null;
+}
+
 /** Dépose un justificatif sur une tâche @param {any} t @param {File} fichier */
 export async function deposerJustificatif(t, fichier) {
 	const id = crypto.randomUUID();

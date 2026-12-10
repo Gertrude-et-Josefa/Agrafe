@@ -3,6 +3,8 @@
 	import { messageErreur } from '#lib/erreurs.js';
 	import { versChampJour } from '#lib/duree.js';
 	import LigneTache from '#lib/LigneTache.svelte';
+	import LigneChose from '#lib/LigneChose.svelte';
+	import { supabase } from '#lib/supabase.js';
 	import PanneauTache from '#lib/PanneauTache.svelte';
 	import {
 		taches,
@@ -21,6 +23,24 @@
 	let { entreprise } = $props();
 
 	let erreur = $state('');
+	// Choses à faire de l'entreprise : à faire d'abord, puis l'historique des faites
+	/** @type {any[]} */
+	let chosesChargees = $state([]);
+	$effect(() => {
+		const id = entreprise.id;
+		supabase
+			.from('choses_a_faire')
+			.select('*')
+			.eq('entreprise_id', id)
+			.is('deleted_at', null)
+			.then(({ data }) => (chosesChargees = data ?? []));
+	});
+	const choses = $derived(
+		[...chosesChargees].sort((a, b) =>
+			!a.fait_le !== !b.fait_le ? (a.fait_le ? 1 : -1) : a.fait_le ? b.fait_le.localeCompare(a.fait_le) : (a.echeance ?? '9').localeCompare(b.echeance ?? '9')
+		)
+	);
+
 	let saisie = $state({ catalogue: '', premiere: versChampJour(new Date()), fin: '', avecFin: false });
 	/** @type {string | null} assignation dont on modifie la fin */
 	let finEditee = $state(null);
@@ -186,6 +206,17 @@
 					<ul class="liste">
 						{#each faites as t (t.id)}
 							<LigneTache {t} avecEntreprise={false} onouvrir={(x) => (ouverte = x.id)} onerreur={(m) => (erreur = m)} />
+						{/each}
+					</ul>
+				</section>
+			{/if}
+
+			{#if choses.length}
+				<section class="carte">
+					<h2>Choses à faire</h2>
+					<ul class="liste">
+						{#each choses as c (c.id)}
+							<LigneChose {c} avecClient={false} onerreur={(m) => (erreur = m)} />
 						{/each}
 					</ul>
 				</section>

@@ -1,5 +1,5 @@
 <script>
-	import { taches, libelleTache, estFaite, statutCle, changerStatut } from '#lib/taches.svelte.js';
+	import { taches, libelleTache, estFaite, statutCle, changerStatut, marquerChose } from '#lib/taches.svelte.js';
 	import { chrono, demarrer, arreter, modifier, basculerEtiquette, confirmer, pauser, reprendrePause, terminerPause, supprimerChrono } from '#lib/chrono.svelte.js';
 	import { ref, projetsDuClient, creerProjet, creerClient, creerEtiquette, clientsActifs, entreprisesDuClient, entrepriseParDefaut, nomAffiche } from '#lib/referentiel.svelte.js';
 	import ChoixCreation from '#lib/ChoixCreation.svelte';
@@ -125,7 +125,10 @@
 	/** Arrêter : si le chrono était lancé depuis une tâche, on propose de la marquer faite */
 	async function arreterAvecTache() {
 		const tacheId = chrono.enCours?.tache_id;
+		const choseId = chrono.enCours?.chose_id;
 		await arreter();
+		const c = choseId ? taches.choses.find((x) => x.id === choseId) : null;
+		if (c && !c.fait_le && confirm(`« ${c.titre} » est faite ?`)) await marquerChose(c, true);
 		const t = tacheId ? taches.liste.find((x) => x.id === tacheId) : null;
 		const faite = statutCle('faite');
 		if (t && faite && !estFaite(t) && confirm(`« ${libelleTache(t)} » est faite ?`)) await changerStatut(t, faite.id);

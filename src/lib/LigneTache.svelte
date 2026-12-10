@@ -2,17 +2,21 @@
 	import { messageErreur } from '#lib/erreurs.js';
 	import { nomEntreprise } from '#lib/referentiel.svelte.js';
 	import { hms } from '#lib/duree.js';
-	import { libelleTache, statutAffiche, ficheCatalogue, forfait, estFaite, changerStatut, statutCle, chronoSurTache } from '#lib/taches.svelte.js';
+	import { libelleTache, statutAffiche, ficheCatalogue, forfait, estFaite, changerStatut, statutCle, chronoSurTache, statutsActifs } from '#lib/taches.svelte.js';
 	import { chrono, pauser, arreter, reprendrePause, terminerPause } from '#lib/chrono.svelte.js';
 
 	/**
 	 * Une tâche en liste : nom, entreprise et échéance, statut, et l'action rapide
 	 * (Prendre, ▶ chrono, ✓ Fait au forfait, Justificatif).
-	 * @type {{ t: any, avecEntreprise?: boolean, onouvrir: (t: any) => void, onerreur?: (m: string) => void }}
+	 * @type {{ t: any, avecEntreprise?: boolean, placeReveil?: boolean, onouvrir: (t: any) => void, onerreur?: (m: string) => void }}
 	 */
-	let { t, avecEntreprise = true, onouvrir, onerreur = () => {} } = $props();
+	let { t, avecEntreprise = true, placeReveil = false, onouvrir, onerreur = () => {} } = $props();
 
 	const st = $derived(statutAffiche(t));
+	const aujourdhui = (() => {
+		const d = new Date();
+		return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+	})();
 	const duree = $derived(forfait(t));
 	const recurrente = $derived(!!ficheCatalogue(t.catalogue_id)?.recurrente);
 	const echeance = $derived(t.echeance ? new Date(`${t.echeance}T00:00:00`).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' }) : '');
@@ -40,6 +44,17 @@
 		});
 	}
 
+	let menu = $state(false);
+	/** @param {any} s */
+	function choisirStatut(s) {
+		menu = false;
+		if (s.id === t.statut_id) return;
+		agir(async () => {
+			const provisoire = await changerStatut(t, s.id);
+			if (provisoire) onouvrir(t);
+		});
+	}
+
 	function faite() {
 		const s = statutCle('faite');
 		if (!s) return;
@@ -51,11 +66,26 @@
 </script>
 
 <li class="ligne">
+	{#if !estFaite(t) && t.echeance === aujourdhui}
+		<span class="reveil" title="À faire aujourd'hui" aria-label="À faire aujourd'hui">{@render reveil()}</span>
+	{:else if placeReveil}
+		<span class="reveil" aria-hidden="true"></span>
+	{/if}
 	<button type="button" class="corps" onclick={() => onouvrir(t)}>
 		<strong>{libelleTache(t)}{#if recurrente}<span class="rec" title="Récurrente"> ↻</span>{/if}</strong>
 		<span class="sous">{[avecEntreprise ? nomEntreprise(t.entreprise_id) : '', echeance].filter(Boolean).join(' · ')}</span>
 	</button>
-	<span class="badge {st.ton}">{st.libelle}</span>
+	<span class="statut">
+		<button type="button" class="badge {st.ton}" aria-haspopup="menu" aria-expanded={menu} title="Changer le statut" onclick={() => (menu = !menu)}>{st.libelle}</button>
+		{#if menu}
+			<span class="voile" role="presentation" onclick={() => (menu = false)}></span>
+			<span class="menu" role="menu">
+				{#each statutsActifs() as s (s.id)}
+					<button type="button" role="menuitemradio" aria-checked={t.statut_id === s.id} onclick={() => choisirStatut(s)}>{s.nom}</button>
+				{/each}
+			</span>
+		{/if}
+	</span>
 	{#if t.demande_client}
 		<button type="button" class="action sombre" onclick={() => { const s = statutCle('a_faire'); if (s) agir(() => changerStatut(t, s.id)); }}>Prendre</button>
 	{:else if t.provisoire}
@@ -85,7 +115,18 @@
 	{/if}
 </li>
 
+{#snippet reveil()}
+	<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="13" r="7" fill="none" stroke="currentColor" stroke-width="2" /><path d="M12 9.5V13l2.5 1.5M4 5.5l3-2.5M20 5.5l-3-2.5M7 19l-1.5 2M17 19l1.5 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" /></svg>
+{/snippet}
+
 <style>
+	.reveil {
+		flex: none;
+		width: 20px;
+		display: grid;
+		place-items: center;
+		color: var(--erreur);
+	}
 	.ligne {
 		display: flex;
 		align-items: center;
@@ -118,8 +159,50 @@
 	.sous {
 		font-size: 0.85rem;
 	}
+	.statut {
+		position: relative;
+		flex: none;
+	}
+	.voile {
+		position: fixed;
+		inset: 0;
+		z-index: 20;
+	}
+	.menu {
+		position: absolute;
+		right: 0;
+		top: calc(100% + 0.3rem);
+		z-index: 21;
+		display: flex;
+		flex-direction: column;
+		min-width: 10rem;
+		padding: 0.35rem;
+		background: var(--carte);
+		border: 1px solid var(--bord);
+		border-radius: var(--rayon);
+		box-shadow: var(--ombre);
+	}
+	.menu button {
+		font: inherit;
+		text-align: left;
+		padding: 0.5rem 0.65rem;
+		border: 0;
+		border-radius: var(--rayon-champ);
+		background: transparent;
+		color: var(--petrole);
+		cursor: pointer;
+		white-space: nowrap;
+	}
+	.menu button[aria-checked='true'] {
+		background: var(--accent-clair);
+		font-weight: 600;
+	}
 	.badge {
 		flex: none;
+		border: 0;
+		font-family: inherit;
+		color: inherit;
+		cursor: pointer;
 		font-size: 0.8rem;
 		font-weight: 600;
 		padding: 0.2rem 0.6rem;

@@ -12,6 +12,7 @@
 	import { chrono } from '#lib/chrono.svelte.js';
 	import { hms } from '#lib/duree.js';
 	import LigneGlissable from '#lib/LigneGlissable.svelte';
+	import LigneChose from '#lib/LigneChose.svelte';
 	import RechercheGlobale from './RechercheGlobale.svelte';
 	import { suivi, auteur, modifierSuivi } from '#lib/suivi.svelte.js';
 
@@ -117,6 +118,9 @@
 	const aujourdhui = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
 	const jourAffiche = aujourdhui.charAt(0).toUpperCase() + aujourdhui.slice(1);
 	const enCours = $derived(taches.liste.filter((t) => !estFaite(t) && t.statut_id === statutCle('en_cours')?.id).length);
+	const chosesDuJour = $derived(choses.some((c) => c.echeance === auj));
+	const tachesDuJour = $derived(liste.some((t) => !estFaite(t) && t.echeance === auj));
+	const aFaire = $derived(liste.filter((t) => !estFaite(t) && t.statut_id === statutCle('a_faire')?.id).length);
 	const enAttente = $derived(taches.liste.filter((t) => !estFaite(t) && t.statut_id === statutCle('en_attente')?.id).length);
 	const ceMois = $derived.by(() => {
 		const d = new Date();
@@ -193,6 +197,7 @@
 	{#if erreur}<p class="message erreur" role="alert">{erreur}</p>{/if}
 
 	<div class="indicateurs">
+		<div class="indicateur"><strong>{aFaire}</strong><span>Tâches à faire</span></div>
 		<div class="indicateur"><strong>{enCours}</strong><span>Tâches en cours</span></div>
 		<div class="indicateur attente"><strong>{enAttente}</strong><span>En attente du client</span></div>
 		<div class="indicateur fort"><strong>{hms(Math.round(ceMois * 60))}</strong><span>À facturer ce mois</span></div>
@@ -242,7 +247,7 @@
 				{/if}
 				<ul class="liste">
 					{#each liste as t (t.id)}
-						<LigneTache {t} onouvrir={(x) => (ouverte = x.id)} onerreur={(m) => (erreur = m)} />
+						<LigneTache {t} placeReveil={tachesDuJour} onouvrir={(x) => (ouverte = x.id)} onerreur={(m) => (erreur = m)} />
 					{:else}
 						<li class="vide">Aucune tâche.</li>
 					{/each}
@@ -267,14 +272,7 @@
 				{/if}
 				<ul class="liste">
 					{#each choses as c (c.id)}
-						<li class="chose">
-							<input type="checkbox" aria-label="Fait : {c.titre}" onchange={() => faite(c)} />
-							<span class="corps">
-								<strong>{c.titre}</strong>
-								<span class="sous">{[c.entreprise_id ? nomEntreprise(c.entreprise_id) : c.client_id ? nomClient(c.client_id) : '', jourCourt(c.echeance)].filter(Boolean).join(' · ')}</span>
-							</span>
-							{#if c.echeance && c.echeance < auj}<span class="badge retard">En retard</span>{/if}
-						</li>
+						<LigneChose {c} placeReveil={chosesDuJour} onerreur={(m) => (erreur = m)} />
 					{:else}
 						<li class="vide">Rien à faire.</li>
 					{/each}
@@ -363,7 +361,7 @@
 	}
 	.indicateurs {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
 		gap: 1rem;
 		margin-bottom: 1rem;
 	}
@@ -519,6 +517,12 @@
 		gap: 0.75rem;
 		padding: 0.6rem 0;
 		border-bottom: 1px solid var(--bord);
+	}
+	.reveil {
+		flex: none;
+		display: grid;
+		place-items: center;
+		color: var(--erreur);
 	}
 	.chose input {
 		width: 1.1rem;
