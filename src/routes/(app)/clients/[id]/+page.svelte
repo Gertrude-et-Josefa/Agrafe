@@ -418,7 +418,7 @@
 						<summary><h2>{r.nom}</h2></summary>
 						<div class="deux">
 							{#each champsDe(r.id) as c (c.id)}
-								<div class:large={c.type === 'texte_long' || c.type === 'adresse' || c.type === 'choix_multiples'}>
+								<div class:large={c.type === 'texte_long' || c.type === 'adresse' || c.type === 'choix_multiples' || c.type === 'email'}>
 									<ChampFiche champ={c} valeur={valeurEntreprise(e, c)} herite={heriteDe(e, c)} onsave={(v) => majEntreprise(e, c, v)} />
 								</div>
 							{/each}
@@ -571,24 +571,30 @@
 	.sous-onglets {
 		display: inline-flex;
 		flex-wrap: wrap;
+		gap: 0.4rem;
 		max-width: 100%;
-		background: var(--gris-bleute);
-		border-radius: var(--rayon);
-		padding: 0.25rem;
 		margin-bottom: 1rem;
 	}
 	.sous-onglets button {
 		font: inherit;
-		padding: 0.45rem 0.9rem;
-		border: 0;
-		border-radius: var(--rayon-champ);
-		background: transparent;
-		color: var(--texte-doux);
-		cursor: pointer;
-	}
-	.sous-onglets button[aria-selected='true'] {
+		font-size: 0.92rem;
+		padding: 0.4rem 1rem;
+		border: 1px solid var(--bord);
+		border-radius: 999px;
 		background: var(--carte);
 		color: var(--petrole);
+		cursor: pointer;
+		transition:
+			background 0.15s,
+			border-color 0.15s;
+	}
+	.sous-onglets button:hover {
+		border-color: var(--petrole);
+	}
+	.sous-onglets button[aria-selected='true'] {
+		background: var(--petrole);
+		border-color: var(--petrole);
+		color: #fff;
 		font-weight: 600;
 	}
 	.arret {

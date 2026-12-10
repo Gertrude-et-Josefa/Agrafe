@@ -47,6 +47,8 @@
 	const duree = $derived(forfait(t));
 	const fichiers = $derived(fichiersDe(t.id));
 	let echeanceEditee = $state(false);
+	let complementEdite = $state(false);
+	let nouveauComplement = $state('');
 	let nouvelleEcheance = $state('');
 	const echeance = $derived(t.echeance ? new Date(`${t.echeance}T00:00:00`).toLocaleDateString('fr-FR') : '');
 
@@ -119,6 +121,8 @@
 	let enEdition = $state(null);
 	let texteEdition = $state('');
 	let nouvelleNote = $state('');
+	/** @type {'note' | 'message'} */
+	let typeNote = $state('note');
 	let envoiNote = $state(false);
 	const cleBrouillon = $derived(`agrafe-brouillon-tache-${t.id}`);
 	// brouillon conservé si on ferme le panneau avant de déposer
@@ -146,7 +150,7 @@
 		if (!texte || envoiNote) return;
 		envoiNote = true;
 		await agir(async () => {
-			if (t.entreprise_id) await deposerSuivi({ entrepriseId: t.entreprise_id, type: 'note', texte, tache: { id: t.id } });
+			if (t.entreprise_id) await deposerSuivi({ entrepriseId: t.entreprise_id, type: typeNote, texte, tache: { id: t.id } });
 			else await modifierTache('taches', t.id, { note: [t.note, texte].filter(Boolean).join('\n') });
 			saisirNote('');
 		});
@@ -204,7 +208,21 @@
 <aside class="panneau" aria-label="Tâche" bind:this={zone}>
 	<div class="tete">
 		<div>
-			<h2>{libelleTache(t)}</h2>
+			{#if complementEdite}
+				<form class="complement-edition" onsubmit={(ev) => (ev.preventDefault(), agir(async () => { await modifierTache('taches', t.id, { complement: nouveauComplement.trim() || null }); complementEdite = false; }))}>
+					<span class="titre-fixe">{libelleTache(t)}</span>
+					<label for="cpl-{t.id}" class="visuellement-cache">Complément du nom</label>
+					<!-- svelte-ignore a11y_autofocus -->
+					<input id="cpl-{t.id}" bind:value={nouveauComplement} autofocus onkeydown={(ev) => ev.key === 'Escape' && (complementEdite = false)} />
+					<button type="submit" class="bouton petit">OK</button>
+					<button type="button" class="lien" onclick={() => (complementEdite = false)}>Annuler</button>
+				</form>
+			{:else}
+				<h2>
+					{libelleTache(t)}{#if t.complement}<small class="complement">{t.complement}</small>{/if}
+					<button type="button" class="icone crayon-titre" aria-label="Compléter le nom" title="Compléter le nom" onclick={() => ((complementEdite = true), (nouveauComplement = t.complement ?? ''))}>{@render crayon()}</button>
+				</h2>
+			{/if}
 			<p class="sous">
 				{#if t.entreprise_id && clientId}<a class="vers-fiche" href="/clients/{clientId}?onglet={t.entreprise_id}">{nomEntreprise(t.entreprise_id)}</a>{:else}{nomEntreprise(t.entreprise_id)}{/if}{#if echeance || echeanceModifiable(t)}{t.entreprise_id ? ' · ' : ''}{#if echeanceEditee}<span class="echeance-edition"><label for="ech-{t.id}" class="visuellement-cache">Échéance</label><input id="ech-{t.id}" type="date" bind:value={nouvelleEcheance} /><button type="button" class="bouton petit" disabled={!nouvelleEcheance} onclick={() => agir(async () => { await changerEcheance(t, nouvelleEcheance); echeanceEditee = false; })}>OK</button><button type="button" class="lien" onclick={() => (echeanceEditee = false)}>Annuler</button></span>{:else if echeanceModifiable(t)}<button type="button" class="lien echeance-lien" title="Changer l'échéance" onclick={() => ((echeanceEditee = true), (nouvelleEcheance = t.echeance ?? ''))}>{echeance ? `échéance ${echeance}` : 'échéance'}</button>{:else}échéance {echeance}{/if}{/if}
 			</p>
@@ -337,6 +355,12 @@
 				{/each}
 			</ul>
 		{/if}
+		{#if t.entreprise_id}
+			<div class="type-note" role="tablist" aria-label="Type">
+				<button type="button" role="tab" aria-selected={typeNote === 'note'} onclick={() => (typeNote = 'note')}>Note privée</button>
+				<button type="button" role="tab" aria-selected={typeNote === 'message'} onclick={() => (typeNote = 'message')}>Message au client</button>
+			</div>
+		{/if}
 		<form class="nouvelle-note" onsubmit={(ev) => (ev.preventDefault(), deposerNote())}>
 			<textarea id="note-tache" rows="3" value={nouvelleNote} oninput={(ev) => saisirNote(ev.currentTarget.value)} onkeydown={(ev) => ev.key === 'Enter' && (ev.metaKey || ev.ctrlKey) && (ev.preventDefault(), deposerNote())}></textarea>
 			<button type="submit" class="bouton" disabled={envoiNote || !nouvelleNote.trim()}>Déposer</button>
@@ -361,9 +385,6 @@
 		{/if}
 	</div>
 
-	{#if clientId && t.entreprise_id}
-		<a class="lien-suivi" href="/clients/{clientId}?onglet={t.entreprise_id}&sous=suivi">Notes et messages</a>
-	{/if}
 
 	{#if erreur}<p class="message erreur" role="alert">{erreur}</p>{/if}
 
@@ -483,10 +504,6 @@
 	.ajout-lien {
 		align-self: flex-start;
 		font-size: 0.9rem;
-	}
-	.lien-suivi {
-		font-size: 0.9rem;
-		color: var(--petrole);
 	}
 	.panneau {
 		background: var(--carte);
@@ -634,6 +651,7 @@
 	}
 	.edition-note {
 		flex: 1;
+		align-self: stretch;
 		display: flex;
 		flex-direction: column;
 		gap: 0.4rem;
@@ -652,7 +670,31 @@
 		align-items: center;
 		gap: 0.75rem;
 	}
+	.type-note {
+		display: inline-flex;
+		gap: 0.25rem;
+		padding: 0.2rem;
+		border-radius: 999px;
+		background: var(--gris-bleute);
+	}
+	.type-note button {
+		font: inherit;
+		font-size: 0.85rem;
+		border: 0;
+		border-radius: 999px;
+		padding: 0.3rem 0.8rem;
+		background: none;
+		color: var(--texte-doux);
+		cursor: pointer;
+	}
+	.type-note button[aria-selected='true'] {
+		background: var(--carte);
+		color: var(--petrole);
+		font-weight: 600;
+		box-shadow: 0 1px 3px rgb(3 45 50 / 0.12);
+	}
 	.nouvelle-note {
+		align-self: stretch;
 		display: flex;
 		flex-direction: column;
 		gap: 0.4rem;
@@ -662,6 +704,39 @@
 	}
 	.notes-suivi small {
 		color: var(--texte-doux);
+	}
+	.complement {
+		margin-left: 0.4rem;
+		font-family: var(--police-texte, inherit);
+		font-size: 0.8rem;
+		font-weight: 500;
+		color: var(--texte-doux);
+	}
+	.crayon-titre {
+		vertical-align: middle;
+		margin-left: 0.2rem;
+		border: 0;
+		background: none;
+		color: var(--texte-doux);
+		cursor: pointer;
+		padding: 0.1rem;
+	}
+	.complement-edition {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.4rem;
+	}
+	.complement-edition .titre-fixe {
+		font-family: var(--police-titre);
+		font-weight: 700;
+		font-size: 1.1rem;
+		color: var(--petrole);
+	}
+	.complement-edition input {
+		flex: 1 1 10rem;
+		width: auto;
+		padding: 0.35rem 0.6rem;
 	}
 	.echeance-lien {
 		font: inherit;

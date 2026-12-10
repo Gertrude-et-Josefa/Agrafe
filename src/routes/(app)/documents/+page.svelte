@@ -185,7 +185,7 @@
 <div class="haut">
 	<h1>Référentiel</h1>
 	<div class="actions">
-		{#if onglet === 'documents'}<button class="bouton secondaire" onclick={() => (importer = true)}>Importer depuis Notion</button>{/if}
+		{#if onglet === 'documents'}<button class="bouton secondaire" onclick={() => (importer = true)}>Importer</button>{/if}
 		<button class="bouton" onclick={nouveau}>{onglet === 'cdc' ? '+ Cahier des charges' : '+ Nouveau document'}</button>
 	</div>
 </div>

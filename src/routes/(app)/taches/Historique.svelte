@@ -16,7 +16,7 @@
 		const q = simple(recherche.trim());
 		const faites = taches.liste
 			.filter(estFaite)
-			.filter((t) => !q || simple(`${libelleTache(t)} ${nomEntreprise(t.entreprise_id)}`).includes(q))
+			.filter((t) => !q || simple(`${libelleTache(t)} ${t.complement ?? ''} ${nomEntreprise(t.entreprise_id)}`).includes(q))
 			.sort((a, b) => quand(b).getTime() - quand(a).getTime());
 		/** @type {Map<string, { cle: string, titre: string, liste: any[] }>} */
 		const groupes = new Map();
@@ -47,7 +47,7 @@
 							<span class="jour-nom">{quand(t).toLocaleDateString('fr-FR', { weekday: 'short' })}</span>
 						</span>
 						<span class="texte">
-							<span class="nom">{libelleTache(t)}</span>
+							<span class="nom">{libelleTache(t)}{#if t.complement}<small class="complement"> {t.complement}</small>{/if}</span>
 							<span class="ent">{nomEntreprise(t.entreprise_id) || 'Sans entreprise'}</span>
 						</span>
 						<span class="coche" aria-hidden="true">✓</span>
@@ -166,6 +166,11 @@
 		background: var(--accent-clair);
 	}
 	.doux {
+		color: var(--texte-doux);
+	}
+	.complement {
+		font-weight: 500;
+		font-size: 0.8em;
 		color: var(--texte-doux);
 	}
 </style>

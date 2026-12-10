@@ -288,6 +288,7 @@
 			<button type="submit" class="bouton" disabled={envoi || !ent || (!texte.trim() && !fichiers.length && !liensJoints.length && !tache)}>{mode === 'message' ? 'Envoyer' : 'Déposer'}</button>
 		</div>
 	</div>
+	<p class="raccourcis"><span><kbd>/</kbd> rattacher à une tâche</span><span><kbd>//</kbd> chose à faire</span><span><kbd>[]</kbd> case à cocher de la tâche</span></p>
 
 	{#if propositionTemps}
 		<div class="temps" role="status">
@@ -299,6 +300,25 @@
 </form>
 
 <style>
+	.raccourcis {
+		margin: 0;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.3rem 1rem;
+		font-size: 0.78rem;
+		color: var(--texte-doux);
+	}
+	.raccourcis kbd {
+		font-family: inherit;
+		font-weight: 700;
+		font-size: 0.75rem;
+		padding: 0.05rem 0.35rem;
+		margin-right: 0.15rem;
+		border-radius: 4px;
+		border: 1px solid var(--bord);
+		background: var(--gris-bleute);
+		color: var(--petrole);
+	}
 	.vignette {
 		position: relative;
 		display: inline-block;

@@ -97,7 +97,7 @@
 					<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
 				</a>
 			{/if}
-			{#if champ.type !== 'texte_long'}
+			{#if champ.type !== 'texte_long' && champ.type !== 'liste'}
 				<button type="button" class="icone copier" onclick={copier} aria-label={copie ? 'Copié' : 'Copier'} title={copie ? 'Copié' : 'Copier'} disabled={!texteACopier}>
 					{#if copie}
 						<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg>

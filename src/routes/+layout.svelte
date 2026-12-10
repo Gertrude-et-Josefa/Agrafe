@@ -100,8 +100,8 @@
 		font-size: 0.92rem;
 		line-height: 1.45;
 		field-sizing: content;
-		min-height: 4.5rem;
-		max-height: 20rem;
+		min-height: 6.5rem;
+		max-height: 22rem;
 		overflow-y: auto;
 		resize: vertical;
 	}

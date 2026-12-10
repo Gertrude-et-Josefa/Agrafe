@@ -22,7 +22,7 @@
 	// « Ma page 1a2b3c…(32 caractères).md » → « Ma page »
 	const nomPropre = (/** @type {string} */ n) =>
 		n
-			.replace(/\.(md|markdown|txt|csv)$/i, '')
+			.replace(/\.(md|markdown|txt|csv|docx)$/i, '')
 			.replace(/\s+[0-9a-f]{32}$/i, '')
 			.replace(/_all$/i, '')
 			.trim();
@@ -67,6 +67,11 @@
 						}
 					};
 					await parcourir(await JSZip.loadAsync(f));
+				} else if (/\.docx$/i.test(f.name)) {
+					// Word : converti en Markdown (titres, listes, gras)
+					const mammoth = /** @type {any} */ (await import('mammoth'));
+					const { value } = await (mammoth.default ?? mammoth).convertToMarkdown({ arrayBuffer: await f.arrayBuffer() });
+					res.push(versPage(f.name, String(value).replace(/\\([.\-()!#])/g, '$1'), ''));
 				} else if (/\.(md|markdown|txt|csv)$/i.test(f.name)) res.push(versPage(f.name, await f.text(), ''));
 			}
 			pages = res.filter((p) => p.titre);
@@ -86,7 +91,7 @@
 			const nouveaux = [];
 			let cible = destination || null;
 			if (destination === 'nouveau') {
-				const { data, error } = await supabase.from('dossiers').insert({ espace_id: espaces.actifId, nom: 'Import Notion', ordre: dossiers.length + 1 }).select().single();
+				const { data, error } = await supabase.from('dossiers').insert({ espace_id: espaces.actifId, nom: 'Import', ordre: dossiers.length + 1 }).select().single();
 				if (error) throw error;
 				nouveaux.push(data);
 				cible = data.id;
@@ -111,14 +116,14 @@
 
 <div class="fond" role="presentation" onclick={(e) => e.target === e.currentTarget && !envoi && onfermer()}>
 	<section class="fenetre" role="dialog" aria-modal="true" aria-labelledby="titre-notion">
-		<h2 id="titre-notion">Importer depuis Notion</h2>
+		<h2 id="titre-notion">Importer</h2>
 		<label for="notion-fichier">Fichier</label>
-		<input id="notion-fichier" type="file" multiple accept=".zip,.md,.markdown,.txt,.csv" onchange={lire} disabled={lecture || envoi} />
+		<input id="notion-fichier" type="file" multiple accept=".docx,.md,.markdown,.txt,.csv,.zip" onchange={lire} disabled={lecture || envoi} />
 		<label for="notion-dossier">Dossier</label>
 		<select id="notion-dossier" bind:value={destination}>
 			<option value="">Aucun</option>
 			{#each dossiers as d (d.id)}<option value={d.id}>{d.nom}</option>{/each}
-			<option value="nouveau">Nouveau dossier « Import Notion »</option>
+			<option value="nouveau">Nouveau dossier « Import »</option>
 		</select>
 		{#if pages.length}
 			<ul class="pages">
