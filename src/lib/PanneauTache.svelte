@@ -6,7 +6,7 @@
 	import StatutTemps from '#lib/StatutTemps.svelte';
 	import TempsFormulaire from '#lib/TempsFormulaire.svelte';
 	import { chrono } from '#lib/chrono.svelte.js';
-	import { suivi, chargerParTache, cocher } from '#lib/suivi.svelte.js';
+	import { suivi, chargerParTache, cocher, modifierSuivi, deposer as deposerSuivi } from '#lib/suivi.svelte.js';
 	import AjoutLien from '#lib/AjoutLien.svelte';
 	import LiensAffiches from '#lib/LiensAffiches.svelte';
 	import { chargerLiens, liensDeLaTache, ajouterLien, retirerLien } from '#lib/liens.svelte.js';
@@ -108,6 +108,61 @@
 	const notesSuivi = $derived((suivi.parTache[t.id] ?? []).filter((n) => !n.a_cocher && n.texte));
 	const clientId = $derived(t.client_id ?? ref.entreprises.find((e) => e.id === t.entreprise_id)?.client_id ?? null);
 	const total = $derived(temps.reduce((s, x) => s + (x.fin ? secondes(x.debut, x.fin) : 0), 0) / 60);
+
+	// ------------------------------------------------ notes de la tâche
+	/** @type {string | null} 'tache' (note de la fiche) ou id d'une note du suivi */
+	let enEdition = $state(null);
+	let texteEdition = $state('');
+	let nouvelleNote = $state('');
+	let envoiNote = $state(false);
+	const cleBrouillon = $derived(`agrafe-brouillon-tache-${t.id}`);
+	// brouillon conservé si on ferme le panneau avant de déposer
+	$effect(() => {
+		const cle = cleBrouillon;
+		try {
+			nouvelleNote = localStorage.getItem(cle) ?? '';
+		} catch {
+			nouvelleNote = '';
+		}
+		enEdition = null;
+	});
+	/** @param {string} v */
+	function saisirNote(v) {
+		nouvelleNote = v;
+		try {
+			if (v.trim()) localStorage.setItem(cleBrouillon, v);
+			else localStorage.removeItem(cleBrouillon);
+		} catch {
+			/* stockage indisponible */
+		}
+	}
+	async function deposerNote() {
+		const texte = nouvelleNote.trim();
+		if (!texte || envoiNote) return;
+		envoiNote = true;
+		await agir(async () => {
+			if (t.entreprise_id) await deposerSuivi({ entrepriseId: t.entreprise_id, type: 'note', texte, tache: { id: t.id } });
+			else await modifierTache('taches', t.id, { note: [t.note, texte].filter(Boolean).join('\n') });
+			saisirNote('');
+		});
+		envoiNote = false;
+	}
+	/** @param {string} cle @param {string} texte */
+	function editer(cle, texte) {
+		enEdition = cle;
+		texteEdition = texte;
+	}
+	/** @param {any} n note du suivi, ou null pour la note de la fiche */
+	async function validerEdition(n) {
+		const v = texteEdition.trim();
+		await agir(() => (n ? modifierSuivi(n, { texte: v }) : modifierTache('taches', t.id, { note: v || null })));
+		enEdition = null;
+	}
+	/** @param {any} n */
+	function supprimerNote(n) {
+		if (!confirm('Supprimer cette note ?')) return;
+		agir(() => (n ? modifierSuivi(n, { deleted_at: new Date().toISOString() }) : modifierTache('taches', t.id, { note: null })));
+	}
 
 	/** @param {() => Promise<any>} action */
 	async function agir(action) {
@@ -245,14 +300,39 @@
 
 	<div class="bloc">
 		<label for="note-tache" class="titre">Note</label>
-		{#if notesSuivi.length}
+		{#if t.note || notesSuivi.length}
 			<ul class="notes-suivi">
-				{#each notesSuivi as n (n.id)}
-					<li><span class="texte-note">{n.texte}</span> <small>· {new Date(`${n.date_suivi}T00:00:00`).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })}</small></li>
+				{#each [...(t.note ? [{ cle: 'tache', n: null, texte: t.note, date: '' }] : []), ...notesSuivi.map((n) => ({ cle: n.id, n, texte: n.texte, date: n.date_suivi }))] as item (item.cle)}
+					<li>
+						{#if enEdition === item.cle}
+							<form class="edition-note" onsubmit={(ev) => (ev.preventDefault(), validerEdition(item.n))}>
+								<label for="ed-{item.cle}" class="visuellement-cache">Texte de la note</label>
+								<!-- svelte-ignore a11y_autofocus -->
+								<textarea id="ed-{item.cle}" rows="4" bind:value={texteEdition} autofocus onkeydown={(ev) => ev.key === 'Escape' && (enEdition = null)}></textarea>
+								<div class="edition-boutons">
+									<button type="button" class="lien" onclick={() => (enEdition = null)}>Annuler</button>
+									<button type="submit" class="bouton" disabled={!!item.n && !texteEdition.trim()}>Enregistrer</button>
+								</div>
+							</form>
+						{:else}
+							<span class="texte-note">{item.texte}{#if item.date} <small>· {new Date(`${item.date}T00:00:00`).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })}</small>{/if}</span>
+							<span class="actions-note">
+								<button type="button" class="icone" aria-label="Modifier la note" title="Modifier" onclick={() => editer(item.cle, item.texte)}>
+									<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>
+								</button>
+								<button type="button" class="icone" aria-label="Supprimer la note" title="Supprimer" onclick={() => supprimerNote(item.n)}>
+									<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>
+								</button>
+							</span>
+						{/if}
+					</li>
 				{/each}
 			</ul>
 		{/if}
-		<textarea id="note-tache" rows="2" value={t.note ?? ''} onchange={(e) => agir(() => modifierTache('taches', t.id, { note: e.currentTarget.value.trim() || null }))}></textarea>
+		<form class="nouvelle-note" onsubmit={(ev) => (ev.preventDefault(), deposerNote())}>
+			<textarea id="note-tache" rows="3" value={nouvelleNote} oninput={(ev) => saisirNote(ev.currentTarget.value)} onkeydown={(ev) => ev.key === 'Enter' && (ev.metaKey || ev.ctrlKey) && (ev.preventDefault(), deposerNote())}></textarea>
+			<button type="submit" class="bouton" disabled={envoiNote || !nouvelleNote.trim()}>Déposer</button>
+		</form>
 	</div>
 
 	<div class="bloc">
@@ -516,12 +596,59 @@
 		gap: 0.35rem;
 	}
 	.notes-suivi li {
-		padding: 0.4rem 0.6rem;
+		display: flex;
+		align-items: flex-start;
+		gap: 0.4rem;
+		padding: 0.4rem 0.4rem 0.4rem 0.6rem;
 		border-radius: var(--rayon-champ);
 		background: var(--gris-bleute);
 	}
 	.texte-note {
+		flex: 1;
+		min-width: 0;
 		white-space: pre-line;
+		overflow-wrap: anywhere;
+	}
+	.actions-note {
+		flex: none;
+		display: flex;
+		gap: 0.1rem;
+	}
+	.actions-note .icone {
+		border: none;
+		background: none;
+		padding: 0.2rem;
+		color: var(--texte-doux);
+		cursor: pointer;
+	}
+	.actions-note .icone:hover {
+		color: var(--petrole);
+	}
+	.edition-note {
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+		gap: 0.4rem;
+	}
+	.edition-note textarea,
+	.nouvelle-note textarea {
+		width: 100%;
+		align-self: stretch;
+	}
+	.texte-note small {
+		margin-left: 0.25rem;
+	}
+	.edition-boutons {
+		display: flex;
+		justify-content: flex-end;
+		align-items: center;
+		gap: 0.75rem;
+	}
+	.nouvelle-note {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-end;
+		gap: 0.4rem;
 	}
 	.notes-suivi small {
 		color: var(--texte-doux);
