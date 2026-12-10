@@ -1,4 +1,5 @@
 <script>
+	import { taches, libelleTache, estFaite, statutCle, changerStatut } from '#lib/taches.svelte.js';
 	import { chrono, demarrer, arreter, modifier, basculerEtiquette, confirmer, pauser, reprendrePause, terminerPause, supprimerChrono } from '#lib/chrono.svelte.js';
 	import { ref, projetsDuClient, creerProjet, creerClient, creerEtiquette, clientsActifs, entreprisesDuClient, entrepriseParDefaut, nomAffiche } from '#lib/referentiel.svelte.js';
 	import ChoixCreation from '#lib/ChoixCreation.svelte';
@@ -120,6 +121,15 @@
 		if ((rempli || ecoule > 300) && !confirm('Supprimer ce chrono ? Le temps ne sera pas enregistré.')) return;
 		agir(() => supprimerChrono());
 	}
+
+	/** Arrêter : si le chrono était lancé depuis une tâche, on propose de la marquer faite */
+	async function arreterAvecTache() {
+		const tacheId = chrono.enCours?.tache_id;
+		await arreter();
+		const t = tacheId ? taches.liste.find((x) => x.id === tacheId) : null;
+		const faite = statutCle('faite');
+		if (t && faite && !estFaite(t) && confirm(`« ${libelleTache(t)} » est faite ?`)) await changerStatut(t, faite.id);
+	}
 </script>
 
 <section class="chrono" class:actif={!!chrono.enCours} aria-label="Chrono">
@@ -153,7 +163,7 @@
 				</button>
 			{/each}
 			<button class="bouton secondaire pause" disabled={occupe} onclick={() => agir(pauser)}>⏸ Pause</button>
-			<button class="bouton arreter" disabled={occupe} onclick={() => agir(() => arreter())}>■ Arrêter</button>
+			<button class="bouton arreter" disabled={occupe} onclick={() => agir(arreterAvecTache)}>■ Arrêter</button>
 		</div>
 
 		<div class="champs">

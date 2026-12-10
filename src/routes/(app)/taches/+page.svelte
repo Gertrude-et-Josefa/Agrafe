@@ -49,6 +49,9 @@
 		}
 		const sans = ouvertes.filter((t) => !t.echeance);
 		if (sans.length) groupes.push({ titre: 'Sans échéance', liste: sans });
+		// Faites : les plus récentes d'abord
+		const faites = taches.liste.filter((t) => estFaite(t)).sort((a, b) => (b.fait_le ?? b.echeance ?? '').localeCompare(a.fait_le ?? a.echeance ?? ''));
+		if (faites.length) groupes.push({ titre: 'Faites', liste: faites });
 		return groupes;
 	});
 
@@ -94,7 +97,7 @@
 						</ul>
 					</section>
 				{:else}
-					<p class="doux">Aucune tâche à venir.</p>
+					<p class="doux">Aucune tâche.</p>
 				{/each}
 			</div>
 			{#if tache}

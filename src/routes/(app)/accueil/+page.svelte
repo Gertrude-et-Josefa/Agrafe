@@ -195,7 +195,7 @@
 	<div class="indicateurs">
 		<div class="indicateur"><strong>{enCours}</strong><span>Tâches en cours</span></div>
 		<div class="indicateur attente"><strong>{enAttente}</strong><span>En attente du client</span></div>
-		<div class="indicateur fort"><strong>{hm(ceMois)}</strong><span>À facturer ce mois</span></div>
+		<div class="indicateur fort"><strong>{hms(Math.round(ceMois * 60))}</strong><span>À facturer ce mois</span></div>
 	</div>
 
 	<div class="disposition">
@@ -295,7 +295,7 @@
 								<tr>
 									<td><a href={lienRapport(l)}>{nomLigne(l)}</a></td>
 									<td>{MOIS[l.mois]} {l.annee}</td>
-									<td class="nombre">{l.minutes ? hm(l.minutes) : ''}</td>
+									<td class="nombre">{l.minutes ? hms(Math.round(l.minutes * 60)) : ''}</td>
 									<td>
 										<div class="statuts">
 											{#if l.minutes}<span class="badge a-facturer">À facturer</span>{/if}

@@ -2,8 +2,10 @@
 	import { supabase } from '#lib/supabase.js';
 	import { messageErreur } from '#lib/erreurs.js';
 	import { nomEntreprise } from '#lib/referentiel.svelte.js';
-	import { hm, secondes } from '#lib/duree.js';
+	import { hms, secondes } from '#lib/duree.js';
 	import StatutTemps from '#lib/StatutTemps.svelte';
+	import TempsFormulaire from '#lib/TempsFormulaire.svelte';
+	import { chrono } from '#lib/chrono.svelte.js';
 	import { suivi, chargerParTache, cocher } from '#lib/suivi.svelte.js';
 	import AjoutLien from '#lib/AjoutLien.svelte';
 	import LiensAffiches from '#lib/LiensAffiches.svelte';
@@ -43,11 +45,14 @@
 	$effect(() => {
 		const id = t.id;
 		void t.temps_id;
+		void rechargement;
+		void chrono.version;
 		supabase
 			.from('temps')
-			.select('id, debut, fin, facturable, facture, paye')
+			.select('*, temps_etiquettes(etiquette_id)')
 			.eq('tache_id', id)
 			.is('deleted_at', null)
+			.order('debut')
 			.then(({ data }) => (temps = data ?? []));
 	});
 	$effect(() => {
@@ -55,6 +60,39 @@
 		chargerLiens('tache_id', [t.id]);
 	});
 	let ajoutLien = $state(false);
+	let rechargement = $state(0);
+	/** @type {any | null} temps ouvert dans le formulaire */
+	let tempsEdite = $state(null);
+	/** @param {any} x */
+	function supprimerTemps(x) {
+		if (!confirm('Mettre ce temps à la corbeille ?')) return;
+		agir(async () => {
+			const { error } = await supabase.from('temps').update({ deleted_at: new Date().toISOString() }).eq('id', x.id);
+			if (error) throw error;
+			rechargement++;
+		});
+	}
+	/** @param {any} x */
+	const quandTemps = (x) => {
+		const d = new Date(x.debut);
+		const h = (/** @type {Date} */ v) => v.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+		return `${d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })} · ${h(d)}${x.fin ? `-${h(new Date(x.fin))}` : ''}`;
+	};
+	// Renommer un justificatif
+	/** @type {string | null} */
+	let fichierRenomme = $state(null);
+	let nomFichier = $state('');
+	/** @param {any} f */
+	function renommer(f) {
+		const nom = nomFichier.trim();
+		if (!nom) return;
+		agir(async () => {
+			const { error } = await supabase.from('fichiers').update({ nom }).eq('id', f.id);
+			if (error) throw error;
+			f.nom = nom;
+			fichierRenomme = null;
+		});
+	}
 	const liensTache = $derived(liensDeLaTache(t.id));
 	const aCocher = $derived(suivi.parTache[t.id] ?? []);
 	const clientId = $derived(t.client_id ?? ref.entreprises.find((e) => e.id === t.entreprise_id)?.client_id ?? null);
@@ -128,7 +166,19 @@
 		<div class="bloc">
 			<span class="titre">Justificatif</span>
 			{#each fichiers as f (f.id)}
-				<button type="button" class="fichier" onclick={() => agir(() => ouvrirFichier(f))}>{f.nom}</button>
+				{#if fichierRenomme === f.id}
+					<form class="renommer" onsubmit={(e) => (e.preventDefault(), renommer(f))}>
+						<label for="nom-{f.id}" class="visuellement-cache">Nom du fichier</label>
+						<input id="nom-{f.id}" bind:value={nomFichier} />
+						<button class="bouton petit" type="submit">OK</button>
+						<button class="lien" type="button" onclick={() => (fichierRenomme = null)}>Annuler</button>
+					</form>
+				{:else}
+					<span class="ligne-fichier">
+						<button type="button" class="fichier" title={f.nom} onclick={() => agir(() => ouvrirFichier(f))}>{f.nom}</button>
+						<button type="button" class="icone" aria-label="Renommer {f.nom}" title="Renommer" onclick={() => ((fichierRenomme = f.id), (nomFichier = f.nom))}>{@render crayon()}</button>
+					</span>
+				{/if}
 			{/each}
 			<label class="deposer" class:attention={t.provisoire}>
 				<input type="file" onchange={deposer} disabled={envoi} />
@@ -140,16 +190,30 @@
 	<div class="bloc">
 		<span class="titre">Temps</span>
 		{#if duree}
-			<p class="valeur">{hm(duree)} <span class="sous">forfait</span></p>
+			<p class="valeur">{hms(duree * 60)} <span class="sous">forfait</span></p>
 		{:else}
-			<p class="valeur">{hm(total)}</p>
+			<p class="valeur">{hms(Math.round(total * 60))}</p>
 			{#if !estFaite(t)}
 				<button type="button" class="bouton secondaire petit" onclick={() => agir(() => chronoSurTache(t))}>▶ Lancer le chrono</button>
 			{/if}
 		{/if}
-		{#each temps as x (x.id)}
-			<StatutTemps t={x} onchange={(c) => majTemps(x, c)} />
-		{/each}
+		{#if temps.length}
+			<ul class="temps-liste">
+				{#each temps as x (x.id)}
+					<li>
+						<span class="temps-ligne">
+							<span class="quand">{quandTemps(x)}</span>
+							<strong>{x.fin ? hms(secondes(x.debut, x.fin)) : 'en cours'}</strong>
+							<button type="button" class="icone" aria-label="Modifier ce temps" title="Modifier" onclick={() => (tempsEdite = x)}>{@render crayon()}</button>
+							<button type="button" class="icone" aria-label="Supprimer ce temps" title="Supprimer" onclick={() => supprimerTemps(x)}>
+								<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>
+							</button>
+						</span>
+						<StatutTemps t={x} onchange={(c) => majTemps(x, c)} />
+					</li>
+				{/each}
+			</ul>
+		{/if}
 	</div>
 
 	<div class="bloc">
@@ -186,7 +250,87 @@
 	{/if}
 </aside>
 
+{#snippet crayon()}
+	<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5 19h4L19.5 8.5a2.1 2.1 0 0 0-3-3L6 16v3zM14.5 7.5l3 3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>
+{/snippet}
+
+{#if tempsEdite}
+	<TempsFormulaire
+		espaceId={tempsEdite.espace_id}
+		temps={tempsEdite}
+		etiquettesDuTemps={(tempsEdite.temps_etiquettes ?? []).map((/** @type {any} */ e) => e.etiquette_id)}
+		fermer={(change) => {
+			tempsEdite = null;
+			if (change) rechargement++;
+		}}
+	/>
+{/if}
+
 <style>
+	.ligne-fichier {
+		display: flex;
+		align-items: center;
+		gap: 0.3rem;
+		max-width: 100%;
+		min-width: 0;
+	}
+	.ligne-fichier .fichier {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		text-align: left;
+	}
+	.renommer {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.4rem;
+		align-items: center;
+		width: 100%;
+	}
+	.renommer input {
+		flex: 1 1 10rem;
+		width: auto;
+		min-width: 0;
+	}
+	.icone {
+		flex: none;
+		width: 1.9rem;
+		height: 1.9rem;
+		display: inline-grid;
+		place-items: center;
+		border: 0;
+		border-radius: var(--rayon-champ);
+		background: transparent;
+		color: var(--texte-doux);
+		cursor: pointer;
+	}
+	.temps-liste {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		width: 100%;
+		display: flex;
+		flex-direction: column;
+		gap: 0.5rem;
+	}
+	.temps-liste li {
+		display: flex;
+		flex-direction: column;
+		gap: 0.2rem;
+		padding-bottom: 0.5rem;
+		border-bottom: 1px solid var(--bord);
+	}
+	.temps-ligne {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+	}
+	.temps-ligne .quand {
+		flex: 1;
+		color: var(--texte-doux);
+		font-size: 0.85rem;
+	}
 	.cases {
 		list-style: none;
 		margin: 0;

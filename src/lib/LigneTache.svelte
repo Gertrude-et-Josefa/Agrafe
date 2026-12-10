@@ -1,8 +1,9 @@
 <script>
 	import { messageErreur } from '#lib/erreurs.js';
 	import { nomEntreprise } from '#lib/referentiel.svelte.js';
-	import { hm } from '#lib/duree.js';
+	import { hms } from '#lib/duree.js';
 	import { libelleTache, statutAffiche, ficheCatalogue, forfait, estFaite, changerStatut, statutCle, chronoSurTache } from '#lib/taches.svelte.js';
+	import { chrono, pauser, arreter, reprendrePause, terminerPause } from '#lib/chrono.svelte.js';
 
 	/**
 	 * Une tâche en liste : nom, entreprise et échéance, statut, et l'action rapide
@@ -23,6 +24,20 @@
 		} catch (e) {
 			onerreur(messageErreur(e));
 		}
+	}
+
+	// Chrono lancé sur cette tâche : en cours, ou en pause
+	const enMarche = $derived(chrono.enCours?.tache_id === t.id);
+	const enPause = $derived(!enMarche && chrono.pause?.tache_id === t.id);
+
+	/** Stop : le temps est enregistré sur la tâche et la tâche est faite */
+	function stop() {
+		agir(async () => {
+			if (enMarche) await arreter();
+			else if (enPause) await terminerPause();
+			const s = statutCle('faite');
+			if (s && (await changerStatut(t, s.id))) onouvrir(t);
+		});
 	}
 
 	function faite() {
@@ -46,9 +61,22 @@
 	{:else if t.provisoire}
 		<button type="button" class="action corail" onclick={() => onouvrir(t)}>Justificatif</button>
 	{:else if estFaite(t)}
-		{#if duree}<span class="duree">{hm(duree)}</span>{/if}
+		{#if duree}<span class="duree">{hms(duree * 60)}</span>{/if}
 	{:else if duree}
-		<button type="button" class="action" onclick={faite}>✓ Fait · {hm(duree)}</button>
+		<button type="button" class="action" onclick={faite}>✓ Fait · {hms(duree * 60)}</button>
+	{:else if enMarche || enPause}
+		{#if enMarche}
+			<button type="button" class="lecture" aria-label="Pause" title="Pause" onclick={() => agir(() => pauser())}>
+				<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor" /></svg>
+			</button>
+		{:else}
+			<button type="button" class="lecture" aria-label="Reprendre le chrono" title="Reprendre" onclick={() => agir(() => reprendrePause())}>
+				<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M8 5l11 7-11 7z" fill="currentColor" /></svg>
+			</button>
+		{/if}
+		<button type="button" class="action" aria-label="Arrêter : tâche faite" title="Stop : tâche faite" onclick={stop}>
+			<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" style="vertical-align: -1px"><path d="M6 6h12v12H6z" fill="currentColor" /></svg> Stop
+		</button>
 	{:else}
 		<button type="button" class="lecture" aria-label="Lancer le chrono" title="Lancer le chrono" onclick={() => agir(() => chronoSurTache(t))}>
 			<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M8 5l11 7-11 7z" fill="currentColor" /></svg>

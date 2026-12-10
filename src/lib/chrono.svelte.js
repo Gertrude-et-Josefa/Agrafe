@@ -95,6 +95,7 @@ function infosDe(t, etiquettes) {
 		client_id: t.client_id ?? null,
 		projet_id: t.projet_id ?? null,
 		...('entreprise_id' in t ? { entreprise_id: t.entreprise_id ?? null } : {}),
+		...(t.tache_id ? { tache_id: t.tache_id } : {}),
 		note: t.note ?? null,
 		etiquettes
 	};
@@ -200,6 +201,7 @@ export async function reprendre() {
 	await demarrer(r.espaceId, r);
 	chrono.remplace = null;
 	if (r.entreprise_id) await modifier({ entreprise_id: r.entreprise_id });
+	if (r.tache_id) await modifier({ tache_id: r.tache_id });
 	for (const e of r.etiquettes ?? []) if (!chrono.etiquettes.includes(e)) await basculerEtiquette(e);
 }
 

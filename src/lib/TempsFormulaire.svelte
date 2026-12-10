@@ -7,6 +7,7 @@
 	import ChampDuree from '#lib/ChampDuree.svelte';
 	import { versChampDate } from '#lib/duree.js';
 	import { messageErreur } from '#lib/erreurs.js';
+	import { taches, libelleTache } from '#lib/taches.svelte.js';
 
 	/**
 	 * Saisie ou modification d'un temps.
@@ -23,6 +24,16 @@
 	let projetId = $state(temps?.projet_id ?? '');
 	let entrepriseId = $state(temps?.entreprise_id ?? '');
 	let note = $state(temps?.note ?? '');
+	let tacheId = $state(temps?.tache_id ?? '');
+	// Tâches de l'entreprise (ou du client) pour y rattacher ce temps
+	const tachesPossibles = $derived(
+		!taches.disponible
+			? []
+			: taches.liste
+					.filter((t) => (entrepriseId ? t.entreprise_id === entrepriseId : clientId && t.client_id === clientId) || t.id === tacheId)
+					.sort((a, b) => (b.echeance ?? '').localeCompare(a.echeance ?? ''))
+					.map((t) => ({ id: t.id, libelle: libelleTache(t), detail: t.echeance ? new Date(`${t.echeance}T00:00:00`).toLocaleDateString('fr-FR') : '' }))
+	);
 	let facturable = $state(temps?.facturable ?? true);
 	let facture = $state(temps?.facture ?? false);
 	let paye = $state(temps?.paye ?? false);
@@ -87,6 +98,7 @@
 				projet_id: projetId || null,
 				...(ref.avecEntreprises ? { entreprise_id: entreprises.some((e) => e.id === entrepriseId) ? entrepriseId : null } : {}),
 				note: note.trim() || null,
+				...(taches.disponible ? { tache_id: tachesPossibles.some((t) => t.id === tacheId) ? tacheId : null } : {}),
 				facturable,
 				facture,
 				paye
@@ -186,6 +198,11 @@
 					<option value="">Non précisée</option>
 					{#each entreprises as en (en.id)}<option value={en.id}>{en.nom}</option>{/each}
 				</select>
+			{/if}
+
+			{#if tachesPossibles.length}
+				<label for="t-tache">Tâche</label>
+				<ChoixCreation id="t-tache" bind:value={tacheId} vide="Aucune" options={tachesPossibles} />
 			{/if}
 
 			<label for="t-note">Description</label>
