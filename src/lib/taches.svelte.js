@@ -13,6 +13,10 @@ export const taches = $state({
 	/** @type {any[]} */ liste: [],
 	/** @type {any[]} */ choses: [],
 	/** @type {any[]} */ fichiers: [],
+	/** @type {any[]} */ points: [],
+	/** @type {any[]} */ controles: [],
+	/** la base connaît-elle la vérification (migration 24 passée) ? */
+	verification: false,
 	disponible: true,
 	pret: false,
 	/** @type {string | null} */ espaceId: null
@@ -49,6 +53,79 @@ export async function chargerTaches(espaceId) {
 	taches.fichiers = f.data ?? [];
 	taches.disponible = true;
 	taches.pret = true;
+	await chargerVerification();
+}
+
+/** Points de contrôle et cases cochées (migration 24) */
+async function chargerVerification() {
+	const espaceId = taches.espaceId;
+	const [p, c] = await Promise.all([
+		supabase.from('points_controle').select('*').eq('espace_id', espaceId).order('ordre'),
+		supabase.from('controles_taches').select('*').eq('espace_id', espaceId)
+	]);
+	if (p.error || c.error) {
+		taches.verification = false;
+		return;
+	}
+	taches.points = p.data ?? [];
+	taches.controles = c.data ?? [];
+	taches.verification = true;
+}
+
+// ---------------------------------------------------------------- vérification
+
+/** Points actifs d'une tâche du catalogue @param {string | null | undefined} catalogueId */
+export const pointsDe = (catalogueId) => taches.points.filter((p) => p.catalogue_id === catalogueId && !p.deleted_at).sort((a, b) => a.ordre - b.ordre);
+
+/** @param {string} tacheId @param {string} pointId */
+export const estControle = (tacheId, pointId) => !!taches.controles.find((c) => c.tache_id === tacheId && c.point_id === pointId)?.coche;
+
+/** Points affichés sur une tâche : ceux du catalogue, plus ceux retirés depuis mais déjà cochés ici @param {any} t */
+export function pointsDeTache(t) {
+	const c = taches.catalogue.find((x) => x.id === t.catalogue_id);
+	if (!c?.verification) return [];
+	return taches.points
+		.filter((p) => p.catalogue_id === t.catalogue_id && (!p.deleted_at || estControle(t.id, p.id)))
+		.sort((a, b) => a.ordre - b.ordre);
+}
+
+/** @param {any} t @param {any} point @param {boolean} coche */
+export async function cocherControle(t, point, coche) {
+	const existant = taches.controles.find((c) => c.tache_id === t.id && c.point_id === point.id);
+	if (existant) {
+		const { data, error } = await supabase.from('controles_taches').update({ coche }).eq('id', existant.id).select().single();
+		if (error) throw error;
+		taches.controles = taches.controles.map((c) => (c.id === existant.id ? data : c));
+	} else {
+		const data = await inserer('controles_taches', { tache_id: t.id, point_id: point.id, coche });
+		taches.controles = [...taches.controles, data];
+	}
+}
+
+/**
+ * Enregistre la liste des points d'une tâche du catalogue (ajouts, libellés, ordre, retraits).
+ * @param {string} catalogueId @param {{ id?: string, libelle: string }[]} liste
+ */
+export async function enregistrerPoints(catalogueId, liste) {
+	const avant = pointsDe(catalogueId);
+	const gardes = liste.filter((p) => p.libelle.trim());
+	for (const [i, p] of gardes.entries()) {
+		const ancien = p.id ? avant.find((a) => a.id === p.id) : null;
+		if (ancien) {
+			if (ancien.libelle !== p.libelle.trim() || ancien.ordre !== i) {
+				const { error } = await supabase.from('points_controle').update({ libelle: p.libelle.trim(), ordre: i }).eq('id', ancien.id);
+				if (error) throw error;
+			}
+		} else {
+			await inserer('points_controle', { catalogue_id: catalogueId, libelle: p.libelle.trim(), ordre: i });
+		}
+	}
+	const retires = avant.filter((a) => !gardes.some((p) => p.id === a.id));
+	for (const r of retires) {
+		const { error } = await supabase.from('points_controle').update({ deleted_at: new Date().toISOString() }).eq('id', r.id);
+		if (error) throw error;
+	}
+	await chargerVerification();
 }
 
 // ---------------------------------------------------------------- lecture

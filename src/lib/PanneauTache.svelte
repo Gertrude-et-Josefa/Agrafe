@@ -23,7 +23,10 @@
 		fichiersDe,
 		deposerJustificatif,
 		ouvrirFichier,
-		modifierTache
+		modifierTache,
+		pointsDeTache,
+		estControle,
+		cocherControle
 	} from '#lib/taches.svelte.js';
 
 	/**
@@ -156,6 +159,20 @@
 			{/each}
 		</div>
 	</div>
+
+	{#if pointsDeTache(t).length}
+		<div class="bloc">
+			<span class="titre">Vérification · {pointsDeTache(t).filter((p) => estControle(t.id, p.id)).length}/{pointsDeTache(t).length}</span>
+			<ul class="cases">
+				{#each pointsDeTache(t) as p (p.id)}
+					<li>
+						<input type="checkbox" id="ctl-{p.id}" aria-label={p.libelle} checked={estControle(t.id, p.id)} onchange={(ev) => agir(() => cocherControle(t, p, /** @type {HTMLInputElement} */ (ev.currentTarget).checked))} />
+						<span>{p.libelle}</span>
+					</li>
+				{/each}
+			</ul>
+		</div>
+	{/if}
 
 	{#if aCocher.length}
 		<div class="bloc">

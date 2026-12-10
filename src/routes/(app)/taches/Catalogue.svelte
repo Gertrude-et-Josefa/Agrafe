@@ -3,7 +3,8 @@
 	import { messageErreur } from '#lib/erreurs.js';
 	import { lireDuree, ecrireDuree } from '#lib/duree.js';
 	import { nomEntreprise, nomClient } from '#lib/referentiel.svelte.js';
-	import { taches, rythme, creerCatalogue, modifierTache, assigner, chargerTaches } from '#lib/taches.svelte.js';
+	import { taches, rythme, creerCatalogue, modifierTache, assigner, chargerTaches, pointsDe, enregistrerPoints } from '#lib/taches.svelte.js';
+	import Interrupteur from '#lib/Interrupteur.svelte';
 	import { ref as referentiel, clientsActifs } from '#lib/referentiel.svelte.js';
 	import { versChampJour } from '#lib/duree.js';
 
@@ -58,9 +59,10 @@
 	/** Copie d'une tâche du catalogue */
 	async function dupliquer() {
 		if (!edition?.id) return;
-		const { id, created_at, updated_at, deleted_at, archived_at, espace_id, duree, ...reste } = edition;
+		const { id, created_at, updated_at, deleted_at, archived_at, espace_id, duree, points, nouveauPoint, ...reste } = edition;
 		try {
 			const c = await creerCatalogue({ ...reste, nom: `${edition.nom} (copie)` });
+			if (taches.verification && points?.length) await enregistrerPoints(c.id, points.map((/** @type {any} */ p) => ({ libelle: p.libelle })));
 			ouvrir(c);
 		} catch (err) {
 			erreur = messageErreur(err);
@@ -81,7 +83,7 @@
 		erreur = '';
 		choisie = c?.id ?? null;
 		edition = c
-			? { ...c, jour_mois: c.jour_mois ?? '', mois_annee: c.mois_annee ?? '', duree: c.duree_forfait_min ? ecrireDuree(c.duree_forfait_min) : '' }
+			? { ...c, jour_mois: c.jour_mois ?? '', mois_annee: c.mois_annee ?? '', duree: c.duree_forfait_min ? ecrireDuree(c.duree_forfait_min) : '', verification: !!c.verification, points: pointsDe(c.id).map((p) => ({ id: p.id, libelle: p.libelle })), nouveauPoint: '' }
 			: {
 					nom: '',
 					recurrente: false,
@@ -97,7 +99,10 @@
 					comptage: 'reel',
 					duree: '',
 					justificatif_obligatoire: false,
-					commandable: false
+					commandable: false,
+					verification: false,
+					points: [],
+					nouveauPoint: ''
 				};
 	}
 
@@ -127,23 +132,40 @@
 			comptage: e.comptage,
 			duree_forfait_min: minutes,
 			justificatif_obligatoire: e.justificatif_obligatoire,
-			commandable: e.commandable
+			commandable: e.commandable,
+			...(taches.verification ? { verification: !!e.verification } : {})
 		};
+		// un point tapé sans avoir appuyé sur Entrée est gardé aussi
+		if (e.nouveauPoint?.trim()) ajouterPoint();
+		const points = (e.points ?? []).map((/** @type {any} */ p) => ({ id: p.id, libelle: p.libelle }));
 		erreur = '';
 		try {
 			if (e.id) {
 				await modifierTache('taches_catalogue', e.id, valeurs);
+				if (taches.verification) await enregistrerPoints(e.id, points);
 				// la base a pu replanifier les occurrences à venir
 				await chargerTaches(taches.espaceId);
 			}
 			else {
 				const c = await creerCatalogue(valeurs);
+				if (taches.verification && points.length) await enregistrerPoints(c.id, points);
 				choisie = c.id;
-				edition = { ...c, duree: e.duree };
+				edition = { ...c, duree: e.duree, verification: !!c.verification, points: pointsDe(c.id).map((p) => ({ id: p.id, libelle: p.libelle })), nouveauPoint: '' };
 			}
 		} catch (err) {
 			erreur = messageErreur(err);
 		}
+	}
+
+	function ajouterPoint() {
+		const l = edition?.nouveauPoint?.trim();
+		if (!l) return;
+		edition.points = [...edition.points, { libelle: l }];
+		edition.nouveauPoint = '';
+	}
+	/** @param {number} i */
+	function retirerPoint(i) {
+		edition.points = edition.points.filter((/** @type {any} */ _p, /** @type {number} */ j) => j !== i);
 	}
 
 	async function archiver() {
@@ -270,6 +292,31 @@
 
 				<label class="case"><input type="checkbox" bind:checked={edition.justificatif_obligatoire} /> Justificatif obligatoire</label>
 				<label class="case"><input type="checkbox" bind:checked={edition.commandable} /> Commandable par le client</label>
+
+				{#if taches.verification}
+					<span class="espace-haut"></span>
+					<Interrupteur bind:checked={edition.verification} libelle="Vérification" />
+					{#if edition.verification}
+						<ul class="points">
+							{#each edition.points as p, i (p.id ?? 'n' + i)}
+								<li>
+									<span class="case-modele" aria-hidden="true"></span>
+									<label for="pt-{i}" class="visuellement-cache">Point de contrôle {i + 1}</label>
+									<input id="pt-{i}" bind:value={p.libelle} />
+									<button type="button" class="icone" aria-label="Retirer ce point" title="Retirer" onclick={() => retirerPoint(i)}>
+										<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>
+									</button>
+								</li>
+							{/each}
+							<li>
+								<span class="case-modele" aria-hidden="true"></span>
+								<label for="pt-nouveau" class="visuellement-cache">Nouveau point de contrôle</label>
+								<input id="pt-nouveau" bind:value={edition.nouveauPoint} placeholder="Point de contrôle" onkeydown={(ev) => ev.key === 'Enter' && (ev.preventDefault(), ajouterPoint())} />
+								<button type="button" class="icone" aria-label="Ajouter ce point" title="Ajouter" disabled={!edition.nouveauPoint?.trim()} onclick={ajouterPoint}>+</button>
+							</li>
+						</ul>
+					{/if}
+				{/if}
 
 				{#if edition.id}
 					<span class="titre">Clients</span>
@@ -488,5 +535,46 @@
 	}
 	.espace {
 		flex: 1;
+	}
+	.points .icone {
+		border: none;
+		background: none;
+		padding: 0.25rem;
+		color: var(--texte-doux);
+		font-size: 1.2rem;
+		line-height: 1;
+		cursor: pointer;
+	}
+	.points .icone:disabled {
+		opacity: 0.35;
+		cursor: default;
+	}
+	.points {
+		list-style: none;
+		margin: 0;
+		padding: 0 0 0 2.6rem;
+		display: flex;
+		flex-direction: column;
+		gap: 0.35rem;
+	}
+	.points li {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+	}
+	.points input {
+		flex: 1;
+		min-width: 0;
+	}
+	.espace-haut {
+		display: block;
+		height: 0.25rem;
+	}
+	.case-modele {
+		flex: none;
+		width: 1rem;
+		height: 1rem;
+		border: 1.5px solid var(--bord);
+		border-radius: 4px;
 	}
 </style>
