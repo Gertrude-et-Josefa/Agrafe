@@ -1,8 +1,8 @@
 <script>
 	import { messageErreur } from '#lib/erreurs.js';
-	import { nomEntreprise, nomClient } from '#lib/referentiel.svelte.js';
+	import { nomEntreprise, nomClient, ref } from '#lib/referentiel.svelte.js';
 	import { versChampJour } from '#lib/duree.js';
-	import { chronoSurChose, marquerChose } from '#lib/taches.svelte.js';
+	import { chronoSurChose, marquerChose, statutChose, statutsActifs, modifierTache } from '#lib/taches.svelte.js';
 	import { chrono, pauser, arreter, reprendrePause, terminerPause } from '#lib/chrono.svelte.js';
 
 	/**
@@ -17,6 +17,7 @@
 	const enMarche = $derived(chrono.enCours?.chose_id === c.id);
 	const enPause = $derived(!enMarche && chrono.pause?.chose_id === c.id);
 	const client = $derived(c.client_id || c.entreprise_id);
+	const ficheClient = $derived(c.client_id ?? ref.entreprises.find((e) => e.id === c.entreprise_id)?.client_id ?? null);
 	const date = (/** @type {string | null} */ d) => (d ? new Date(`${d.slice(0, 10)}T00:00:00`).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' }) : '');
 
 	/** @param {() => Promise<any>} action */
@@ -26,6 +27,22 @@
 		} catch (e) {
 			onerreur(messageErreur(e));
 		}
+	}
+
+	const st = $derived.by(() => {
+		const x = statutChose(c);
+		return !faite && x.ton === 'a_faire' && c.echeance && c.echeance < auj ? { libelle: 'En retard', ton: 'retard' } : x;
+	});
+	let menu = $state(false);
+	/** @param {any} s */
+	function choisirStatut(s) {
+		menu = false;
+		agir(async () => {
+			if (s.cle === 'faite') return marquerChose(c, true);
+			if (c.fait_le) await marquerChose(c, false);
+			await modifierTache('choses_a_faire', c.id, { statut_id: s.id });
+			c.statut_id = s.id;
+		});
 	}
 
 	/** Stop : le temps est enregistré et la chose est faite */
@@ -47,15 +64,30 @@
 		<span class="reveil" aria-hidden="true"></span>
 	{/if}
 	<input type="checkbox" checked={faite} aria-label="Fait : {c.titre}" onchange={(e) => agir(() => marquerChose(c, e.currentTarget.checked))} />
-	<button type="button" class="corps" onclick={() => onouvrir?.(c)} disabled={!onouvrir}>
-		<strong class:barre={faite}>{c.titre}{#if c.note}<span class="indice" title="Note"> ✎</span>{/if}</strong>
+	<span class="corps">
+		<button type="button" class="titre" onclick={() => onouvrir?.(c)} disabled={!onouvrir}>
+			<strong class:barre={faite}>{c.titre}{#if c.note}<span class="indice" title="Note"> ✎</span>{/if}</strong>
+		</button>
 		<span class="sous">
-			{[avecClient ? (c.entreprise_id ? nomEntreprise(c.entreprise_id) : c.client_id ? nomClient(c.client_id) : '') : '', faite ? `fait le ${date(c.fait_le)}` : date(c.echeance)]
-				.filter(Boolean)
-				.join(' · ')}
+			{#if avecClient && ficheClient}<a href="/clients/{ficheClient}{c.entreprise_id ? `?onglet=${c.entreprise_id}` : ''}">{c.entreprise_id ? nomEntreprise(c.entreprise_id) : nomClient(c.client_id)}</a>{(faite ? c.fait_le : c.echeance) ? ' · ' : ''}{/if}{faite ? (c.fait_le ? `fait le ${date(c.fait_le)}` : '') : date(c.echeance)}
 		</span>
-	</button>
-	{#if !faite && c.echeance && c.echeance < auj}<span class="badge retard">En retard</span>{/if}
+	</span>
+	<span class="statut">
+		<button type="button" class="badge {st.ton}" aria-haspopup="menu" aria-expanded={menu} title="Changer le statut" onclick={() => (menu = !menu)}>{st.libelle}</button>
+		{#if menu}
+			<span class="voile" role="presentation" onclick={() => (menu = false)}></span>
+			<span class="menu" role="menu">
+				{#each statutsActifs() as s (s.id)}
+					<button
+						type="button"
+						role="menuitemradio"
+						aria-checked={s.cle === 'faite' ? faite : !faite && (c.statut_id ? c.statut_id === s.id : s.cle === 'a_faire')}
+						onclick={() => choisirStatut(s)}>{s.nom}</button
+					>
+				{/each}
+			</span>
+		{/if}
+	</span>
 	{#if !faite && client}
 		{#if enMarche}
 			<button type="button" class="lecture" aria-label="Pause" title="Pause" onclick={() => agir(() => pauser())}>
@@ -100,6 +132,10 @@
 		min-width: 0;
 		display: flex;
 		flex-direction: column;
+		align-items: flex-start;
+	}
+	.titre {
+		max-width: 100%;
 		text-align: left;
 		font: inherit;
 		background: none;
@@ -107,8 +143,15 @@
 		padding: 0;
 		cursor: pointer;
 	}
-	.corps:disabled {
+	.titre:disabled {
 		cursor: default;
+	}
+	.sous a {
+		color: inherit;
+		text-decoration: none;
+	}
+	.sous a:hover {
+		text-decoration: underline;
 	}
 	.indice {
 		color: var(--texte-doux);
@@ -137,6 +180,70 @@
 	.retard {
 		background: var(--erreur-fond);
 		color: var(--erreur);
+	}
+	.statut {
+		position: relative;
+		flex: none;
+	}
+	.statut .badge {
+		border: 0;
+		font-family: inherit;
+		cursor: pointer;
+		background: var(--gris-bleute);
+		color: inherit;
+	}
+	.statut .badge.a_faire {
+		background: #fbefc9;
+		color: #6b4e00;
+	}
+	.statut .badge.en_cours {
+		background: #e1e9fb;
+		color: #1f3c8a;
+	}
+	.statut .badge.en_attente {
+		background: #ffe4d9;
+		color: #8a2a10;
+	}
+	.statut .badge.retard {
+		background: var(--erreur-fond);
+		color: var(--erreur);
+	}
+	.statut .badge.faite {
+		background: var(--accent-clair);
+	}
+	.voile {
+		position: fixed;
+		inset: 0;
+		z-index: 20;
+	}
+	.menu {
+		position: absolute;
+		right: 0;
+		top: calc(100% + 0.3rem);
+		z-index: 21;
+		display: flex;
+		flex-direction: column;
+		min-width: 10rem;
+		padding: 0.35rem;
+		background: var(--carte);
+		border: 1px solid var(--bord);
+		border-radius: var(--rayon);
+		box-shadow: var(--ombre);
+	}
+	.menu button {
+		font: inherit;
+		text-align: left;
+		padding: 0.5rem 0.65rem;
+		border: 0;
+		border-radius: var(--rayon-champ);
+		background: transparent;
+		color: var(--petrole);
+		cursor: pointer;
+		white-space: nowrap;
+	}
+	.menu button[aria-checked='true'] {
+		background: var(--accent-clair);
+		font-weight: 600;
 	}
 	.lecture {
 		flex: none;

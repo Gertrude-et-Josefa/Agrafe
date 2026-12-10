@@ -224,6 +224,17 @@ export async function chronoSurTache(t) {
 export async function chronoSurChose(c) {
 	const clientId = c.client_id ?? ref.entreprises.find((e) => e.id === c.entreprise_id)?.client_id ?? null;
 	await demarrer(taches.espaceId ?? '', { client_id: clientId, note: c.titre, chose_id: c.id, entreprise_id: c.entreprise_id ?? null });
+	const enCours = statutCle('en_cours');
+	if (enCours && !c.fait_le && c.statut_id !== enCours.id) await modifierTache('choses_a_faire', c.id, { statut_id: enCours.id }).catch(() => {});
+	if (enCours && !c.fait_le) c.statut_id = enCours.id;
+}
+
+/** Statut affiché d'une chose à faire (sans statut : À faire) @param {any} c */
+export function statutChose(c) {
+	if (c.fait_le) return { libelle: statutCle('faite')?.nom ?? 'Faite', ton: 'faite' };
+	const s = c.statut_id ? statut(c.statut_id) : statutCle('a_faire');
+	const cle = s?.cle ?? 'a_faire';
+	return { libelle: s?.nom ?? 'À faire', ton: cle };
 }
 
 /** Coche ou décoche une chose à faire @param {any} c @param {boolean} faite */

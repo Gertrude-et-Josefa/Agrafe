@@ -141,7 +141,9 @@
 	<div class="tete">
 		<div>
 			<h2>{libelleTache(t)}</h2>
-			<p class="sous">{[nomEntreprise(t.entreprise_id), echeance && `échéance ${echeance}`].filter(Boolean).join(' · ')}</p>
+			<p class="sous">
+				{#if t.entreprise_id && clientId}<a class="vers-fiche" href="/clients/{clientId}?onglet={t.entreprise_id}">{nomEntreprise(t.entreprise_id)}</a>{:else}{nomEntreprise(t.entreprise_id)}{/if}{#if echeance}{t.entreprise_id ? ' · ' : ''}échéance {echeance}{/if}
+			</p>
 		</div>
 		<button type="button" class="fermer" aria-label="Fermer" onclick={onfermer}>×</button>
 	</div>
@@ -337,6 +339,11 @@
 		flex: 1;
 		color: var(--texte-doux);
 		font-size: 0.85rem;
+	}
+	.vers-fiche {
+		color: inherit;
+		text-decoration: underline;
+		text-underline-offset: 2px;
 	}
 	.cases {
 		list-style: none;

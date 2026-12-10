@@ -1,6 +1,6 @@
 <script>
 	import { messageErreur } from '#lib/erreurs.js';
-	import { nomEntreprise } from '#lib/referentiel.svelte.js';
+	import { nomEntreprise, ref } from '#lib/referentiel.svelte.js';
 	import { hms } from '#lib/duree.js';
 	import { libelleTache, statutAffiche, ficheCatalogue, forfait, estFaite, changerStatut, statutCle, chronoSurTache, statutsActifs } from '#lib/taches.svelte.js';
 	import { chrono, pauser, arreter, reprendrePause, terminerPause } from '#lib/chrono.svelte.js';
@@ -13,6 +13,7 @@
 	let { t, avecEntreprise = true, placeReveil = false, onouvrir, onerreur = () => {} } = $props();
 
 	const st = $derived(statutAffiche(t));
+	const ficheClient = $derived(t.client_id ?? ref.entreprises.find((e) => e.id === t.entreprise_id)?.client_id ?? null);
 	const aujourdhui = (() => {
 		const d = new Date();
 		return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -71,10 +72,16 @@
 	{:else if placeReveil}
 		<span class="reveil" aria-hidden="true"></span>
 	{/if}
-	<button type="button" class="corps" onclick={() => onouvrir(t)}>
-		<strong>{libelleTache(t)}{#if recurrente}<span class="rec" title="Récurrente"> ↻</span>{/if}</strong>
-		<span class="sous">{[avecEntreprise ? nomEntreprise(t.entreprise_id) : '', echeance].filter(Boolean).join(' · ')}</span>
-	</button>
+	<span class="corps">
+		<button type="button" class="titre" onclick={() => onouvrir(t)}>
+			<strong>{libelleTache(t)}{#if recurrente}<span class="rec" title="Récurrente"> ↻</span>{/if}</strong>
+		</button>
+		<span class="sous">
+			{#if avecEntreprise && t.entreprise_id}
+				{#if ficheClient}<a href="/clients/{ficheClient}?onglet={t.entreprise_id}">{nomEntreprise(t.entreprise_id)}</a>{:else}{nomEntreprise(t.entreprise_id)}{/if}{echeance ? ' · ' : ''}
+			{/if}{echeance}
+		</span>
+	</span>
 	<span class="statut">
 		<button type="button" class="badge {st.ton}" aria-haspopup="menu" aria-expanded={menu} title="Changer le statut" onclick={() => (menu = !menu)}>{st.libelle}</button>
 		{#if menu}
@@ -139,6 +146,10 @@
 		min-width: 0;
 		display: flex;
 		flex-direction: column;
+		align-items: flex-start;
+	}
+	.titre {
+		max-width: 100%;
 		text-align: left;
 		font: inherit;
 		background: none;
@@ -146,6 +157,13 @@
 		padding: 0;
 		color: var(--petrole);
 		cursor: pointer;
+	}
+	.sous a {
+		color: inherit;
+		text-decoration: none;
+	}
+	.sous a:hover {
+		text-decoration: underline;
 	}
 	.corps strong {
 		overflow: hidden;

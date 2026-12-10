@@ -1,7 +1,7 @@
 <script>
 	import { supabase } from '#lib/supabase.js';
 	import { messageErreur } from '#lib/erreurs.js';
-	import { nomEntreprise, nomClient } from '#lib/referentiel.svelte.js';
+	import { nomEntreprise, nomClient, ref } from '#lib/referentiel.svelte.js';
 	import { modifierTache, ouvrirFichier } from '#lib/taches.svelte.js';
 
 	/**
@@ -101,6 +101,7 @@
 		});
 	}
 
+	const clientFiche = $derived(c.client_id ?? ref.entreprises.find((e) => e.id === c.entreprise_id)?.client_id ?? null);
 	const lieA = $derived(c.entreprise_id ? nomEntreprise(c.entreprise_id) : c.client_id ? nomClient(c.client_id) : '');
 </script>
 
@@ -114,7 +115,11 @@
 		<input id="titre-chose" class="titre-champ" value={c.titre} onchange={(e) => e.currentTarget.value.trim() && maj({ titre: e.currentTarget.value.trim() })} />
 		<button class="fermer" aria-label="Fermer" onclick={onfermer}>×</button>
 	</div>
-	{#if lieA}<p class="sous">{lieA}</p>{/if}
+	{#if lieA}
+		<p class="sous">
+			{#if clientFiche}<a class="vers-fiche" href="/clients/{clientFiche}{c.entreprise_id ? `?onglet=${c.entreprise_id}` : ''}">{lieA}</a>{:else}{lieA}{/if}
+		</p>
+	{/if}
 
 	<div class="bloc">
 		<label for="ech-chose" class="titre">Échéance</label>
@@ -199,6 +204,11 @@
 		margin: -0.6rem 0 0 0.25rem;
 		color: var(--texte-doux);
 		font-size: 0.9rem;
+	}
+	.vers-fiche {
+		color: inherit;
+		text-decoration: underline;
+		text-underline-offset: 2px;
 	}
 	.bloc {
 		display: flex;
