@@ -123,10 +123,17 @@
 	}
 
 	/** Arrêter : si le chrono était lancé depuis une tâche, on propose de la marquer faite */
-	async function arreterAvecTache() {
-		const tacheId = chrono.enCours?.tache_id;
-		const choseId = chrono.enCours?.chose_id;
-		await arreter();
+	/** @param {Date} [fin] */
+	async function arreterAvecTache(fin) {
+		const tacheId = chrono.enCours?.tache_id ?? chrono.pause?.tache_id;
+		const choseId = chrono.enCours?.chose_id ?? chrono.pause?.chose_id;
+		if (chrono.enCours) await arreter(fin);
+		else await terminerPause();
+		await demanderSiFaite(tacheId, choseId);
+	}
+
+	/** Le chrono venait d'une tâche ou d'une chose à faire : est-elle terminée ? @param {string | null | undefined} tacheId @param {string | null | undefined} choseId */
+	async function demanderSiFaite(tacheId, choseId) {
 		const c = choseId ? taches.choses.find((x) => x.id === choseId) : null;
 		if (c && !c.fait_le && confirm(`« ${c.titre} » est faite ?`)) await marquerChose(c, true);
 		const t = tacheId ? taches.liste.find((x) => x.id === tacheId) : null;
@@ -141,7 +148,7 @@
 			<span class="pause-titre">⏸ En pause depuis {heure(chrono.pause.depuis)}</span>
 			<span class="pause-quoi">{[nomAffiche(chrono.pause), chrono.pause.note].filter(Boolean).join(' · ')}</span>
 			<button class="bouton demarrer" disabled={occupe} onclick={() => agir(reprendrePause)}>▶ Reprendre</button>
-			<button class="lien" onclick={terminerPause}>Terminer</button>
+			<button class="lien" onclick={() => agir(() => arreterAvecTache())}>Terminer</button>
 		</div>
 	{:else if !chrono.enCours}
 		<button class="bouton demarrer" disabled={occupe} onclick={lancer}>
@@ -166,7 +173,7 @@
 				</button>
 			{/each}
 			<button class="bouton secondaire pause" disabled={occupe} onclick={() => agir(pauser)}>⏸ Pause</button>
-			<button class="bouton arreter" disabled={occupe} onclick={() => agir(arreterAvecTache)}>■ Arrêter</button>
+			<button class="bouton arreter" disabled={occupe} onclick={() => agir(() => arreterAvecTache())}>■ Arrêter</button>
 		</div>
 
 		<div class="champs">
@@ -244,10 +251,10 @@
 				</p>
 				<div class="actions">
 					<button class="bouton" onclick={() => agir(confirmer)}>Oui, il continue</button>
-					<button class="bouton secondaire" onclick={() => agir(() => arreter())}>Arrêter maintenant</button>
+					<button class="bouton secondaire" onclick={() => agir(() => arreterAvecTache())}>Arrêter maintenant</button>
 					<button
 						class="bouton secondaire"
-						onclick={() => agir(() => arreter(new Date(chrono.enCours.derniere_confirmation)))}
+						onclick={() => agir(() => arreterAvecTache(new Date(chrono.enCours.derniere_confirmation)))}
 					>
 						Arrêter à {heure(chrono.enCours.derniere_confirmation)}
 					</button>

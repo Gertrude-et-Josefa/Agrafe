@@ -1,6 +1,6 @@
 import { supabase } from '#lib/supabase.js';
 import { ref } from '#lib/referentiel.svelte.js';
-import { demarrer, modifier as modifierChrono } from '#lib/chrono.svelte.js';
+import { demarrer } from '#lib/chrono.svelte.js';
 
 /**
  * Module Tâches : statuts, catalogue, assignations, tâches (occurrences),
@@ -215,11 +215,7 @@ export async function changerStatut(t, statutId) {
 /** Démarre le chrono sur une tâche au temps réel @param {any} t */
 export async function chronoSurTache(t) {
 	const clientId = t.client_id ?? ref.entreprises.find((e) => e.id === t.entreprise_id)?.client_id ?? null;
-	await demarrer(taches.espaceId ?? '', { client_id: clientId, note: libelleTache(t) });
-	/** @type {Record<string, any>} */
-	const champs = { tache_id: t.id };
-	if (t.entreprise_id) champs.entreprise_id = t.entreprise_id;
-	await modifierChrono(champs);
+	await demarrer(taches.espaceId ?? '', { client_id: clientId, note: libelleTache(t), tache_id: t.id, entreprise_id: t.entreprise_id ?? null });
 	const enCours = statutCle('en_cours');
 	if (enCours && !estFaite(t) && t.statut_id !== enCours.id) await changerStatut(t, enCours.id);
 }
@@ -227,11 +223,7 @@ export async function chronoSurTache(t) {
 /** Démarre le chrono sur une chose à faire liée à un client @param {any} c */
 export async function chronoSurChose(c) {
 	const clientId = c.client_id ?? ref.entreprises.find((e) => e.id === c.entreprise_id)?.client_id ?? null;
-	await demarrer(taches.espaceId ?? '', { client_id: clientId, note: c.titre });
-	/** @type {Record<string, any>} */
-	const champs = { chose_id: c.id };
-	if (c.entreprise_id) champs.entreprise_id = c.entreprise_id;
-	await modifierChrono(champs);
+	await demarrer(taches.espaceId ?? '', { client_id: clientId, note: c.titre, chose_id: c.id, entreprise_id: c.entreprise_id ?? null });
 }
 
 /** Coche ou décoche une chose à faire @param {any} c @param {boolean} faite */

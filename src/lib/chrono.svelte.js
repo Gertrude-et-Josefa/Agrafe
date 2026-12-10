@@ -126,7 +126,7 @@ async function chargerPause(espaceId, userId) {
 }
 let pauseServeur = false;
 
-/** @param {string} espaceId @param {{client_id?: string|null, projet_id?: string|null, note?: string|null}} [valeurs] */
+/** @param {string} espaceId @param {{client_id?: string|null, projet_id?: string|null, note?: string|null, entreprise_id?: string|null, tache_id?: string|null, chose_id?: string|null}} [valeurs] */
 export async function demarrer(espaceId, valeurs = {}) {
 	const precedent = chrono.enCours?.id ?? null;
 	if (chrono.pause && valeurs !== chrono.reprise) garderPause(null);
@@ -140,14 +140,34 @@ export async function demarrer(espaceId, valeurs = {}) {
 				etiquettes: [...chrono.etiquettes]
 			}
 		: null;
-	const { error } = await supabase.rpc('demarrer_chrono', {
-		p_espace: espaceId,
-		p_client: valeurs.client_id ?? null,
-		p_projet: valeurs.projet_id ?? null,
-		p_note: valeurs.note ?? null
-	});
-	if (error) throw error;
+	// Chrono lancé depuis une tâche ou une chose à faire : démarré déjà rattaché (migration 22)
+	const lie = valeurs.entreprise_id || valeurs.tache_id || valeurs.chose_id;
+	/** @type {Record<string, any> | null} */
+	let restant = null;
+	if (lie) {
+		const { error } = await supabase.rpc('demarrer_chrono_lie', {
+			p_espace: espaceId,
+			p_client: valeurs.client_id ?? null,
+			p_note: valeurs.note ?? null,
+			p_entreprise: valeurs.entreprise_id ?? null,
+			p_tache: valeurs.tache_id ?? null,
+			p_chose: valeurs.chose_id ?? null
+		});
+		if (error && !/demarrer_chrono_lie|PGRST202/.test(`${error.code} ${error.message}`)) throw error;
+		if (error) restant = Object.fromEntries(['entreprise_id', 'tache_id', 'chose_id'].filter((k) => valeurs[k]).map((k) => [k, valeurs[k]]));
+	}
+	if (!lie || restant) {
+		const { error } = await supabase.rpc('demarrer_chrono', {
+			p_espace: espaceId,
+			p_client: valeurs.client_id ?? null,
+			p_projet: valeurs.projet_id ?? null,
+			p_note: valeurs.note ?? null
+		});
+		if (error) throw error;
+	}
 	await chargerChrono(espaceId);
+	// Ancienne base : le lien est posé ensuite
+	if (restant && chrono.enCours) await modifier(restant);
 	chrono.version++;
 	chrono.remplace = precedent && chrono.enCours ? { id: precedent, nouveau: chrono.enCours.id, espaceId } : null;
 	if (avant && chrono.enCours) garderInterrompu({ ...avant, pour: chrono.enCours.id });
