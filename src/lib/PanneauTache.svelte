@@ -243,20 +243,20 @@
 			<p class="sous">
 				{#if t.entreprise_id && clientId}<a class="vers-fiche" href="/clients/{clientId}?onglet={t.entreprise_id}">{nomEntreprise(t.entreprise_id)}</a>{:else}{nomEntreprise(t.entreprise_id)}{/if}{#if echeance || echeanceModifiable(t)}{t.entreprise_id ? ' · ' : ''}{#if echeanceEditee}<span class="echeance-edition"><label for="ech-{t.id}" class="visuellement-cache">Échéance</label><input id="ech-{t.id}" type="date" bind:value={nouvelleEcheance} /><button type="button" class="bouton petit" disabled={!nouvelleEcheance} onclick={() => agir(async () => { await changerEcheance(t, nouvelleEcheance); echeanceEditee = false; })}>OK</button><button type="button" class="lien" onclick={() => (echeanceEditee = false)}>Annuler</button></span>{:else if echeanceModifiable(t)}<button type="button" class="lien echeance-lien" title="Changer l'échéance" onclick={() => ((echeanceEditee = true), (nouvelleEcheance = t.echeance ?? ''))}>{echeance ? `échéance ${echeance}` : 'échéance'}</button>{:else}échéance {echeance}{/if}{/if}
 			</p>
+			{#if accesTache.length}
+				<div class="acces">
+					{#each accesTache as a (a.id)}
+						<button type="button" class="bouton-acces" title={a.identifiant ? `Copie ${a.identifiant} et ouvre le site` : 'Ouvre le site'} onclick={() => ouvrirSite(a)}>
+							<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" /></svg>
+							{accesCopie === a.id ? 'Identifiant copié' : typeDe(a)}
+						</button>
+					{/each}
+				</div>
+			{/if}
 		</div>
 		<button type="button" class="fermer" aria-label="Fermer" onclick={onfermer}>×</button>
 	</div>
 
-	{#if accesTache.length}
-		<div class="acces">
-			{#each accesTache as a (a.id)}
-				<button type="button" class="bouton-acces" title={a.identifiant ? `Copie ${a.identifiant} et ouvre le site` : 'Ouvre le site'} onclick={() => ouvrirSite(a)}>
-					<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5H5V6h5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" /></svg>
-					{accesCopie === a.id ? 'Identifiant copié' : typeDe(a)}
-				</button>
-			{/each}
-		</div>
-	{/if}
 
 	<div class="bloc">
 		<span class="titre">Statut</span>
@@ -396,7 +396,7 @@
 	</div>
 
 	<div class="bloc">
-		<span class="titre">Liens</span>
+		<span class="titre">Fichiers liés</span>
 		{#if liensTache.length}
 			<div><LiensAffiches liste={liensTache} onretirer={async (l) => (await confirmer(`Retirer le lien « ${l.nom} » ?`)) && agir(() => retirerLien(l))} /></div>
 		{/if}
@@ -409,7 +409,7 @@
 				onannuler={() => (ajoutLien = false)}
 			/>
 		{:else}
-			<button type="button" class="lien ajout-lien" onclick={() => (ajoutLien = true)}>+ Lien</button>
+			<button type="button" class="lien ajout-lien" onclick={() => (ajoutLien = true)}>+ Fichier Drive ou en ligne</button>
 		{/if}
 	</div>
 
@@ -736,16 +736,17 @@
 	.acces {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 0.4rem;
+		gap: 0.35rem;
+		margin-top: 0.5rem;
 	}
 	.bouton-acces {
 		display: inline-flex;
 		align-items: center;
 		gap: 0.35rem;
 		font: inherit;
-		font-size: 0.88rem;
+		font-size: 0.82rem;
 		font-weight: 600;
-		padding: 0.4rem 0.8rem;
+		padding: 0.25rem 0.7rem;
 		border-radius: 999px;
 		border: 0;
 		background: var(--petrole);

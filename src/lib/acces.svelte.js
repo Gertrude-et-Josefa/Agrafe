@@ -72,10 +72,17 @@ export const accesDuClient = (clientId) => acces.liste.filter((a) => a.client_id
 /** Accès affectés à une tâche (même client, entreprise compatible, tâche du catalogue choisie) @param {any} t */
 export function accesDeTache(t) {
 	const clientId = t.client_id ?? ref.entreprises.find((e) => e.id === t.entreprise_id)?.client_id;
-	if (!clientId || !t.catalogue_id) return [];
-	return acces.liste.filter(
-		(a) => a.client_id === clientId && (!a.site_id || siteDe(a)) && (!a.entreprise_id || a.entreprise_id === t.entreprise_id) && cataloguesDe(a).includes(t.catalogue_id)
-	);
+	if (!t.catalogue_id) return [];
+	const duClient = clientId
+		? acces.liste.filter(
+				(a) => a.client_id === clientId && (!a.site_id || siteDe(a)) && (!a.entreprise_id || a.entreprise_id === t.entreprise_id) && cataloguesDe(a).includes(t.catalogue_id)
+			)
+		: [];
+	// Les sites de la tâche sans identifiant pour ce client s'ouvrent quand même
+	const sansIdentifiant = acces.sites
+		.filter((s) => (s.catalogues ?? []).includes(t.catalogue_id) && !duClient.some((a) => a.site_id === s.id))
+		.map((s) => ({ id: `site-${s.id}`, site_id: s.id }));
+	return [...duClient, ...sansIdentifiant];
 }
 
 /** @param {string} clientId @param {Record<string, any>} valeurs */
