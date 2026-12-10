@@ -655,8 +655,10 @@
 	.nouvelle-note {
 		display: flex;
 		flex-direction: column;
-		align-items: flex-end;
 		gap: 0.4rem;
+	}
+	.nouvelle-note .bouton {
+		align-self: flex-end;
 	}
 	.notes-suivi small {
 		color: var(--texte-doux);

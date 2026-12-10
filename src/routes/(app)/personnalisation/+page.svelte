@@ -1,8 +1,10 @@
 <script>
 	import EditeurFiche from './EditeurFiche.svelte';
 	import { fiches } from '#lib/fiches.svelte.js';
+	import StatutsTaches from '#lib/StatutsTaches.svelte';
+	import { taches } from '#lib/taches.svelte.js';
 
-	/** @type {'client' | 'entreprise'} */
+	/** @type {'client' | 'entreprise' | 'statuts'} */
 	let section = $state('entreprise');
 </script>
 
@@ -13,10 +15,14 @@
 		<span class="groupe">Fiches</span>
 		<button aria-current={section === 'client' ? 'page' : undefined} onclick={() => (section = 'client')}>Fiche client</button>
 		<button aria-current={section === 'entreprise' ? 'page' : undefined} onclick={() => (section = 'entreprise')}>Fiches entreprise</button>
+		<span class="groupe">Tâches</span>
+		<button aria-current={section === 'statuts' ? 'page' : undefined} onclick={() => (section = 'statuts')}>Statuts</button>
 	</nav>
 
 	<div class="contenu">
-		{#if !fiches.pret}
+		{#if section === 'statuts'}
+			{#if taches.pret && taches.disponible}<StatutsTaches />{:else}<p class="doux">Chargement…</p>{/if}
+		{:else if !fiches.pret}
 			<p class="doux">Chargement…</p>
 		{:else if !fiches.disponible}
 			<p class="message erreur">Fiches : la base n'est pas encore à jour (migration 10 à passer dans Supabase).</p>

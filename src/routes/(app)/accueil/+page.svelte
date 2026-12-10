@@ -153,6 +153,17 @@
 	const tachesDuJour = $derived(liste.some((t) => !estFaite(t) && t.echeance === auj));
 	const aFaire = $derived(liste.filter((t) => !estFaite(t) && t.statut_id === statutCle('a_faire')?.id).length);
 	const enAttente = $derived(taches.liste.filter((t) => !estFaite(t) && t.statut_id === statutCle('en_attente')?.id).length);
+	// Filtre par statut depuis les indicateurs
+	/** @type {'a_faire' | 'en_cours' | 'en_attente' | null} */
+	let filtreStatut = $state(null);
+	const listeAffichee = $derived.by(() => {
+		if (!filtreStatut) return liste;
+		const id = statutCle(filtreStatut)?.id;
+		const base = filtreStatut === 'a_faire' ? liste : taches.liste;
+		return base.filter((t) => !estFaite(t) && t.statut_id === id).sort((a, b) => (a.echeance ?? '9').localeCompare(b.echeance ?? '9'));
+	});
+	/** @param {'a_faire' | 'en_cours' | 'en_attente'} f */
+	const filtrer = (f) => (filtreStatut = filtreStatut === f ? null : f);
 	const ceMois = $derived.by(() => {
 		const d = new Date();
 		const debut = new Date(d.getFullYear(), d.getMonth(), 1).toISOString();
@@ -228,9 +239,9 @@
 	{#if erreur}<p class="message erreur" role="alert">{erreur}</p>{/if}
 
 	<div class="indicateurs">
-		<div class="indicateur"><strong>{aFaire}</strong><span>Tâches à faire</span></div>
-		<div class="indicateur"><strong>{enCours}</strong><span>Tâches en cours</span></div>
-		<div class="indicateur attente"><strong>{enAttente}</strong><span>En attente du client</span></div>
+		<button type="button" class="indicateur" aria-pressed={filtreStatut === 'a_faire'} onclick={() => filtrer('a_faire')}><strong>{aFaire}</strong><span>Tâches à faire</span></button>
+		<button type="button" class="indicateur" aria-pressed={filtreStatut === 'en_cours'} onclick={() => filtrer('en_cours')}><strong>{enCours}</strong><span>Tâches en cours</span></button>
+		<button type="button" class="indicateur attente" aria-pressed={filtreStatut === 'en_attente'} onclick={() => filtrer('en_attente')}><strong>{enAttente}</strong><span>En attente du client</span></button>
 		<div class="indicateur fort"><strong>{hms(Math.round(ceMois * 60))}</strong><span>À facturer ce mois</span></div>
 	</div>
 
@@ -263,6 +274,7 @@
 			<section class="carte">
 				<div class="entete">
 					<h2>Tâches</h2>
+					{#if filtreStatut}<button type="button" class="tous" onclick={() => (filtreStatut = null)}>Tous</button>{/if}
 					<button class="plus" aria-label="Ajouter une tâche" aria-expanded={formTache} onclick={() => (formTache = !formTache)}>+</button>
 				</div>
 				{#if formTache}
@@ -277,7 +289,7 @@
 					</form>
 				{/if}
 				<ul class="liste">
-					{#each liste as t (t.id)}
+					{#each listeAffichee as t (t.id)}
 						<LigneTache {t} placeReveil={tachesDuJour} onouvrir={(x) => (ouverte = x.id)} onerreur={(m) => (erreur = m)} />
 					{:else}
 						<li class="vide">Aucune tâche.</li>
@@ -428,6 +440,35 @@
 		border-radius: var(--rayon);
 		background: var(--carte);
 		border: 1px solid var(--bord);
+	}
+	button.indicateur {
+		font: inherit;
+		text-align: left;
+		color: inherit;
+		cursor: pointer;
+		transition:
+			box-shadow 0.15s,
+			border-color 0.15s;
+	}
+	button.indicateur:hover {
+		box-shadow: 0 4px 12px rgb(3 45 50 / 0.08);
+	}
+	button.indicateur[aria-pressed='true'] {
+		border-color: var(--petrole);
+		box-shadow: inset 0 0 0 1px var(--petrole);
+	}
+	.tous {
+		margin-left: auto;
+		margin-right: 0.5rem;
+		font: inherit;
+		font-size: 0.85rem;
+		font-weight: 600;
+		padding: 0.25rem 0.75rem;
+		border-radius: 999px;
+		border: 1px solid var(--bord);
+		background: var(--gris-bleute);
+		color: var(--petrole);
+		cursor: pointer;
 	}
 	.indicateur strong {
 		font-family: var(--police-titre);
