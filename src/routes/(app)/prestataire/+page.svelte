@@ -1,4 +1,5 @@
 <script>
+	import { chargerBase } from '#lib/base.svelte.js';
 	import { supabase } from '#lib/supabase.js';
 	import { messageErreur } from '#lib/erreurs.js';
 	import ChampFiche from '#lib/ChampFiche.svelte';
@@ -91,6 +92,7 @@
 		agir(async () => {
 			await activerPackViticole(actif);
 			await chargerEspaces();
+			if (espaces.actifId) await chargerBase(espaces.actifId).catch(() => {});
 			cabinet.pack = actif ? 'viticole' : null;
 		});
 	}

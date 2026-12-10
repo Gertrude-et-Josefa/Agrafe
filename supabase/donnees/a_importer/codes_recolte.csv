@@ -1,0 +1,71 @@
+SIQO;Appellation;Couleur;Code INAO;Libellé
+AOP;Collioure;Blanc;1B489S;Collioure blanc
+AOP;Muscat de Rivesaltes;;1B184N;Muscat de Rivesaltes
+AOP;Côtes de Roussillon;Blanc;1B480S;Côtes de Roussillon blanc
+AOP;Muscat de Rivesaltes - Muscat de Noel;;1B184NMN;Muscat de Rivesaltes - Muscat de Noel
+IGP;Côtes Catalanes;Blanc;3B664;Côtes Catalanes blanc
+AOP;Vin apte Banyuls Blanc ou Ambré;;1B175L50;Vin apte Banyuls Blanc ou Ambré
+IGP;Côtes Catalanes Rancio;Blanc;3B664L;Côtes Catalanes Blanc Rancio
+AOP;Vin apte Banyuls grand cru;;1R175N51;Vin apte Banyuls grand cru
+IGP;Côte Vermeille;Blanc;3B665;Côte Vermeille blanc
+AOP;Banyuls rimage;;1R175L;Banyuls rimage
+AOP;Collioure;Rouge;1R489S;Collioure rouge
+AOP;Banyuls traditionnel;;1R175NT0;Banyuls traditionnel
+AOP;Maury sec;Rouge;1R180S;Maury sec
+AOP;Banyuls traditionnel hors d'âge;;1R175NTH;Banyuls traditionnel hors d'âge
+AOP;Côtes du Roussillon;Rouge;1R480S;Côtes du Roussillon rouge
+AOP;Banyuls traditionnel rancio;;1R175NTR;Banyuls traditionnel rancio
+AOP;Côtes du Roussillon Les Aspres;Rouge;1R485S;Côtes du Roussillon Les Aspres
+AOP;Banyuls traditionnel rancio hors d'âge;;1R175NTT;Banyuls traditionnel rancio hors d'âge
+AOP;Côtes du Roussillon Villages;Rouge;1R481S;Côtes du Roussillon Villages
+AOP;Banyuls blanc;;1B175N;Banyuls blanc
+AOP;Côtes du Roussillon Villages Caramany;Rouge;1R481S 1;Côtes du Roussillon Villages Caramany
+AOP;Banyuls ambré;;1B175NA0;Banyuls ambré
+AOP;Côtes du Roussillon Villages Latour-de-France;Rouge;1R481S 2;Côtes du Roussillon Villages Latour-de-France
+AOP;Banyuls ambré hors d'âge;;1B175NAH;Banyuls ambré hors d'âge
+AOP;Côtes du Roussillon Villages Lesquerde;Rouge;1R481S 3;Côtes du Roussillon Villages Lesquerde
+AOP;Banyuls ambré rancio;;1B175NAR;Banyuls ambré rancio
+AOP;Côtes du Roussillon Villages Tautavel;Rouge;1R481S 4;Côtes du Roussillon Villages Tautavel
+AOP;Banyuls ambré hors d'âge rancio;;1B175NHR;Banyuls ambré hors d'âge rancio
+AOP;Côtes du Roussillon Villages les Aspres;Rouge;1R481S05;Côtes du Roussillon Villages les Aspres
+AOP;Banyuls rosé;;1S175L;Banyuls rosé
+IGP;Côtes Catalanes;Rouge;3R664;Côtes Catalanes rouge
+AOP;Banyuls rancio;;1R175NRA;Banyuls rancio
+IGP;Côtes Catalanes Rancio;Rouge;3R664L;Côtes Catalanes Rouge Rancio
+AOP;Banyuls Grand Cru;;1R175N 1;Banyuls Grand Cru
+IGP;Côte Vermeille;Rouge;3R665;Côte Vermeille rouge
+AOP;Banyuls grand cru hors d'âge;;1R175NGH;Banyuls grand cru hors d'âge
+AOP;Collioure;Rosé;1S489S;Collioure rosé
+AOP;Banyuls grand cru rancio;;1R175NGR;Banyuls grand cru rancio
+AOP;Côtes de Roussillon;Rosé;1S480S;Côtes de Roussillon rosé
+AOP;Banyuls grand cru rancio hors d'âge;;1R175NGT;Banyuls grand cru rancio hors d'âge
+IGP;Côtes Catalanes;Rosé;3S664;Côtes Catalanes rosé
+AOP;Vin apte Maury Grenat ou Tuilé;;1R180N50;Vin apte Maury Grenat ou Tuilé
+IGP;Côtes Catalanes Rancio;Rosé;3S664L;Côtes Catalanes rosé Rancio
+AOP;Vin apte Maury Blanc ou Ambré;;1B180N50;Vin apte Maury Blanc ou Ambré
+IGP;Côte Vermeille;Rosé;3S665;Côte Vermeille rosé
+AOP;Maury Blanc;;1B180N;Maury Blanc
+AOP;Maury Ambré;;1B180NA0;Maury Ambré
+AOP;Maury Ambré Hors d'âge;;1B180NAH;Maury Ambré Hors d'âge
+AOP;Maury Ambré Rancio;;1B180NAR;Maury Ambré Rancio
+AOP;Maury Ambré rancio hors d'âge;;1B180NAT;Maury Ambré rancio hors d'âge
+AOP;Maury grenat;;1R180N;Maury grenat
+AOP;Maury Tuilé;;1R180NT0;Maury Tuilé
+AOP;Maury Tuilé Hors d'âge;;1R180NTH;Maury Tuilé Hors d'âge
+AOP;Maury Tuilé Rancio;;1R180NTR;Maury Tuilé Rancio
+AOP;Maury Tuilé  rancio hors d'âge;;1R180NTT;Maury Tuilé  rancio hors d'âge
+AOP;Grand Roussillon Blanc;;1B179N 1;Grand Roussillon Blanc
+AOP;Grand Roussillon Rouge;;1R179N;Grand Roussillon Rouge
+AOP;Grand Roussillon Rosé;;1S179N;Grand Roussillon Rosé
+AOP;Vin apte Rivesaltes grenat;;1R188N52;Vin apte Rivesaltes grenat
+AOP;Vin apte Rivesaltes rosé, ambré ou tuilé;;1S188N50;Vin apte Rivesaltes rosé, ambré ou tuilé
+AOP;Rivesaltes grenat;;1R188N02;Rivesaltes grenat
+AOP;Rivesaltes Tuilé;;1S188NT0;Rivesaltes Tuilé
+AOP;Rivesaltes Tuilé Hors d'âge;;1S188NTH;Rivesaltes Tuilé Hors d'âge
+AOP;Rivesaltes Tuilé Rancio;;1S188NTR;Rivesaltes Tuilé Rancio
+AOP;Rivesaltes Tuilé Rancio Hors d'âge;;1S188NTT;Rivesaltes Tuilé Rancio Hors d'âge
+AOP;Rivesaltes Ambré;;1S188NA0;Rivesaltes Ambré
+AOP;Rivesaltes Ambré Hors d'âge;;1S188NHA;Rivesaltes Ambré Hors d'âge
+AOP;Rivesaltes Ambré Rancio;;1S188NAR;Rivesaltes Ambré Rancio
+AOP;Rivesaltes Ambré Rancio Hors d'âge;;1S188NAT;Rivesaltes Ambré Rancio Hors d'âge
+AOP;Rivesaltes Rosé;;1S188N;Rivesaltes Rosé

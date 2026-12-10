@@ -1,0 +1,55 @@
+Appellation;Couleur;Type;Contenant;Code douane;Code interpro
+Collioure;Blanc;Tranquille;Moins de 2 L;22042138;5734
+Collioure;Blanc;Tranquille;2 à 10 L;22042227;8734
+Collioure;Blanc;Tranquille;Plus de 10 L;22042927;8734
+Côtes de Roussillon;Blanc;Tranquille;Moins de 2 L;22042138;5739
+Côtes de Roussillon;Blanc;Tranquille;2 à 10 L;22042227;8739
+Côtes de Roussillon;Blanc;Tranquille;Plus de 10 L;22042927;8739
+Côtes Catalanes et Côte Vermeille;Blanc;Tranquille;Moins de 2 L;22042179;5852
+Côtes Catalanes et Côte Vermeille;Blanc;Tranquille;2 à 10 L;22042279;5852
+Côtes Catalanes et Côte Vermeille;Blanc;Tranquille;Plus de 10 L;22042979;5852
+Maury sec;Rouge;Tranquille;Moins de 2 L;22042147;8733
+Maury sec;Rouge;Tranquille;2 à 10 L;22042227;8733
+Maury sec;Rouge;Tranquille;Plus de 10 L;22042927;8733
+Maury sec;Rosé;Tranquille;Moins de 2 L;22042147;8733
+Maury sec;Rosé;Tranquille;2 à 10 L;22042227;8733
+Maury sec;Rosé;Tranquille;Plus de 10 L;22042927;8733
+Collioure;Rouge;Tranquille;Moins de 2 L;22042147;8735
+Collioure;Rouge;Tranquille;2 à 10 L;22042227;8735
+Collioure;Rouge;Tranquille;Plus de 10 L;22042927;8735
+Collioure;Rosé;Tranquille;Moins de 2 L;22042147;8735
+Collioure;Rosé;Tranquille;2 à 10 L;22042227;8735
+Collioure;Rosé;Tranquille;Plus de 10 L;22042927;8735
+Côtes du Roussillon Villages et CRV Communales;Rouge;Tranquille;Moins de 2 L;22042147;8736
+Côtes du Roussillon Villages et CRV Communales;Rouge;Tranquille;2 à 10 L;22042227;8736
+Côtes du Roussillon Villages et CRV Communales;Rouge;Tranquille;Plus de 10 L;22042927;8736
+Côtes du Roussillon Villages et CRV Communales;Rosé;Tranquille;Moins de 2 L;22042147;8736
+Côtes du Roussillon Villages et CRV Communales;Rosé;Tranquille;2 à 10 L;22042227;8736
+Côtes du Roussillon Villages et CRV Communales;Rosé;Tranquille;Plus de 10 L;22042927;8736
+Côtes du Roussillon;Rouge;Tranquille;Moins de 2 L;22042147;8737
+Côtes du Roussillon;Rouge;Tranquille;2 à 10 L;22042227;8737
+Côtes du Roussillon;Rouge;Tranquille;Plus de 10 L;22042927;8737
+Côtes du Roussillon;Rosé;Tranquille;Moins de 2 L;22042147;8738
+Côtes du Roussillon;Rosé;Tranquille;2 à 10 L;22042227;8738
+Côtes du Roussillon;Rosé;Tranquille;Plus de 10 L;22042927;8738
+Côtes Catalanes et Côte Vermeille;Rouge;Tranquille;Moins de 2 L;22042180;5852
+Côtes Catalanes et Côte Vermeille;Rouge;Tranquille;2 à 10 L;22042280;5852
+Côtes Catalanes et Côte Vermeille;Rouge;Tranquille;Plus de 10 L;22042980;5852
+Côtes Catalanes et Côte Vermeille;Rosé;Tranquille;Moins de 2 L;22042180;5852
+Côtes Catalanes et Côte Vermeille;Rosé;Tranquille;2 à 10 L;22042280;5852
+Côtes Catalanes et Côte Vermeille;Rosé;Tranquille;Plus de 10 L;22042980;5852
+Muscat de Rivesaltes;;Vin doux naturel;Moins de 2 L;22042190;1010
+Muscat de Rivesaltes;;Vin doux naturel;2 à 10 L;22042290;1010
+Muscat de Rivesaltes;;Vin doux naturel;Plus de 10 L;22042990;1010
+Banyuls, Banyuls Grand cru;;Vin doux naturel;Moins de 2 L;22042190;2011
+Banyuls, Banyuls Grand cru;;Vin doux naturel;2 à 10 L;22042290;2011
+Banyuls, Banyuls Grand cru;;Vin doux naturel;Plus de 10 L;22042990;2011
+Maury doux;;Vin doux naturel;Moins de 2 L;22042190;2019
+Maury doux;;Vin doux naturel;2 à 10 L;22042290;2019
+Maury doux;;Vin doux naturel;Plus de 10 L;22042990;2019
+Rivesaltes;;Vin doux naturel;Moins de 2 L;22042190;3012
+Rivesaltes;;Vin doux naturel;2 à 10 L;22042290;3012
+Rivesaltes;;Vin doux naturel;Plus de 10 L;22042990;3012
+IGP Rancio sec (Côtes Catalanes & Côte Vermeille) > 15°;;Tranquille;Moins de 2 L;22042190;
+IGP Rancio sec (Côtes Catalanes & Côte Vermeille) > 15°;;Tranquille;2 à 10 L;22042290;
+IGP Rancio sec (Côtes Catalanes & Côte Vermeille) > 15°;;Tranquille;Plus de 10 L;22042990;

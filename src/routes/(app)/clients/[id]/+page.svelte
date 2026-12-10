@@ -10,6 +10,8 @@
 	import TachesEntreprise from './TachesEntreprise.svelte';
 	import ArretPrestation from './ArretPrestation.svelte';
 	import SuiviEntreprise from './SuiviEntreprise.svelte';
+	import CuveesEntreprise from './CuveesEntreprise.svelte';
+	import { espaceActif } from '#lib/espace.svelte.js';
 	import {
 		ref,
 		entreprisesDuClient,
@@ -368,9 +370,14 @@
 			<button role="tab" aria-selected={sousOnglet === 'informations'} onclick={() => (sousOnglet = 'informations')}>Informations</button>
 			<button role="tab" aria-selected={sousOnglet === 'suivi'} onclick={() => (sousOnglet = 'suivi')}>Suivi</button>
 			<button role="tab" aria-selected={sousOnglet === 'taches'} onclick={() => (sousOnglet = 'taches')}>Tâches</button>
+			{#if espaceActif()?.pack === 'viticole'}
+				<button role="tab" aria-selected={sousOnglet === 'cuvees'} onclick={() => (sousOnglet = 'cuvees')}>Cuvées</button>
+			{/if}
 		</div>
 		{#if sousOnglet === 'taches'}
 			{#key e.id}<TachesEntreprise entreprise={e} />{/key}
+		{:else if sousOnglet === 'cuvees' && espaceActif()?.pack === 'viticole'}
+			{#key e.id}<CuveesEntreprise entreprise={e} />{/key}
 		{:else if sousOnglet === 'suivi'}
 			{#key e.id}<SuiviEntreprise entrepriseId={e.id} />{/key}
 		{:else}
@@ -544,6 +551,8 @@
 	}
 	.sous-onglets {
 		display: inline-flex;
+		flex-wrap: wrap;
+		max-width: 100%;
 		background: var(--gris-bleute);
 		border-radius: var(--rayon);
 		padding: 0.25rem;

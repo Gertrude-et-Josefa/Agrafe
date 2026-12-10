@@ -6,6 +6,9 @@ export function messageErreur(erreur) {
 	const brut =
 		erreur instanceof Error ? erreur.message : typeof erreur === 'object' && erreur && 'message' in erreur ? String(erreur.message) : String(erreur ?? '');
 	const texte = brut.toLowerCase();
+	if (/bases_|cuvees|dossiers|documents|cahiers_charges|importer_lignes/.test(texte))
+		if (texte.includes('relation') || texte.includes('schema cache') || texte.includes('does not exist') || texte.includes('could not find'))
+			return "La base n'est pas encore à jour (migration 13 à passer dans Supabase).";
 	if (/suivi|membres_de|suivi_id/.test(texte))
 		if (texte.includes('relation') || texte.includes('schema cache') || texte.includes('does not exist') || texte.includes('could not find'))
 			return "Suivi : la base n'est pas encore à jour (migration 12 à passer dans Supabase).";

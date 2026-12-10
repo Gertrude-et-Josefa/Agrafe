@@ -8,6 +8,7 @@
 	import { chargerFiches } from '#lib/fiches.svelte.js';
 	import { chargerTaches } from '#lib/taches.svelte.js';
 	import { chargerSuivi } from '#lib/suivi.svelte.js';
+	import { chargerBase } from '#lib/base.svelte.js';
 	import Composeur from '#lib/Composeur.svelte';
 	import { chrono, chargerChrono, demarrer, annulerRemplacement, reprendre } from '#lib/chrono.svelte.js';
 	import { goto } from '$app/navigation';
@@ -26,16 +27,18 @@
 	let pret = $state(false);
 	let actif = $derived(espaceActif());
 
-	const MENU = [
+	const MENU = $derived([
 		{ href: '/accueil', libelle: 'Accueil' },
-		{ href: '/temps', libelle: 'Gestion des temps' },
 		{ href: '/taches', libelle: 'Tâches' },
+		{ href: '/temps', libelle: 'Gestion des temps' },
 		{ href: '/clients', libelle: 'Clients' },
 		{ href: '/partenaires', libelle: 'Partenaires' },
+		{ href: '/documents', libelle: 'Documents' },
+		...(actif?.pack === 'viticole' ? [{ href: '/base', libelle: 'Base de données' }] : []),
 		{ href: '/personnalisation', libelle: 'Personnalisation' },
 		{ href: '/prestataire', libelle: 'Espace prestataire' },
 		{ href: '/reglages', libelle: 'Mon compte' }
-	];
+	]);
 
 	// Bouton + (et raccourci ?chrono=1) : démarre le chrono tout de suite, depuis n'importe quelle page
 	let demarrage = $state(false);
@@ -124,6 +127,7 @@
 		chargerFiches(id).catch(() => {});
 		chargerTaches(id).catch(() => {});
 		chargerSuivi(id).catch(() => {});
+		chargerBase(id).catch(() => {});
 	});
 
 	// Au retour sur l'onglet, on relit le chrono (il a pu être arrêté ailleurs)
