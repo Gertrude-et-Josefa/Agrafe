@@ -93,6 +93,18 @@
 		champ?.focus();
 	}
 
+	/** Image collée (capture d'écran…) : ajoutée aux pièces jointes @param {ClipboardEvent} e */
+	function coller(e) {
+		const images = [...(e.clipboardData?.files ?? [])].filter((f) => f.type.startsWith('image/'));
+		if (!images.length) return;
+		e.preventDefault();
+		const h = new Date().toLocaleTimeString('fr-FR').replace(/:/g, '-');
+		fichiers = [
+			...fichiers,
+			...images.map((f, i) => new File([f], `Image collée ${h}${images.length > 1 ? `-${i + 1}` : ''}.${f.type.split('/')[1] || 'png'}`, { type: f.type }))
+		];
+	}
+
 	/** @param {KeyboardEvent} e */
 	function touche(e) {
 		if (!propositions.length) return;
@@ -166,6 +178,7 @@
 			oninput={reperer}
 			onclick={reperer}
 			onkeydown={touche}
+			onpaste={coller}
 			onkeyup={(e) => e.key.startsWith('Arrow') || reperer()}
 			onblur={() => setTimeout(() => (jeton = null), 150)}
 			role="combobox"

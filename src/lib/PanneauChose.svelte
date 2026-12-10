@@ -56,10 +56,23 @@
 	/** @param {Event} e */
 	function deposer(e) {
 		const input = /** @type {HTMLInputElement} */ (e.currentTarget);
-		const liste = [...(input.files ?? [])];
+		televerser([...(input.files ?? [])]).then(() => (input.value = ''));
+	}
+
+	/** Image collée dans la note : déposée comme fichier @param {ClipboardEvent} e */
+	function coller(e) {
+		const images = [...(e.clipboardData?.files ?? [])].filter((f) => f.type.startsWith('image/'));
+		if (!images.length) return;
+		e.preventDefault();
+		const h = new Date().toLocaleTimeString('fr-FR').replace(/:/g, '-');
+		televerser(images.map((f, i) => new File([f], `Image collée ${h}${images.length > 1 ? `-${i + 1}` : ''}.${f.type.split('/')[1] || 'png'}`, { type: f.type })));
+	}
+
+	/** @param {File[]} liste */
+	async function televerser(liste) {
 		if (!liste.length) return;
 		envoi = true;
-		agir(async () => {
+		await agir(async () => {
 			for (const f of liste) {
 				const chemin = `${c.espace_id}/${crypto.randomUUID()}/${f.name.replace(/[^\w.\-]+/g, '_')}`;
 				const { error } = await supabase.storage.from('fichiers').upload(chemin, f, { contentType: f.type || undefined });
@@ -72,8 +85,8 @@
 				if (e2) throw e2;
 				fichiers = [...fichiers, data];
 			}
-			input.value = '';
-		}).finally(() => (envoi = false));
+		});
+		envoi = false;
 	}
 
 	/** @param {any} f */
@@ -110,7 +123,7 @@
 
 	<div class="bloc">
 		<label for="note-chose" class="titre">Note</label>
-		<textarea id="note-chose" rows="4" value={c.note ?? ''} onchange={(e) => maj({ note: e.currentTarget.value.trim() || null })}></textarea>
+		<textarea id="note-chose" onpaste={coller} rows="4" value={c.note ?? ''} onchange={(e) => maj({ note: e.currentTarget.value.trim() || null })}></textarea>
 	</div>
 
 	<div class="bloc">
