@@ -6,6 +6,7 @@
 	import { secondes, hms, hm, heure } from '#lib/duree.js';
 	import { messageErreur } from '#lib/erreurs.js';
 	import { tick } from 'svelte';
+	import { goto } from '$app/navigation';
 	import NoteRapide from '#lib/NoteRapide.svelte';
 	import { ouvrirClavier } from '#lib/clavier.js';
 	import EtiquettesChoix from '#lib/EtiquettesChoix.svelte';
@@ -164,6 +165,10 @@
 			if (q.chose) await marquerChose(q.chose, true);
 			const faite = statutCle('faite');
 			if (q.tache && faite) await changerStatut(q.tache, faite.id);
+			// on ouvre la tâche pour y déposer les justificatifs
+			taches.aOuvrir = q.tache ? { tache: q.tache.id } : { chose: q.chose.id };
+			const ici = location.pathname;
+			if (!(ici.startsWith('/accueil') || (q.tache && ici.startsWith('/taches')))) await goto('/accueil');
 		});
 	}
 </script>

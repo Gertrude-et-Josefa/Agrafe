@@ -14,6 +14,8 @@ export const taches = $state({
 	/** @type {any[]} */ choses: [],
 	/** @type {any[]} */ fichiers: [],
 	/** @type {any[]} */ points: [],
+	/** tâche ou chose à ouvrir dans son panneau (après « est faite ? ») @type {{ tache?: string, chose?: string } | null} */
+	aOuvrir: null,
 	/** @type {any[]} */ controles: [],
 	/** la base connaît-elle la vérification (migration 24 passée) ? */
 	verification: false,
@@ -330,6 +332,13 @@ export async function deposerJustificatif(t, fichier) {
 	const data = await inserer('fichiers', { chemin, nom: fichier.name, taille: fichier.size, type: fichier.type || null, tache_id: t.id });
 	taches.fichiers = [...taches.fichiers, data];
 	t.provisoire = false;
+}
+
+/** Met un justificatif à la corbeille @param {any} f */
+export async function supprimerJustificatif(f) {
+	const { error } = await supabase.from('fichiers').update({ deleted_at: new Date().toISOString() }).eq('id', f.id);
+	if (error) throw error;
+	taches.fichiers = taches.fichiers.filter((x) => x.id !== f.id);
 }
 
 /** Ouvre un fichier (lien temporaire) @param {any} f */

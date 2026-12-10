@@ -22,6 +22,7 @@
 		chronoSurTache,
 		fichiersDe,
 		deposerJustificatif,
+		supprimerJustificatif,
 		ouvrirFichier,
 		modifierTache,
 		pointsDeTache,
@@ -244,7 +245,7 @@
 		</div>
 	{/if}
 
-	{#if cat?.justificatif_obligatoire || fichiers.length}
+	{#if true}
 		<div class="bloc">
 			<span class="titre">Justificatif</span>
 			{#each fichiers as f (f.id)}
@@ -259,6 +260,9 @@
 					<span class="ligne-fichier">
 						<button type="button" class="fichier" title={f.nom} onclick={() => agir(() => ouvrirFichier(f))}>{f.nom}</button>
 						<button type="button" class="icone" aria-label="Renommer {f.nom}" title="Renommer" onclick={() => ((fichierRenomme = f.id), (nomFichier = f.nom))}>{@render crayon()}</button>
+						<button type="button" class="icone" aria-label="Supprimer {f.nom}" title="Supprimer" onclick={() => confirm(`Supprimer « ${f.nom} » ?`) && agir(() => supprimerJustificatif(f))}>
+							<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>
+						</button>
 					</span>
 				{/if}
 			{/each}

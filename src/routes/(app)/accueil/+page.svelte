@@ -25,6 +25,14 @@
 	const tache = $derived(taches.liste.find((t) => t.id === ouverte) ?? null);
 	/** @type {string | null} */
 	let choseOuverte = $state(null);
+	// Ouverture demandée ailleurs (fin de chrono, « est faite ? » : oui)
+	$effect(() => {
+		const o = taches.aOuvrir;
+		if (!o) return;
+		taches.aOuvrir = null;
+		if (o.tache) ((ouverte = o.tache), (choseOuverte = null));
+		else if (o.chose) ((choseOuverte = o.chose), (ouverte = null));
+	});
 	const chose = $derived(taches.choses.find((c) => c.id === choseOuverte) ?? null);
 
 	// Entreprises proposées : celles des clients actifs

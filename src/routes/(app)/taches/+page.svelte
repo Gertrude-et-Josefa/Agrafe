@@ -12,6 +12,14 @@
 	let erreur = $state('');
 	/** @type {string | null} */
 	let ouverte = $state(null);
+	// Ouverture demandée ailleurs (fin de chrono, « est faite ? » : oui)
+	$effect(() => {
+		const o = taches.aOuvrir;
+		if (!o?.tache) return;
+		taches.aOuvrir = null;
+		onglet = 'agenda';
+		ouverte = o.tache;
+	});
 	let nouveauStatut = $state('');
 	let nouvelleTache = $state(0);
 	/** @type {string | null} */
