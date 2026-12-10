@@ -1,4 +1,5 @@
 <script>
+	import { VERSION } from '#lib/version.js';
 	import { chargerBase } from '#lib/base.svelte.js';
 	import { supabase } from '#lib/supabase.js';
 	import { messageErreur } from '#lib/erreurs.js';
@@ -7,8 +8,18 @@
 	import { espaces, chargerEspaces } from '#lib/espace.svelte.js';
 	import { activerPackViticole } from '#lib/fiches.svelte.js';
 
-	/** @type {'cabinet' | 'packs' | 'modules'} */
+	/** @type {'cabinet' | 'packs' | 'modules' | 'contact'} */
 	let section = $state('cabinet');
+
+	// Demande à Gertrude & Josefa : mise à jour du référentiel, problème, autre
+	const OBJETS = ['Mise à jour du référentiel', 'Signaler un problème', 'Autre demande'];
+	let objet = $state(OBJETS[0]);
+	let demande = $state('');
+	function envoyerDemande() {
+		const sujet = `Agrafe · ${objet}${cabinet?.nom ? ` · ${cabinet.nom}` : ''}`;
+		const corps = `${demande.trim()}\n\n--\nAgrafe version ${VERSION}`;
+		window.location.href = `mailto:contact@gertrudeetjosefa.fr?subject=${encodeURIComponent(sujet)}&body=${encodeURIComponent(corps)}`;
+	}
 	/** @type {any | null} */
 	let cabinet = $state(null);
 	let erreur = $state('');
@@ -115,11 +126,27 @@
 		<button aria-current={section === 'cabinet' ? 'page' : undefined} onclick={() => (section = 'cabinet')}>Mon cabinet</button>
 		<button aria-current={section === 'packs' ? 'page' : undefined} onclick={() => (section = 'packs')}>Packs</button>
 		<button aria-current={section === 'modules' ? 'page' : undefined} onclick={() => (section = 'modules')}>Modules</button>
+		<button aria-current={section === 'contact' ? 'page' : undefined} onclick={() => (section = 'contact')}>Nous contacter</button>
 	</nav>
 
 	<div class="contenu">
 		{#if erreur}<p class="message erreur" role="alert">{erreur}</p>{/if}
-		{#if indisponible}
+		{#if section === 'contact'}
+			<section class="carte">
+				<h2>Nous contacter</h2>
+				<form onsubmit={(e) => (e.preventDefault(), envoyerDemande())}>
+					<label for="ct-objet">Objet</label>
+					<select id="ct-objet" bind:value={objet}>
+						{#each OBJETS as o (o)}<option value={o}>{o}</option>{/each}
+					</select>
+					<label for="ct-message">Message</label>
+					<textarea id="ct-message" rows="6" bind:value={demande}></textarea>
+					<div class="pied-contact">
+						<button class="bouton" type="submit" disabled={!demande.trim()}>Envoyer</button>
+					</div>
+				</form>
+			</section>
+		{:else if indisponible}
 			<p class="message erreur">Espace prestataire : la base n'est pas encore à jour (migration 10 à passer dans Supabase).</p>
 		{:else if cabinet}
 			{#if section === 'cabinet'}
@@ -166,6 +193,15 @@
 		flex-wrap: wrap;
 		gap: 1.5rem;
 		align-items: flex-start;
+	}
+	textarea {
+		width: 100%;
+		box-sizing: border-box;
+	}
+	.pied-contact {
+		display: flex;
+		justify-content: flex-end;
+		margin-top: 0.75rem;
 	}
 	nav {
 		flex: 1 1 200px;
