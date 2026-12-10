@@ -116,6 +116,25 @@
 			ligne(t.client_id ?? clientDe(t.entreprise_id), t.entreprise_id, new Date(t.fait_le ?? `${t.echeance}T00:00:00`)).provisoires.push(t);
 		return [...lignes.values()].sort((a, b) => a.annee - b.annee || a.mois - b.mois || nomLigne(a).localeCompare(nomLigne(b), 'fr'));
 	});
+	/** Choix de dépliage faits à la main @type {Record<string, boolean>} */
+	let moisDeplies = $state({});
+	// Regroupement par mois : un mois sans justificatif à ajouter est replié par défaut
+	const moisFinalisation = $derived.by(() => {
+		/** @type {Map<string, { cle: string, annee: number, mois: number, lignes: any[], minutes: number, justificatifs: number }>} */
+		const groupes = new Map();
+		for (const l of finalisation) {
+			const cle = `${l.annee}-${l.mois}`;
+			if (!groupes.has(cle)) groupes.set(cle, { cle, annee: l.annee, mois: l.mois, lignes: [], minutes: 0, justificatifs: 0 });
+			const g = /** @type {any} */ (groupes.get(cle));
+			g.lignes.push(l);
+			g.minutes += l.minutes;
+			g.justificatifs += l.provisoires.length;
+		}
+		return [...groupes.values()].map((g) => ({ ...g, ouvert: moisDeplies[g.cle] ?? g.justificatifs > 0 }));
+	});
+	/** @param {any} g */
+	const deplie = (g) => g.ouvert;
+
 	/** @param {any} l */
 	const nomLigne = (l) => (l.entreprise ? nomEntreprise(l.entreprise) : nomClient(l.client)) || 'Sans client';
 	/** @param {any} l */
@@ -296,29 +315,45 @@
 			<section class="carte">
 				<h2>Finalisation et facturation</h2>
 				<div class="defile">
-					<table>
+					<table class="finalisation">
 						<thead>
-							<tr><th>Entreprise</th><th>Mois</th><th class="nombre">Heures</th><th>Statuts</th></tr>
+							<tr><th>Entreprise</th><th class="nombre">Heures</th><th>Statuts</th></tr>
 						</thead>
-						<tbody>
-							{#each finalisation as l (l.cle)}
-								<tr>
-									<td><a href={lienRapport(l)}>{nomLigne(l)}</a></td>
-									<td>{MOIS[l.mois]} {l.annee}</td>
-									<td class="nombre">{l.minutes ? hms(Math.round(l.minutes * 60)) : ''}</td>
-									<td>
-										<div class="statuts">
-											{#if l.minutes}<span class="badge a-facturer">À facturer</span>{/if}
-											{#each l.provisoires as t (t.id)}
-												<button class="badge provisoire" onclick={() => (ouverte = t.id)}>{libelleTache(t)} : justificatif</button>
-											{/each}
-										</div>
+						{#each moisFinalisation as g (g.cle)}
+							<tbody>
+								<tr class="mois">
+									<td colspan="3">
+										<button type="button" class="mois-bouton" aria-expanded={deplie(g)} onclick={() => (moisDeplies[g.cle] = !deplie(g))}>
+											<span class="chevron" class:ouvert={deplie(g)} aria-hidden="true">›</span>
+											<span class="mois-nom">{MOIS[g.mois]} {g.annee}</span>
+											{#if g.minutes}<span class="mois-heures">{hms(Math.round(g.minutes * 60))}</span>{/if}
+											<span class="statuts">
+												{#if g.minutes}<span class="badge a-facturer">À facturer</span>{/if}
+												{#if g.justificatifs}<span class="badge provisoire">{g.justificatifs} justificatif{g.justificatifs > 1 ? 's' : ''}</span>{/if}
+											</span>
+										</button>
 									</td>
 								</tr>
-							{:else}
-								<tr><td colspan="4" class="vide">Rien à facturer.</td></tr>
-							{/each}
-						</tbody>
+								{#if deplie(g)}
+									{#each g.lignes as l (l.cle)}
+										<tr>
+											<td><a href={lienRapport(l)}>{nomLigne(l)}</a></td>
+											<td class="nombre">{l.minutes ? hms(Math.round(l.minutes * 60)) : ''}</td>
+											<td>
+												<div class="statuts">
+													{#if l.minutes}<span class="badge a-facturer">À facturer</span>{/if}
+													{#each l.provisoires as t (t.id)}
+														<button class="badge provisoire" onclick={() => (ouverte = t.id)}>{libelleTache(t)} : justificatif</button>
+													{/each}
+												</div>
+											</td>
+										</tr>
+									{/each}
+								{/if}
+							</tbody>
+						{:else}
+							<tbody><tr><td colspan="3" class="vide">Rien à facturer.</td></tr></tbody>
+						{/each}
 					</table>
 				</div>
 			</section>
@@ -603,6 +638,44 @@
 	.badge.retard {
 		background: var(--erreur-fond);
 		color: var(--corail);
+	}
+	.finalisation .mois td {
+		padding: 0;
+		background: var(--gris-bleute);
+	}
+	.mois-bouton {
+		width: 100%;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.4rem 0.75rem;
+		padding: 0.55rem 0.75rem;
+		border: 0;
+		background: none;
+		font: inherit;
+		color: var(--petrole);
+		text-align: left;
+		cursor: pointer;
+	}
+	.mois-nom {
+		font-weight: 700;
+	}
+	.mois-heures {
+		font-variant-numeric: tabular-nums;
+		font-weight: 600;
+	}
+	.mois-bouton .statuts {
+		margin-left: auto;
+	}
+	.chevron {
+		display: inline-block;
+		width: 1rem;
+		font-size: 1.2rem;
+		line-height: 1;
+		transition: transform 0.15s;
+	}
+	.chevron.ouvert {
+		transform: rotate(90deg);
 	}
 	.badge.a-facturer {
 		background: var(--accent-clair);
