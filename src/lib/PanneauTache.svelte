@@ -104,7 +104,8 @@
 		});
 	}
 	const liensTache = $derived(liensDeLaTache(t.id));
-	const aCocher = $derived(suivi.parTache[t.id] ?? []);
+	const aCocher = $derived((suivi.parTache[t.id] ?? []).filter((n) => n.a_cocher));
+	const notesSuivi = $derived((suivi.parTache[t.id] ?? []).filter((n) => !n.a_cocher && n.texte));
 	const clientId = $derived(t.client_id ?? ref.entreprises.find((e) => e.id === t.entreprise_id)?.client_id ?? null);
 	const total = $derived(temps.reduce((s, x) => s + (x.fin ? secondes(x.debut, x.fin) : 0), 0) / 60);
 
@@ -244,6 +245,13 @@
 
 	<div class="bloc">
 		<label for="note-tache" class="titre">Note</label>
+		{#if notesSuivi.length}
+			<ul class="notes-suivi">
+				{#each notesSuivi as n (n.id)}
+					<li><span class="texte-note">{n.texte}</span> <small>· {new Date(`${n.date_suivi}T00:00:00`).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })}</small></li>
+				{/each}
+			</ul>
+		{/if}
 		<textarea id="note-tache" rows="2" value={t.note ?? ''} onchange={(e) => agir(() => modifierTache('taches', t.id, { note: e.currentTarget.value.trim() || null }))}></textarea>
 	</div>
 
@@ -498,5 +506,24 @@
 	}
 	textarea {
 		width: 100%;
+	}
+	.notes-suivi {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 0.35rem;
+	}
+	.notes-suivi li {
+		padding: 0.4rem 0.6rem;
+		border-radius: var(--rayon-champ);
+		background: var(--gris-bleute);
+	}
+	.texte-note {
+		white-space: pre-line;
+	}
+	.notes-suivi small {
+		color: var(--texte-doux);
 	}
 </style>

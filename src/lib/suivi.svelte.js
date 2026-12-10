@@ -78,21 +78,28 @@ export function auteur(e) {
 
 /**
  * Sépare le texte saisi : les « //chose » deviennent des choses à faire,
- * le reste forme la note.
- * @param {string} texte @returns {{ note: string, choses: string[] }}
+ * les lignes « [] point » des cases à cocher, le reste forme la note.
+ * @param {string} texte @returns {{ note: string, choses: string[], cases: string[] }}
  */
 export function analyser(texte) {
 	/** @type {string[]} */
 	const choses = [];
-	const lignes = texte.split('\n').map((l) => {
+	/** @type {string[]} */
+	const cases = [];
+	const lignes = texte.split('\n').flatMap((l) => {
+		const c = l.match(/^\s*\[\s?\]\s*(.*)$/);
+		if (c) {
+			if (c[1].trim()) cases.push(c[1].trim());
+			return [];
+		}
 		const i = l.search(/(^|\s)\/\//);
 		if (i < 0) return l;
 		const debut = l[i] === '/' ? i : i + 1;
 		const chose = l.slice(debut + 2).trim();
 		if (chose) choses.push(chose);
-		return l.slice(0, debut).trimEnd();
+		return [l.slice(0, debut).trimEnd()];
 	});
-	return { note: lignes.join('\n').trim(), choses };
+	return { note: lignes.join('\n').trim(), choses, cases };
 }
 
 /**
@@ -135,7 +142,7 @@ export async function deposer(p) {
 	const espace = suivi.espaceId ?? taches.espaceId;
 	const ent = ref.entreprises.find((e) => e.id === p.entrepriseId);
 	const clientId = ent?.client_id ?? null;
-	const { note, choses } = analyser(p.texte);
+	const { note, choses, cases } = analyser(p.texte);
 	/** @type {any[]} */
 	const crees = [];
 
@@ -167,8 +174,12 @@ export async function deposer(p) {
 		return data;
 	};
 
+	// sans tâche, une case à cocher devient une chose à faire
+	if (!tacheId) choses.push(...cases.splice(0));
+
 	let principale = null;
-	if (note || p.fichiers?.length || p.liens?.length || tacheId) principale = await inserer({ texte: note, tache_id: tacheId });
+	if (note || p.fichiers?.length || p.liens?.length || (tacheId && !cases.length)) principale = await inserer({ texte: note, tache_id: tacheId });
+	for (const texte of cases) await inserer({ texte, tache_id: tacheId, a_cocher: true, type: 'note', lu_le: new Date().toISOString(), whatsapp: false });
 	for (const titre of choses) {
 		const c = await creerChose({ titre, entreprise_id: p.entrepriseId, client_id: clientId });
 		await inserer({ texte: titre, chose_id: c.id, type: 'note', lu_le: new Date().toISOString(), whatsapp: false });

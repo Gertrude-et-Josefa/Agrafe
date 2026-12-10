@@ -39,6 +39,45 @@
 	/** @type {HTMLInputElement | undefined} */
 	let champFichier = $state();
 	const ent = $derived(entrepriseId ?? choixEntreprise);
+
+	// ------------------------------------------------ brouillon : gardé si on quitte avant de déposer
+	// svelte-ignore state_referenced_locally
+	const entrepriseFixe = entrepriseId;
+	const cleBrouillon = `agrafe-brouillon-${entrepriseFixe ?? 'rapide'}`;
+	try {
+		const b = JSON.parse(localStorage.getItem(cleBrouillon) ?? 'null');
+		if (b) {
+			texte = b.texte ?? '';
+			mode = b.mode === 'message' ? 'message' : 'note';
+			tache = b.tache ?? null;
+			if (!entrepriseFixe && b.ent) choixEntreprise = b.ent;
+		}
+	} catch {
+		/* rien à reprendre */
+	}
+	$effect(() => {
+		const b = { texte, mode, tache, ent: choixEntreprise };
+		try {
+			if (b.texte.trim() || b.tache) localStorage.setItem(cleBrouillon, JSON.stringify(b));
+			else localStorage.removeItem(cleBrouillon);
+		} catch {
+			/* stockage indisponible */
+		}
+	});
+
+	// Aperçu des images jointes
+	/** @type {WeakMap<File, string>} */
+	const apercus = new WeakMap();
+	/** @param {File} f */
+	function apercu(f) {
+		if (!f.type.startsWith('image/')) return '';
+		let u = apercus.get(f);
+		if (!u) {
+			u = URL.createObjectURL(f);
+			apercus.set(f, u);
+		}
+		return u;
+	}
 	const uid = $props.id();
 
 	const entreprises = $derived.by(() => {
@@ -219,7 +258,11 @@
 		<div class="pastilles">
 			{#if tache}<span class="pastille">{tache.libelle}<button type="button" aria-label="Retirer la tâche" onclick={() => (tache = null)}>×</button></span>{/if}
 			{#each fichiers as f, i (f.name + i)}
+				{#if apercu(f)}
+					<span class="vignette"><img src={apercu(f)} alt={f.name} /><button type="button" aria-label="Retirer {f.name}" onclick={() => (fichiers = fichiers.filter((_, j) => j !== i))}>×</button></span>
+				{:else}
 				<span class="pastille">{f.name}<button type="button" aria-label="Retirer {f.name}" onclick={() => (fichiers = fichiers.filter((_, j) => j !== i))}>×</button></span>
+				{/if}
 			{/each}
 		</div>
 	{/if}
@@ -256,6 +299,32 @@
 </form>
 
 <style>
+	.vignette {
+		position: relative;
+		display: inline-block;
+	}
+	.vignette img {
+		display: block;
+		height: 72px;
+		max-width: 160px;
+		object-fit: cover;
+		border-radius: var(--rayon-champ);
+		border: 1px solid var(--bord);
+	}
+	.vignette button {
+		position: absolute;
+		top: -0.45rem;
+		right: -0.45rem;
+		width: 1.4rem;
+		height: 1.4rem;
+		border-radius: 50%;
+		border: 1px solid var(--bord);
+		background: var(--carte);
+		color: var(--petrole);
+		font: inherit;
+		line-height: 1;
+		cursor: pointer;
+	}
 	.composeur {
 		display: flex;
 		flex-direction: column;

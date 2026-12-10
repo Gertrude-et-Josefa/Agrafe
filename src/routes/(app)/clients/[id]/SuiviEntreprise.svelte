@@ -2,6 +2,7 @@
 	import { messageErreur } from '#lib/erreurs.js';
 	import Composeur from '#lib/Composeur.svelte';
 	import LiensAffiches from '#lib/LiensAffiches.svelte';
+	import ImageSuivi, { estImage } from '#lib/ImageSuivi.svelte';
 	import { liensDuSuivi, retirerLien } from '#lib/liens.svelte.js';
 	import { taches, libelleTache, statutAffiche } from '#lib/taches.svelte.js';
 	import { suivi, chargerEntreprise, fichiersDuSuivi, auteur, modifierSuivi, cocher, ouvrirWhatsApp, ouvrirPieceJointe } from '#lib/suivi.svelte.js';
@@ -81,10 +82,14 @@
 {#snippet pj(/** @type {any} */ e)}
 	<LiensAffiches liste={liensDuSuivi(e.id)} onretirer={(l) => confirm(`Retirer le lien « ${l.nom} » ?`) && agir(() => retirerLien(l))} />
 	{#each fichiersDuSuivi(e.id) as f (f.id)}
+		{#if estImage(f)}
+			<ImageSuivi {f} />
+		{:else}
 		<button type="button" class="pj" onclick={() => agir(() => ouvrirPieceJointe(f))}>
 			<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M20 11.5l-8.2 8.2a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.4 8.4a1.7 1.7 0 0 1-2.4-2.4l7.7-7.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
 			{f.nom}
 		</button>
+		{/if}
 	{/each}
 {/snippet}
 
@@ -113,10 +118,13 @@
 						</div>
 						<ul class="cases">
 							{#each it.notes as n (n.id)}
-								<li>
-									<input type="checkbox" checked={n.coche} aria-label="Fait : {n.texte}" onchange={(ev) => agir(() => cocher(n, /** @type {HTMLInputElement} */ (ev.currentTarget).checked))} />
-									<span class:barre={n.coche}>{n.texte}{#if n.type === 'message'} <small>· message</small>{/if}</span>
-									{@render pj(n)}
+								<li class:sans-case={!n.a_cocher}>
+									{#if n.a_cocher}
+										<input type="checkbox" checked={n.coche} aria-label="Fait : {n.texte}" onchange={(ev) => agir(() => cocher(n, /** @type {HTMLInputElement} */ (ev.currentTarget).checked))} />
+										<span class:barre={n.coche}>{n.texte}</span>
+									{:else}
+										<span class="texte-note">{n.texte}{#if n.type === 'message'} <small>· message</small>{/if} <small>· {quand(n)}</small>{@render pj(n)}</span>
+									{/if}
 									{@render poubelle(n)}
 								</li>
 							{/each}
@@ -217,6 +225,15 @@
 		margin-top: 0.2rem;
 	}
 	.cases span,
+	.texte-note {
+		flex: 1;
+		min-width: 0;
+		overflow-wrap: anywhere;
+		white-space: pre-line;
+	}
+	.texte-note small {
+		color: var(--texte-doux);
+	}
 	.texte {
 		flex: 1;
 		min-width: 0;
