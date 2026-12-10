@@ -1,10 +1,19 @@
 <script>
 	import { versChampJour } from '#lib/duree.js';
-	import { nomEntreprise } from '#lib/referentiel.svelte.js';
-	import { taches, estFaite, enRetard, libelleTache, statutAffiche } from '#lib/taches.svelte.js';
+	import { nomEntreprise, nomClient, ref } from '#lib/referentiel.svelte.js';
+	import { taches, estFaite, libelleTache, statutAffiche, statutChose } from '#lib/taches.svelte.js';
 
-	/** @type {{ onouvrir: (t: any) => void, ouverte?: string | null }} */
-	let { onouvrir, ouverte = null } = $props();
+	/** @type {{ onouvrir: (t: any) => void, onouvrirChose?: (c: any) => void, ouverte?: string | null }} */
+	let { onouvrir, onouvrirChose = () => {}, ouverte = null } = $props();
+
+	// Tâches et choses à faire mêlées dans l'agenda
+	/** @param {any} t */
+	const deTache = (t) => ({ genre: 'tache', id: t.id, o: t, faite: estFaite(t), echeance: t.echeance });
+	/** @param {any} c */
+	const deChose = (c) => ({ genre: 'chose', id: c.id, o: c, faite: !!c.fait_le, echeance: c.echeance });
+	const elements = $derived([...taches.liste.map(deTache), ...(taches.choses ?? []).filter((c) => !c.deleted_at).map(deChose)]);
+	/** @param {any} e */
+	const enRetardEl = (e) => !e.faite && !!e.echeance && e.echeance < auj;
 
 	/** Décalage en semaines depuis la semaine en cours */
 	let decalage = $state(0);
@@ -24,7 +33,7 @@
 			const d = new Date(debut);
 			d.setDate(d.getDate() + i);
 			const cle = versChampJour(d);
-			return { cle, date: d, liste: taches.liste.filter((t) => t.echeance === cle).sort((a, b) => Number(estFaite(a)) - Number(estFaite(b))) };
+			return { cle, date: d, liste: elements.filter((e) => e.echeance === cle).sort((a, b) => Number(a.faite) - Number(b.faite)) };
 		});
 		// le week-end n'apparaît que s'il porte des tâches
 		return tous.filter((j, i) => i < 5 || j.liste.length);
@@ -39,21 +48,62 @@
 	});
 
 	// Toujours visibles quand on regarde la semaine en cours
-	const retard = $derived(taches.liste.filter((t) => enRetard(t) && t.echeance < versChampJour(jours[0].date)).sort((a, b) => a.echeance.localeCompare(b.echeance)));
-	const sans = $derived(taches.liste.filter((t) => !estFaite(t) && !t.echeance));
+	const retard = $derived(elements.filter((e) => enRetardEl(e) && e.echeance < versChampJour(jours[0].date)).sort((a, b) => a.echeance.localeCompare(b.echeance)));
+	const sans = $derived(taches.liste.filter((t) => !estFaite(t) && !t.echeance).map(deTache));
 	const total = $derived(jours.reduce((s, j) => s + j.liste.length, 0));
-	const faites = $derived(jours.reduce((s, j) => s + j.liste.filter(estFaite).length, 0));
+	const faites = $derived(jours.reduce((s, j) => s + j.liste.filter((e) => e.faite).length, 0));
 
-	/** @param {any} t */
-	const etat = (t) => (estFaite(t) ? 'faite' : enRetard(t) ? 'retard' : statutAffiche(t).ton);
+	/** Regroupe les éléments d'un jour par nom de tâche @param {any[]} liste */
+	function groupes(liste) {
+		/** @type {Map<string, { titre: string, chose: boolean, elements: any[] }>} */
+		const m = new Map();
+		for (const e of liste) {
+			const titre = e.genre === 'chose' ? e.o.titre : libelleTache(e.o);
+			const cle = `${e.genre}:${titre}`;
+			if (!m.has(cle)) m.set(cle, { titre, chose: e.genre === 'chose', elements: [] });
+			m.get(cle)?.elements.push(e);
+		}
+		return [...m.values()].sort((a, b) => Number(a.elements.every((e) => e.faite)) - Number(b.elements.every((e) => e.faite)));
+	}
+	/** @param {any} e */
+	const lienFiche = (e) => {
+		const ent = e.o.entreprise_id ? ref.entreprises.find((x) => x.id === e.o.entreprise_id) : null;
+		const client = ent?.client_id ?? e.o.client_id;
+		return client ? `/clients/${client}${ent ? `?onglet=${ent.id}` : ''}` : null;
+	};
+	/** @param {any} e */
+	const statutDe = (e) => (e.genre === 'chose' ? statutChose(e.o) : statutAffiche(e.o));
+	/** @param {any} e */
+	const etat = (e) => (e.faite ? 'faite' : enRetardEl(e) ? 'retard' : statutDe(e).ton);
 </script>
 
-{#snippet carte(/** @type {any} */ t)}
-	<button type="button" class="tache {etat(t)}" class:choisie={ouverte === t.id} onclick={() => onouvrir(t)}>
-		<span class="ent">{nomEntreprise(t.entreprise_id) || 'Sans entreprise'}</span>
-		<span class="nom">{libelleTache(t)}</span>
-		<span class="etat">{#if estFaite(t)}✓ Faite{:else}{statutAffiche(t).libelle}{/if}</span>
-	</button>
+{#snippet ligne(/** @type {any} */ e)}
+	<li class="ligne {etat(e)}" class:choisie={ouverte === e.id}>
+		<span class="pastille" title={e.faite ? 'Faite' : enRetardEl(e) ? 'En retard' : statutDe(e).libelle}>
+			{#if e.faite}<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" /></svg>{/if}
+		</span>
+		{#if lienFiche(e)}
+			<a class="client" href={lienFiche(e)}>{nomEntreprise(e.o.entreprise_id) || nomClient(e.o.client_id)}</a>
+		{:else}
+			<span class="client">{e.genre === 'chose' ? 'Sans client' : 'Sans entreprise'}</span>
+		{/if}
+		<button type="button" class="calepin" aria-label="Ouvrir {e.genre === 'chose' ? 'la chose à faire' : 'la tâche'}" title="Ouvrir" onclick={() => (e.genre === 'chose' ? onouvrirChose(e.o) : onouvrir(e.o))}>
+			<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7 3h8l4 4v14H7zM15 3v4h4M10 11h6M10 15h6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>
+		</button>
+	</li>
+{/snippet}
+
+{#snippet bloc(/** @type {any} */ g)}
+	<div class="groupe" class:chose={g.chose}>
+		<p class="groupe-titre">
+			{#if g.chose}<span class="genre">Chose à faire</span>{/if}
+			<span>{g.titre}</span>
+			{#if g.elements.length > 1}<span class="avancement">{g.elements.filter((/** @type {any} */ e) => e.faite).length}/{g.elements.length}</span>{/if}
+		</p>
+		<ul>
+			{#each g.elements as e (e.genre + e.id)}{@render ligne(e)}{/each}
+		</ul>
+	</div>
 {/snippet}
 
 <div class="barre">
@@ -73,7 +123,7 @@
 	<section class="bandeau retard-bandeau" aria-label="En retard">
 		<h2>En retard</h2>
 		<div class="bandeau-liste">
-			{#each retard as t (t.id)}{@render carte(t)}{/each}
+			{#each groupes(retard) as g (g.chose + g.titre)}{@render bloc(g)}{/each}
 		</div>
 	</section>
 {/if}
@@ -86,7 +136,7 @@
 				<span class="jour-num">{j.date.getDate()}</span>
 			</header>
 			<div class="jour-liste">
-				{#each j.liste as t (t.id)}{@render carte(t)}{/each}
+				{#each groupes(j.liste) as g (g.chose + g.titre)}{@render bloc(g)}{/each}
 			</div>
 		</section>
 	{/each}
@@ -96,7 +146,7 @@
 	<section class="bandeau" aria-label="Sans échéance">
 		<h2>Sans échéance</h2>
 		<div class="bandeau-liste">
-			{#each sans as t (t.id)}{@render carte(t)}{/each}
+			{#each groupes(sans) as g (g.chose + g.titre)}{@render bloc(g)}{/each}
 		</div>
 	</section>
 {/if}
@@ -213,67 +263,113 @@
 		gap: 0.4rem;
 		padding: 0 0.45rem 0.6rem;
 	}
-	.tache {
-		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
-		gap: 0.1rem;
-		width: 100%;
-		text-align: left;
-		font: inherit;
-		padding: 0.5rem 0.6rem;
+	.groupe {
 		border: 1px solid var(--bord);
-		border-left: 4px solid var(--citron);
 		border-radius: var(--rayon-champ);
 		background: var(--carte);
-		color: var(--petrole);
-		cursor: pointer;
-		transition:
-			box-shadow 0.15s,
-			transform 0.15s;
+		padding: 0.5rem 0.55rem 0.4rem;
 	}
-	.tache:hover {
-		box-shadow: 0 4px 12px rgb(3 45 50 / 0.1);
-		transform: translateY(-1px);
+	.groupe.chose {
+		border-style: dashed;
 	}
-	.tache.choisie {
-		outline: 2px solid var(--petrole);
-		outline-offset: 1px;
-	}
-	.tache.faite {
-		background: var(--accent-clair);
-		border-left-color: var(--accent-clair);
-	}
-	.tache.faite .ent,
-	.tache.faite .nom {
-		opacity: 0.75;
-	}
-	.tache.retard {
-		background: #fbe9e2;
-		border-left-color: var(--corail);
-	}
-	.tache.en_cours {
-		border-left-color: #8aa6ea;
-	}
-	.tache.en_attente {
-		border-left-color: var(--corail);
-	}
-	.ent {
+	.groupe-titre {
+		margin: 0 0 0.3rem;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 0.2rem 0.4rem;
 		font-weight: 700;
 		font-size: 0.88rem;
 		line-height: 1.25;
+		color: var(--petrole);
 		overflow-wrap: anywhere;
 	}
-	.nom {
-		font-size: 0.82rem;
-		line-height: 1.25;
-		overflow-wrap: anywhere;
-	}
-	.etat {
-		margin-top: 0.2rem;
-		font-size: 0.72rem;
-		font-weight: 600;
+	.genre {
+		flex-basis: 100%;
+		font-size: 0.64rem;
+		font-weight: 700;
+		text-transform: uppercase;
+		letter-spacing: 0.04em;
 		color: var(--texte-doux);
+	}
+	.avancement {
+		font-size: 0.7rem;
+		font-weight: 600;
+		padding: 0 0.4rem;
+		border-radius: 999px;
+		background: var(--accent-clair);
+	}
+	.groupe ul {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+	}
+	.ligne {
+		display: flex;
+		align-items: flex-start;
+		gap: 0.4rem;
+		padding: 0.15rem 0.1rem;
+		border-radius: 6px;
+	}
+	.ligne.choisie {
+		background: var(--accent-clair);
+	}
+	.pastille {
+		flex: none;
+		margin-top: 0.1rem;
+		width: 1rem;
+		height: 1rem;
+		border-radius: 50%;
+		display: grid;
+		place-items: center;
+		border: 1.5px solid var(--bord);
+		color: var(--petrole);
+	}
+	.ligne.faite .pastille {
+		background: var(--citron);
+		border-color: var(--citron);
+	}
+	.ligne.retard .pastille {
+		border-color: var(--corail);
+		background: color-mix(in srgb, var(--corail) 25%, transparent);
+	}
+	.ligne.en_cours .pastille {
+		border-color: #8aa6ea;
+	}
+	.ligne.en_attente .pastille {
+		border-color: var(--corail);
+	}
+	.client {
+		flex: 1;
+		min-width: 0;
+		font-size: 0.82rem;
+		color: var(--petrole);
+		line-height: 1.25;
+		text-decoration: none;
+		overflow-wrap: break-word;
+	}
+	a.client:hover {
+		text-decoration: underline;
+	}
+	.ligne.faite .client {
+		color: var(--texte-doux);
+	}
+	.calepin {
+		flex: none;
+		margin-top: -0.2rem;
+		display: grid;
+		place-items: center;
+		width: 1.6rem;
+		height: 1.6rem;
+		border: 0;
+		border-radius: 6px;
+		background: none;
+		color: var(--texte-doux);
+		cursor: pointer;
+	}
+	.calepin:hover {
+		background: var(--gris-bleute);
+		color: var(--petrole);
 	}
 	.bandeau {
 		margin: 0 0 1rem;
@@ -296,11 +392,6 @@
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
 		gap: 0.5rem;
-	}
-	@media (prefers-reduced-motion: reduce) {
-		.tache {
-			transition: none;
-		}
 	}
 	@media (max-width: 800px) {
 		.semaine {

@@ -1,6 +1,7 @@
 <script>
 	import { page } from '$app/state';
 	import PanneauTache from '#lib/PanneauTache.svelte';
+	import PanneauChose from '#lib/PanneauChose.svelte';
 	import Catalogue from './Catalogue.svelte';
 	import AgendaSemaine from './AgendaSemaine.svelte';
 	import Historique from './Historique.svelte';
@@ -21,6 +22,7 @@
 	let nouvelleTache = $state(0);
 
 	const tache = $derived(taches.liste.find((t) => t.id === ouverte) ?? null);
+	const chose = $derived(tache ? null : ((taches.choses ?? []).find((c) => c.id === ouverte) ?? null));
 </script>
 
 <div class="haut">
@@ -45,13 +47,15 @@
 		<div class="disposition">
 			<div class="colonne">
 				{#if onglet === 'agenda'}
-					<AgendaSemaine {ouverte} onouvrir={(t) => (ouverte = ouverte === t.id ? null : t.id)} />
+					<AgendaSemaine {ouverte} onouvrir={(t) => (ouverte = ouverte === t.id ? null : t.id)} onouvrirChose={(c) => (ouverte = ouverte === c.id ? null : c.id)} />
 				{:else}
 					<Historique {ouverte} onouvrir={(t) => (ouverte = ouverte === t.id ? null : t.id)} />
 				{/if}
 			</div>
 			{#if tache}
 				<div class="cote"><PanneauTache t={tache} onfermer={() => (ouverte = null)} /></div>
+			{:else if chose}
+				<div class="cote"><PanneauChose c={chose} onfermer={() => (ouverte = null)} /></div>
 			{/if}
 		</div>
 	{/if}
@@ -102,11 +106,17 @@
 		flex-direction: column;
 		gap: 1rem;
 	}
+	/* Le panneau s'ouvre par-dessus, l'agenda garde toute sa largeur */
 	.cote {
-		flex: 1 1 340px;
-		max-width: 440px;
-		position: sticky;
+		position: fixed;
 		top: 1rem;
+		right: 1rem;
+		max-height: calc(100vh - 2rem);
+		z-index: 40;
+		width: min(440px, calc(100vw - 2rem));
+		overflow-y: auto;
+		border-radius: var(--rayon);
+		box-shadow: 0 16px 40px rgb(3 45 50 / 0.22);
 	}
 	.doux {
 		color: var(--texte-doux);
@@ -114,7 +124,9 @@
 	@media (max-width: 800px) {
 		.cote {
 			position: static;
-			max-width: none;
+			width: auto;
+			overflow: visible;
+			box-shadow: none;
 			order: -1;
 		}
 	}
