@@ -2,7 +2,7 @@
 	import { messageErreur } from '#lib/erreurs.js';
 	import { lireDuree, ecrireDuree } from '#lib/duree.js';
 	import { nomEntreprise, nomClient } from '#lib/referentiel.svelte.js';
-	import { taches, rythme, creerCatalogue, modifierTache, assigner } from '#lib/taches.svelte.js';
+	import { taches, rythme, creerCatalogue, modifierTache, assigner, chargerTaches } from '#lib/taches.svelte.js';
 	import { ref as referentiel, clientsActifs } from '#lib/referentiel.svelte.js';
 	import { versChampJour } from '#lib/duree.js';
 
@@ -62,12 +62,13 @@
 		erreur = '';
 		choisie = c?.id ?? null;
 		edition = c
-			? { ...c, duree: c.duree_forfait_min ? ecrireDuree(c.duree_forfait_min) : '' }
+			? { ...c, jour_mois: c.jour_mois ?? '', duree: c.duree_forfait_min ? ecrireDuree(c.duree_forfait_min) : '' }
 			: {
 					nom: '',
 					recurrente: false,
 					frequence: 'mois',
 					intervalle: 1,
+					jour_mois: '',
 					fin_type: 'jamais',
 					fin_date: '',
 					fin_nombre: '',
@@ -96,6 +97,7 @@
 			recurrente: e.recurrente,
 			frequence: e.frequence,
 			intervalle: Math.max(1, Number(e.intervalle) || 1),
+			jour_mois: e.recurrente && (e.frequence === 'mois' || e.frequence === 'annee') && Number(e.jour_mois) >= 1 ? Math.min(31, Number(e.jour_mois)) : null,
 			fin_type: e.recurrente ? e.fin_type : 'jamais',
 			fin_date: e.recurrente && e.fin_type === 'date' && e.fin_date ? e.fin_date : null,
 			fin_nombre: e.recurrente && e.fin_type === 'nombre' && e.fin_nombre ? Number(e.fin_nombre) : null,
@@ -108,7 +110,11 @@
 		};
 		erreur = '';
 		try {
-			if (e.id) await modifierTache('taches_catalogue', e.id, valeurs);
+			if (e.id) {
+				await modifierTache('taches_catalogue', e.id, valeurs);
+				// la base a pu replanifier les occurrences à venir
+				await chargerTaches(taches.espaceId);
+			}
 			else {
 				const c = await creerCatalogue(valeurs);
 				choisie = c.id;
@@ -171,6 +177,11 @@
 							<option value="mois">mois</option>
 							<option value="annee">ans</option>
 						</select>
+						{#if edition.frequence === 'mois' || edition.frequence === 'annee'}
+							<span>le</span>
+							<label for="ca-jour" class="visuellement-cache">Jour du mois</label>
+							<input id="ca-jour" class="court" type="number" min="1" max="31" bind:value={edition.jour_mois} />
+						{/if}
 						<span>fin</span>
 						<label for="ca-fin" class="visuellement-cache">Fin</label>
 						<select id="ca-fin" class="auto" bind:value={edition.fin_type}>

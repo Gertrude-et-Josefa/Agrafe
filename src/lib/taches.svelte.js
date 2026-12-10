@@ -132,7 +132,8 @@ export function rythme(c) {
 	const un = { jour: 'tous les jours', semaine: 'toutes les semaines', mois: 'tous les mois', annee: 'tous les ans' };
 	const plusieurs = { jour: 'jours', semaine: 'semaines', mois: 'mois', annee: 'ans' };
 	const f = /** @type {'mois'} */ (c.frequence);
-	return c.intervalle > 1 ? `tous les ${c.intervalle} ${plusieurs[f]}` : un[f];
+	const base = c.intervalle > 1 ? `tous les ${c.intervalle} ${plusieurs[f]}` : un[f];
+	return c.jour_mois && (f === 'mois' || /** @type {string} */ (f) === 'annee') ? `${base}, le ${c.jour_mois}` : base;
 }
 
 // ---------------------------------------------------------------- écriture
