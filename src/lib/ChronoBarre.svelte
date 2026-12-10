@@ -9,6 +9,8 @@
 	import NoteRapide from '#lib/NoteRapide.svelte';
 	import { ouvrirClavier } from '#lib/clavier.js';
 	import EtiquettesChoix from '#lib/EtiquettesChoix.svelte';
+	import { nomEntreprise } from '#lib/referentiel.svelte.js';
+	import { couleurClient, initiales } from '#lib/couleurs.js';
 
 	/** @type {{ espaceId: string }} */
 	let { espaceId } = $props();
@@ -127,18 +129,42 @@
 	async function arreterAvecTache(fin) {
 		const tacheId = chrono.enCours?.tache_id ?? chrono.pause?.tache_id;
 		const choseId = chrono.enCours?.chose_id ?? chrono.pause?.chose_id;
-		if (chrono.enCours) await arreter(fin);
-		else await terminerPause();
-		await demanderSiFaite(tacheId, choseId);
-	}
-
-	/** Le chrono venait d'une tâche ou d'une chose à faire : est-elle terminée ? @param {string | null | undefined} tacheId @param {string | null | undefined} choseId */
-	async function demanderSiFaite(tacheId, choseId) {
 		const c = choseId ? taches.choses.find((x) => x.id === choseId) : null;
-		if (c && !c.fait_le && confirm(`« ${c.titre} » est faite ?`)) await marquerChose(c, true);
 		const t = tacheId ? taches.liste.find((x) => x.id === tacheId) : null;
 		const faite = statutCle('faite');
-		if (t && faite && !estFaite(t) && confirm(`« ${libelleTache(t)} » est faite ?`)) await changerStatut(t, faite.id);
+		// Le chrono venait d'une tâche ou d'une chose à faire pas encore faite : on demande d'abord
+		if (c && !c.fait_le) {
+			question = { libelle: c.titre, entreprise: c.entreprise_id, fin, chose: c, tache: null };
+			return;
+		}
+		if (t && faite && !estFaite(t)) {
+			question = { libelle: libelleTache(t), entreprise: t.entreprise_id, fin, chose: null, tache: t };
+			return;
+		}
+		await stopper(fin);
+	}
+
+	/** @param {Date} [fin] */
+	async function stopper(fin) {
+		if (chrono.enCours) await arreter(fin);
+		else await terminerPause();
+	}
+
+	/** @type {{ libelle: string, entreprise: string | null, fin?: Date, chose: any, tache: any } | null} */
+	let question = $state(null);
+
+	/** Réponse à « est faite ? » : oui, non, ou annuler (le chrono continue) @param {'oui' | 'non' | 'annuler'} r */
+	async function repondre(r) {
+		const q = question;
+		question = null;
+		if (!q || r === 'annuler') return;
+		await agir(async () => {
+			await stopper(q.fin);
+			if (r !== 'oui') return;
+			if (q.chose) await marquerChose(q.chose, true);
+			const faite = statutCle('faite');
+			if (q.tache && faite) await changerStatut(q.tache, faite.id);
+		});
 	}
 </script>
 
@@ -266,7 +292,113 @@
 	{#if erreur}<p class="message erreur" role="alert">{erreur}</p>{/if}
 </section>
 
+<svelte:window onkeydown={(e) => question && e.key === 'Escape' && repondre('annuler')} />
+
+{#if question}
+	<div class="voile" role="presentation" onclick={(e) => e.target === e.currentTarget && repondre('annuler')}>
+		<div class="question" role="alertdialog" aria-modal="true" aria-labelledby="question-titre">
+			{#if question.entreprise}
+				{@const e = ref.entreprises.find((x) => x.id === question?.entreprise)}
+				<span class="question-rond" style:background={couleurClient(e?.client_id)} aria-hidden="true">{initiales(nomEntreprise(question.entreprise))}</span>
+			{:else}
+				<span class="question-rond" aria-hidden="true">✓</span>
+			{/if}
+			<h2 id="question-titre">« {question.libelle} » est faite ?</h2>
+			{#if question.entreprise}<p class="question-ent">{nomEntreprise(question.entreprise)}</p>{/if}
+			<div class="question-boutons">
+				<!-- svelte-ignore a11y_autofocus -->
+				<button type="button" class="bouton" autofocus onclick={() => repondre('oui')}>Oui</button>
+				<button type="button" class="bouton secondaire" onclick={() => repondre('non')}>Non</button>
+			</div>
+			<button type="button" class="lien question-annuler" onclick={() => repondre('annuler')}>Annuler</button>
+		</div>
+	</div>
+{/if}
+
 <style>
+	.voile {
+		position: fixed;
+		inset: 0;
+		z-index: 100;
+		display: grid;
+		place-items: center;
+		padding: 1rem;
+		background: rgb(3 45 50 / 0.45);
+		backdrop-filter: blur(3px);
+		animation: voile-arrivee 0.2s ease-out;
+	}
+	.question {
+		width: min(100%, 380px);
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 0.5rem;
+		padding: 1.75rem 1.5rem 1.25rem;
+		background: var(--carte);
+		border-radius: calc(var(--rayon) * 1.5);
+		box-shadow: 0 24px 48px rgb(3 45 50 / 0.25);
+		text-align: center;
+		animation: question-arrivee 0.3s cubic-bezier(0.34, 1.4, 0.64, 1);
+	}
+	.question-rond {
+		width: 64px;
+		height: 64px;
+		margin-bottom: 0.4rem;
+		border-radius: 50%;
+		display: grid;
+		place-items: center;
+		background: var(--citron);
+		color: var(--client-texte);
+		font-family: var(--police-titre);
+		font-weight: 700;
+		font-size: 1.35rem;
+		box-shadow: 0 0 0 6px var(--accent-clair);
+	}
+	.question h2 {
+		margin: 0;
+		font-family: var(--police-titre);
+		font-size: 1.2rem;
+		line-height: 1.3;
+		color: var(--petrole);
+		overflow-wrap: anywhere;
+	}
+	.question-ent {
+		margin: 0;
+		color: var(--texte-doux);
+		font-size: 0.92rem;
+	}
+	.question-boutons {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 0.6rem;
+		width: 100%;
+		margin-top: 0.9rem;
+	}
+	.question-boutons .bouton {
+		width: 100%;
+		justify-content: center;
+	}
+	.question-annuler {
+		margin-top: 0.4rem;
+		color: var(--texte-doux);
+	}
+	@keyframes voile-arrivee {
+		from {
+			opacity: 0;
+		}
+	}
+	@keyframes question-arrivee {
+		from {
+			opacity: 0;
+			transform: translateY(12px) scale(0.96);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.voile,
+		.question {
+			animation: none;
+		}
+	}
 	.bas {
 		display: flex;
 		flex-wrap: wrap;
