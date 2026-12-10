@@ -278,9 +278,9 @@
 					{/if}
 					{#if sousTitre(contact)}<p class="sous">{sousTitre(contact)}</p>{/if}
 
+					<ChampFiche champ={{ id: 'telephone', nom: 'Téléphone', type: 'telephone' }} valeur={contact.telephone} onsave={(v) => maj('telephone', v)} />
+					<ChampFiche champ={{ id: 'email', nom: 'E-mail', type: 'email' }} valeur={contact.email} onsave={(v) => maj('email', v)} />
 					<div class="trois">
-						<ChampFiche champ={{ id: 'telephone', nom: 'Téléphone', type: 'telephone' }} valeur={contact.telephone} onsave={(v) => maj('telephone', v)} />
-						<ChampFiche champ={{ id: 'email', nom: 'E-mail', type: 'email' }} valeur={contact.email} onsave={(v) => maj('email', v)} />
 						<div>
 							<label for="c-org" class="lib">Organisme</label>
 							<input id="c-org" bind:value={organismeLibre} list="organismes" onchange={changerOrganisme} />
