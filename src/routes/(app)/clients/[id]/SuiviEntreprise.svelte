@@ -148,7 +148,7 @@
 				{#if it.genre === 'tache'}
 					<li class="tache">
 						<div class="tete">
-							<strong>{it.tache ? libelleTache(it.tache) : 'Tâche'}</strong>
+							<strong>{it.tache ? libelleTache(it.tache) : 'Tâche'}{#if it.tache?.complement}<small class="complement">{it.tache.complement}</small>{/if}</strong>
 							{#if it.tache}<span class="doux">{it.tache.echeance ? `Échéance ${jourLong(it.tache.echeance)} · ` : ''}{statutAffiche(it.tache).libelle.toLowerCase()}</span>{/if}
 						</div>
 						<ul class="cases">
@@ -285,6 +285,12 @@
 		justify-content: flex-end;
 		align-items: center;
 		gap: 0.75rem;
+	}
+	.complement {
+		margin-left: 0.35em;
+		font-weight: 500;
+		font-size: 0.8em;
+		color: var(--texte-doux);
 	}
 	.texte-note {
 		flex: 1;

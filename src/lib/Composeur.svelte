@@ -113,7 +113,7 @@
 		const liste = taches.liste
 			.filter((t) => t.entreprise_id === ent && !estFaite(t) && !t.deleted_at)
 			.sort((a, b) => (a.echeance ?? '9').localeCompare(b.echeance ?? '9'))
-			.map((t) => ({ id: t.id, libelle: libelleTache(t), echeance: t.echeance }))
+			.map((t) => ({ id: t.id, libelle: t.complement ? `${libelleTache(t)} ${t.complement}` : libelleTache(t), echeance: t.echeance }))
 			.filter((t) => !q || sansAccent(t.libelle).includes(q))
 			.slice(0, 6);
 		/** @type {{ id?: string, nouvelle?: string, libelle: string, echeance?: string | null }[]} */

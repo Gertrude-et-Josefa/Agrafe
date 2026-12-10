@@ -5,6 +5,7 @@
 	import { nomEntreprise, nomClient } from '#lib/referentiel.svelte.js';
 	import { taches, rythme, creerCatalogue, modifierTache, assigner, chargerTaches, pointsDe, enregistrerPoints } from '#lib/taches.svelte.js';
 	import Interrupteur from '#lib/Interrupteur.svelte';
+	import { acces, chargerAcces, modifierSite } from '#lib/acces.svelte.js';
 	import { ref as referentiel, clientsActifs } from '#lib/referentiel.svelte.js';
 	import { versChampJour } from '#lib/duree.js';
 
@@ -59,10 +60,11 @@
 	/** Copie d'une tâche du catalogue */
 	async function dupliquer() {
 		if (!edition?.id) return;
-		const { id, created_at, updated_at, deleted_at, archived_at, espace_id, duree, points, nouveauPoint, ...reste } = edition;
+		const { id, created_at, updated_at, deleted_at, archived_at, espace_id, duree, points, nouveauPoint, sites, ...reste } = edition;
 		try {
 			const c = await creerCatalogue({ ...reste, nom: `${edition.nom} (copie)` });
 			if (taches.verification && points?.length) await enregistrerPoints(c.id, points.map((/** @type {any} */ p) => ({ libelle: p.libelle })));
+			if (sites?.length) await enregistrerSites(c.id, sites);
 			ouvrir(c);
 		} catch (err) {
 			erreur = messageErreur(err);
@@ -83,7 +85,7 @@
 		erreur = '';
 		choisie = c?.id ?? null;
 		edition = c
-			? { ...c, jour_mois: c.jour_mois ?? '', mois_annee: c.mois_annee ?? '', duree: c.duree_forfait_min ? ecrireDuree(c.duree_forfait_min) : '', verification: !!c.verification, points: pointsDe(c.id).map((p) => ({ id: p.id, libelle: p.libelle })), nouveauPoint: '' }
+			? { ...c, jour_mois: c.jour_mois ?? '', mois_annee: c.mois_annee ?? '', duree: c.duree_forfait_min ? ecrireDuree(c.duree_forfait_min) : '', verification: !!c.verification, points: pointsDe(c.id).map((p) => ({ id: p.id, libelle: p.libelle })), nouveauPoint: '', sites: sitesDe(c.id) }
 			: {
 					nom: '',
 					recurrente: false,
@@ -102,7 +104,8 @@
 					commandable: false,
 					verification: false,
 					points: [],
-					nouveauPoint: ''
+					nouveauPoint: '',
+					sites: []
 				};
 	}
 
@@ -138,23 +141,49 @@
 		// un point tapé sans avoir appuyé sur Entrée est gardé aussi
 		if (e.nouveauPoint?.trim()) ajouterPoint();
 		const points = (e.points ?? []).map((/** @type {any} */ p) => ({ id: p.id, libelle: p.libelle }));
+		const sitesChoisis = [...(e.sites ?? [])];
 		erreur = '';
 		try {
 			if (e.id) {
 				await modifierTache('taches_catalogue', e.id, valeurs);
 				if (taches.verification) await enregistrerPoints(e.id, points);
+				await enregistrerSites(e.id, sitesChoisis);
 				// la base a pu replanifier les occurrences à venir
 				await chargerTaches(taches.espaceId);
 			}
 			else {
 				const c = await creerCatalogue(valeurs);
 				if (taches.verification && points.length) await enregistrerPoints(c.id, points);
+				await enregistrerSites(c.id, sitesChoisis);
 				choisie = c.id;
-				edition = { ...c, duree: e.duree, verification: !!c.verification, points: pointsDe(c.id).map((p) => ({ id: p.id, libelle: p.libelle })), nouveauPoint: '' };
+				edition = { ...c, duree: e.duree, verification: !!c.verification, points: pointsDe(c.id).map((p) => ({ id: p.id, libelle: p.libelle })), nouveauPoint: '', sites: sitesDe(c.id) };
 			}
 		} catch (err) {
 			erreur = messageErreur(err);
 		}
+	}
+
+	// Sites (Référentiel > Sites) qui servent à cette tâche
+	$effect(() => {
+		taches.espaceId;
+		chargerAcces();
+	});
+	/** @param {string} catId */
+	const sitesDe = (catId) => acces.sites.filter((x) => (x.catalogues ?? []).includes(catId)).map((x) => x.id);
+	/** @param {string} catId @param {string[]} choisis */
+	async function enregistrerSites(catId, choisis) {
+		if (!acces.sitesDisponibles) return;
+		for (const site of acces.sites) {
+			const avait = (site.catalogues ?? []).includes(catId);
+			const veut = choisis.includes(site.id);
+			if (avait === veut) continue;
+			await modifierSite(site, { catalogues: veut ? [...(site.catalogues ?? []), catId] : site.catalogues.filter((/** @type {string} */ x) => x !== catId) });
+		}
+	}
+	/** @param {string} siteId */
+	function basculerSite(siteId) {
+		const l = edition.sites ?? [];
+		edition.sites = l.includes(siteId) ? l.filter((/** @type {string} */ x) => x !== siteId) : [...l, siteId];
 	}
 
 	function ajouterPoint() {
@@ -292,6 +321,17 @@
 
 				<label class="case"><input type="checkbox" bind:checked={edition.justificatif_obligatoire} /> Justificatif obligatoire</label>
 				<label class="case"><input type="checkbox" bind:checked={edition.commandable} /> Commandable par le client</label>
+
+				{#if acces.sitesDisponibles && acces.sites.length}
+					<fieldset class="sites-tache">
+						<legend>Sites</legend>
+						<div class="sites-choix">
+							{#each acces.sites as site (site.id)}
+								<button type="button" class="site-choix" aria-pressed={(edition.sites ?? []).includes(site.id)} onclick={() => basculerSite(site.id)}>{site.type}</button>
+							{/each}
+						</div>
+					</fieldset>
+				{/if}
 
 				{#if taches.verification}
 					<span class="espace-haut"></span>
@@ -565,6 +605,38 @@
 	.points input {
 		flex: 1;
 		min-width: 0;
+	}
+	.sites-tache {
+		border: 0;
+		padding: 0;
+		margin: 0.6rem 0 0.6rem;
+	}
+	.sites-tache legend {
+		font-weight: 600;
+		font-size: 0.9rem;
+		margin-bottom: 0.35rem;
+		padding: 0;
+	}
+	.sites-choix {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.35rem;
+	}
+	.site-choix {
+		font: inherit;
+		font-size: 0.85rem;
+		padding: 0.25rem 0.75rem;
+		border-radius: 999px;
+		border: 1px solid var(--bord);
+		background: var(--carte);
+		color: var(--petrole);
+		cursor: pointer;
+	}
+	.site-choix[aria-pressed='true'] {
+		background: var(--petrole);
+		border-color: var(--petrole);
+		color: #fff;
+		font-weight: 600;
 	}
 	.espace-haut {
 		display: block;
