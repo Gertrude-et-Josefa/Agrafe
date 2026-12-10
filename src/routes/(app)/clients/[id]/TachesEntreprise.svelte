@@ -12,14 +12,28 @@
 		estFaite,
 		rythme,
 		assigner,
-		desassigner
+		desassigner,
+		modifierTache,
+		chargerTaches
 	} from '#lib/taches.svelte.js';
 
 	/** @type {{ entreprise: any }} */
 	let { entreprise } = $props();
 
 	let erreur = $state('');
-	let saisie = $state({ catalogue: '', premiere: versChampJour(new Date()) });
+	let saisie = $state({ catalogue: '', premiere: versChampJour(new Date()), fin: '', avecFin: false });
+	/** @type {string | null} assignation dont on modifie la fin */
+	let finEditee = $state(null);
+	let nouvelleFin = $state('');
+	/** @param {any} a @param {string | null} fin */
+	function changerFin(a, fin) {
+		agir(async () => {
+			await modifierTache('taches_assignees', a.id, { fin_le: fin || null });
+			await chargerTaches(taches.espaceId);
+			finEditee = null;
+		});
+	}
+	const jourCourt = (/** @type {string} */ d) => new Date(`${d}T00:00:00`).toLocaleDateString('fr-FR');
 	/** @type {string | null} */
 	let ouverte = $state(null);
 	/** @type {Set<string>} assignations dont on montre toutes les occurrences */
@@ -65,8 +79,10 @@
 	function ajouter() {
 		if (!saisie.catalogue) return;
 		agir(async () => {
-			await assigner(saisie.catalogue, entreprise.id, saisie.premiere);
+			await assigner(saisie.catalogue, entreprise.id, saisie.premiere, saisie.avecFin && saisie.fin ? saisie.fin : null);
 			saisie.catalogue = '';
+			saisie.avecFin = false;
+			saisie.fin = '';
 		});
 	}
 
@@ -98,6 +114,21 @@
 					<label for="as-date">{ficheCatalogue(saisie.catalogue)?.recurrente ? 'Première échéance' : 'Échéance'}</label>
 					<input id="as-date" type="date" bind:value={saisie.premiere} />
 				</div>
+				{#if ficheCatalogue(saisie.catalogue)?.recurrente}
+					<div>
+						<label for="as-fin-type">Fin</label>
+						<select id="as-fin-type" bind:value={saisie.avecFin}>
+							<option value={false}>Jamais</option>
+							<option value={true}>À une date</option>
+						</select>
+					</div>
+					{#if saisie.avecFin}
+						<div>
+							<label for="as-fin">Date de fin</label>
+							<input id="as-fin" type="date" bind:value={saisie.fin} min={saisie.premiere} />
+						</div>
+					{/if}
+				{/if}
 				<button class="bouton" type="submit" disabled={!saisie.catalogue}>Assigner</button>
 			</form>
 			{#if !catalogueActif.length}
@@ -110,7 +141,22 @@
 					<ul class="liste">
 						{#each assignations as a (a.id)}
 							<li class="assignee">
-								<span><strong>{ficheCatalogue(a.catalogue_id)?.nom}</strong> <span class="doux">· {rythme(ficheCatalogue(a.catalogue_id))}</span></span>
+								<span class="corps-assignee">
+									<span><strong>{ficheCatalogue(a.catalogue_id)?.nom}</strong> <span class="doux">· {rythme(ficheCatalogue(a.catalogue_id))}</span></span>
+									{#if ficheCatalogue(a.catalogue_id)?.recurrente}
+										{#if finEditee === a.id}
+											<span class="fin">
+												<label for="fin-{a.id}" class="visuellement-cache">Date de fin</label>
+												<input id="fin-{a.id}" type="date" bind:value={nouvelleFin} />
+												<button class="bouton petit" disabled={!nouvelleFin} onclick={() => changerFin(a, nouvelleFin)}>OK</button>
+												{#if a.fin_le}<button class="lien" onclick={() => changerFin(a, null)}>Jamais</button>{/if}
+												<button class="lien" onclick={() => (finEditee = null)}>Annuler</button>
+											</span>
+										{:else}
+											<button class="lien fin-lien" onclick={() => ((finEditee = a.id), (nouvelleFin = a.fin_le ?? ''))}>{a.fin_le ? `Fin le ${jourCourt(a.fin_le)}` : 'Fin : jamais'}</button>
+										{/if}
+									{/if}
+								</span>
 								<button class="icone" aria-label="Retirer {ficheCatalogue(a.catalogue_id)?.nom}" title="Retirer" onclick={() => retirer(a)}>
 									<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
 								</button>
@@ -154,6 +200,49 @@
 {/if}
 
 <style>
+	.titre-fin {
+		display: block;
+		font-weight: 600;
+		margin-bottom: 0.35rem;
+	}
+	.fin {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.5rem;
+	}
+	.fin input {
+		width: auto;
+	}
+	.segments {
+		display: inline-flex;
+		background: var(--gris-bleute);
+		border-radius: var(--rayon);
+		padding: 0.25rem;
+	}
+	.segments button {
+		font: inherit;
+		padding: 0.45rem 0.8rem;
+		border: 0;
+		border-radius: var(--rayon-champ);
+		background: transparent;
+		color: var(--texte-doux);
+		cursor: pointer;
+	}
+	.segments button[aria-checked='true'] {
+		background: var(--carte);
+		color: var(--petrole);
+		font-weight: 600;
+	}
+	.corps-assignee {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 0.3rem;
+	}
+	.fin-lien {
+		font-size: 0.85rem;
+	}
 	.disposition {
 		display: flex;
 		flex-wrap: wrap;

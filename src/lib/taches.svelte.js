@@ -151,11 +151,11 @@ async function inserer(table, valeurs) {
 	return data;
 }
 
-/** @param {'statuts_taches' | 'taches_catalogue' | 'taches' | 'choses_a_faire'} table @param {string} id @param {Record<string, any>} valeurs */
+/** @param {'statuts_taches' | 'taches_catalogue' | 'taches' | 'choses_a_faire' | 'taches_assignees'} table @param {string} id @param {Record<string, any>} valeurs */
 export async function modifierTache(table, id, valeurs) {
 	const { error } = await supabase.from(table).update(valeurs).eq('id', id);
 	if (error) throw error;
-	const cle = { statuts_taches: 'statuts', taches_catalogue: 'catalogue', taches: 'liste', choses_a_faire: 'choses' }[table];
+	const cle = { statuts_taches: 'statuts', taches_catalogue: 'catalogue', taches: 'liste', choses_a_faire: 'choses', taches_assignees: 'assignations' }[table];
 	const x = /** @type {any[]} */ (taches[/** @type {'liste'} */ (cle)]).find((y) => y.id === id);
 	if (x) Object.assign(x, valeurs);
 }
@@ -175,8 +175,12 @@ export async function creerStatut(nom) {
 }
 
 /** @param {string} catalogueId @param {string} entrepriseId @param {string} premiere */
-export async function assigner(catalogueId, entrepriseId, premiere) {
-	const { error } = await supabase.rpc('assigner_tache', { p_catalogue: catalogueId, p_entreprise: entrepriseId, p_premiere: premiere || null });
+/** @param {string} catalogueId @param {string} entrepriseId @param {string} premiere @param {string | null} [fin] */
+export async function assigner(catalogueId, entrepriseId, premiere, fin = null) {
+	/** @type {Record<string, any>} */
+	const args = { p_catalogue: catalogueId, p_entreprise: entrepriseId, p_premiere: premiere || null };
+	if (fin) args.p_fin = fin; // migration 18
+	const { error } = await supabase.rpc('assigner_tache', args);
 	if (error) throw error;
 	await chargerTaches(taches.espaceId);
 }

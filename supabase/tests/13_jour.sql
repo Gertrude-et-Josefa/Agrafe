@@ -25,3 +25,9 @@ select assigner_tache(:'cat2', :'ent', '2027-01-05');
 select 'J8 annuelle le 10/12 (attendu 2027-12-10)' t, min(echeance) from taches where catalogue_id = :'cat2' and deleted_at is null;
 update taches_catalogue set mois_annee = 6, jour_mois = 30 where id = :'cat2';
 select 'J9 changée au 30/06 (attendu 2027-06-30)' t, min(echeance) from taches where catalogue_id = :'cat2' and deleted_at is null;
+select assigner_tache(:'cat', :'ent', '2027-01-01', '2027-04-15') as asg3 \gset
+select 'J10 fin le 15/04 : dernière en avril (attendu 2027-04-10)' t, max(echeance) from taches where assignation_id = :'asg3' and deleted_at is null;
+update taches_assignees set fin_le = null where id = :'asg3';
+select 'J11 fin retirée : 12 mois (attendu > 2027-11-01)' t, max(echeance) > '2027-11-01' from taches where assignation_id = :'asg3' and deleted_at is null;
+update taches_assignees set fin_le = '2027-02-20' where id = :'asg3';
+select 'J12 fin avancée : rien après (attendu 2027-02-10)' t, max(echeance) from taches where assignation_id = :'asg3' and deleted_at is null;

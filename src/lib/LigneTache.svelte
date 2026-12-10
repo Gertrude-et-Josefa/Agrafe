@@ -53,6 +53,7 @@
 		<button type="button" class="lecture" aria-label="Lancer le chrono" title="Lancer le chrono" onclick={() => agir(() => chronoSurTache(t))}>
 			<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M8 5l11 7-11 7z" fill="currentColor" /></svg>
 		</button>
+		<button type="button" class="action" aria-label="Marquer comme faite" title="Marquer comme faite, sans chrono" onclick={faite}>✓ Fait</button>
 	{/if}
 </li>
 
