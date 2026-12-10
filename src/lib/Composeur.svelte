@@ -1,4 +1,5 @@
 <script>
+	import { imagesCollees } from '#lib/imagesCollees.js';
 	import ChoixCreation from '#lib/ChoixCreation.svelte';
 	import { messageErreur } from '#lib/erreurs.js';
 	import { hm, versChampJour } from '#lib/duree.js';
@@ -95,14 +96,10 @@
 
 	/** Image collée (capture d'écran…) : ajoutée aux pièces jointes @param {ClipboardEvent} e */
 	function coller(e) {
-		const images = [...(e.clipboardData?.files ?? [])].filter((f) => f.type.startsWith('image/'));
+		const images = imagesCollees(e);
 		if (!images.length) return;
 		e.preventDefault();
-		const h = new Date().toLocaleTimeString('fr-FR').replace(/:/g, '-');
-		fichiers = [
-			...fichiers,
-			...images.map((f, i) => new File([f], `Image collée ${h}${images.length > 1 ? `-${i + 1}` : ''}.${f.type.split('/')[1] || 'png'}`, { type: f.type }))
-		];
+		fichiers = [...fichiers, ...images];
 	}
 
 	/** @param {KeyboardEvent} e */
@@ -157,7 +154,20 @@
 	}
 </script>
 
-<form class="composeur" class:compact onsubmit={(e) => (e.preventDefault(), envoyer())}>
+<form
+	class="composeur"
+	class:compact
+	onsubmit={(e) => (e.preventDefault(), envoyer())}
+	onpaste={coller}
+	ondragover={(e) => e.preventDefault()}
+	ondrop={(e) => {
+		const f = [...(e.dataTransfer?.files ?? [])];
+		if (f.length) {
+			e.preventDefault();
+			fichiers = [...fichiers, ...f];
+		}
+	}}
+>
 	{#if !entrepriseId}
 		<label for="{uid}-ent">Entreprise</label>
 		<ChoixCreation id="{uid}-ent" bind:value={choixEntreprise} vide="Entreprise" options={entreprises} />
@@ -178,7 +188,6 @@
 			oninput={reperer}
 			onclick={reperer}
 			onkeydown={touche}
-			onpaste={coller}
 			onkeyup={(e) => e.key.startsWith('Arrow') || reperer()}
 			onblur={() => setTimeout(() => (jeton = null), 150)}
 			role="combobox"

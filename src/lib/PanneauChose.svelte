@@ -1,4 +1,5 @@
 <script>
+	import { imagesCollees } from '#lib/imagesCollees.js';
 	import { supabase } from '#lib/supabase.js';
 	import { messageErreur } from '#lib/erreurs.js';
 	import { nomEntreprise, nomClient, ref } from '#lib/referentiel.svelte.js';
@@ -61,11 +62,10 @@
 
 	/** Image collée dans la note : déposée comme fichier @param {ClipboardEvent} e */
 	function coller(e) {
-		const images = [...(e.clipboardData?.files ?? [])].filter((f) => f.type.startsWith('image/'));
+		const images = imagesCollees(e);
 		if (!images.length) return;
 		e.preventDefault();
-		const h = new Date().toLocaleTimeString('fr-FR').replace(/:/g, '-');
-		televerser(images.map((f, i) => new File([f], `Image collée ${h}${images.length > 1 ? `-${i + 1}` : ''}.${f.type.split('/')[1] || 'png'}`, { type: f.type })));
+		televerser(images);
 	}
 
 	/** @param {File[]} liste */
