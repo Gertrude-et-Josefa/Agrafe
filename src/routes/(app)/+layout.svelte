@@ -449,6 +449,8 @@
 		right: 1.5rem;
 		bottom: 1.5rem;
 		z-index: 16;
+		background: var(--corail) !important;
+		color: var(--petrole) !important;
 	}
 	.note {
 		position: fixed;

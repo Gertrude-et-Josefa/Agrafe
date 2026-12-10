@@ -314,48 +314,54 @@
 
 			<section class="carte">
 				<h2>Finalisation et facturation</h2>
-				<div class="defile">
-					<table class="finalisation">
-						<thead>
-							<tr><th>Entreprise</th><th class="nombre">Heures</th><th>Statuts</th></tr>
-						</thead>
+				{#if moisFinalisation.length}
+					<div class="mois-liste">
 						{#each moisFinalisation as g (g.cle)}
-							<tbody>
-								<tr class="mois">
-									<td colspan="3">
-										<button type="button" class="mois-bouton" aria-expanded={deplie(g)} onclick={() => (moisDeplies[g.cle] = !deplie(g))}>
-											<span class="chevron" class:ouvert={deplie(g)} aria-hidden="true">›</span>
-											<span class="mois-nom">{MOIS[g.mois]} {g.annee}</span>
-											{#if g.minutes}<span class="mois-heures">{hms(Math.round(g.minutes * 60))}</span>{/if}
-											<span class="statuts">
-												{#if g.minutes}<span class="badge a-facturer">À facturer</span>{/if}
-												{#if g.justificatifs}<span class="badge provisoire">{g.justificatifs} justificatif{g.justificatifs > 1 ? 's' : ''}</span>{/if}
-											</span>
-										</button>
-									</td>
-								</tr>
-								{#if deplie(g)}
-									{#each g.lignes as l (l.cle)}
-										<tr>
-											<td><a href={lienRapport(l)}>{nomLigne(l)}</a></td>
-											<td class="nombre">{l.minutes ? hms(Math.round(l.minutes * 60)) : ''}</td>
-											<td>
-												<div class="statuts">
-													{#if l.minutes}<span class="badge a-facturer">À facturer</span>{/if}
-													{#each l.provisoires as t (t.id)}
-														<button class="badge provisoire" onclick={() => (ouverte = t.id)}>{libelleTache(t)} : justificatif</button>
-													{/each}
-												</div>
-											</td>
-										</tr>
-									{/each}
+							<div class="mois-carte" class:ouvert={g.ouvert} class:alerte={g.justificatifs > 0}>
+								<button type="button" class="mois-tete" aria-expanded={g.ouvert} onclick={() => (moisDeplies[g.cle] = !g.ouvert)}>
+									<span class="chevron" aria-hidden="true"
+										><svg viewBox="0 0 24 24" width="16" height="16"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg></span
+									>
+									<span class="mois-titre">
+										<span class="mois-nom">{MOIS[g.mois]} {g.annee}</span>
+										<span class="mois-detail">{g.lignes.length} entreprise{g.lignes.length > 1 ? 's' : ''}</span>
+									</span>
+									<span class="mois-droite">
+										{#if g.justificatifs}<span class="badge provisoire">{g.justificatifs} justificatif{g.justificatifs > 1 ? 's' : ''}</span>{/if}
+										{#if g.minutes}<span class="mois-heures">{hms(Math.round(g.minutes * 60))}</span>{/if}
+									</span>
+								</button>
+								{#if g.ouvert}
+									<div class="defile">
+										<table class="finalisation">
+											<thead>
+												<tr><th>Entreprise</th><th class="nombre">Heures</th><th>Statuts</th></tr>
+											</thead>
+											<tbody>
+												{#each g.lignes as l (l.cle)}
+													<tr>
+														<td><a href={lienRapport(l)}>{nomLigne(l)}</a></td>
+														<td class="nombre">{l.minutes ? hms(Math.round(l.minutes * 60)) : ''}</td>
+														<td>
+															<div class="statuts">
+																{#if l.minutes}<span class="badge a-facturer">À facturer</span>{/if}
+																{#each l.provisoires as t (t.id)}
+																	<button class="badge provisoire" onclick={() => (ouverte = t.id)}>{libelleTache(t)} : justificatif</button>
+																{/each}
+															</div>
+														</td>
+													</tr>
+												{/each}
+											</tbody>
+										</table>
+									</div>
 								{/if}
-							</tbody>
-						{:else}
-							<tbody><tr><td colspan="3" class="vide">Rien à facturer.</td></tr></tbody>
+							</div>
 						{/each}
-					</table>
-				</div>
+					</div>
+				{:else}
+					<p class="vide">Rien à facturer.</p>
+				{/if}
 			</section>
 		</div>
 		{#if tache}
@@ -526,15 +532,18 @@
 		width: 2rem;
 		height: 2rem;
 		border-radius: 50%;
-		border: 1px solid var(--bord);
-		background: var(--carte);
+		border: 0;
+		background: var(--corail);
 		color: var(--petrole);
 		font-size: 1.2rem;
 		line-height: 1;
 		cursor: pointer;
 	}
+	.plus {
+		transition: transform 0.15s;
+	}
 	.plus[aria-expanded='true'] {
-		background: var(--accent-clair);
+		transform: rotate(45deg);
 	}
 	.ajout {
 		display: flex;
@@ -639,17 +648,32 @@
 		background: var(--erreur-fond);
 		color: var(--corail);
 	}
-	.finalisation .mois td {
-		padding: 0;
-		background: var(--gris-bleute);
+	.mois-liste {
+		display: flex;
+		flex-direction: column;
+		gap: 0.6rem;
 	}
-	.mois-bouton {
+	.mois-carte {
+		border: 1px solid var(--bord);
+		border-left: 4px solid var(--citron);
+		border-radius: var(--rayon);
+		background: var(--carte);
+		overflow: hidden;
+		transition: box-shadow 0.15s;
+	}
+	.mois-carte.alerte {
+		border-left-color: var(--corail);
+	}
+	.mois-carte:hover,
+	.mois-carte.ouvert {
+		box-shadow: 0 4px 14px rgb(3 45 50 / 0.08);
+	}
+	.mois-tete {
 		width: 100%;
 		display: flex;
-		flex-wrap: wrap;
 		align-items: center;
-		gap: 0.4rem 0.75rem;
-		padding: 0.55rem 0.75rem;
+		gap: 0.75rem;
+		padding: 0.75rem 1rem;
 		border: 0;
 		background: none;
 		font: inherit;
@@ -657,25 +681,58 @@
 		text-align: left;
 		cursor: pointer;
 	}
+	.chevron {
+		flex: none;
+		width: 1.9rem;
+		height: 1.9rem;
+		border-radius: 50%;
+		display: grid;
+		place-items: center;
+		background: var(--gris-bleute);
+		transition:
+			transform 0.2s,
+			background 0.15s;
+	}
+	.mois-carte.ouvert .chevron {
+		transform: rotate(90deg);
+		background: var(--citron);
+	}
+	.mois-titre {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+	}
 	.mois-nom {
+		font-family: var(--police-titre);
 		font-weight: 700;
+		font-size: 1.05rem;
+	}
+	.mois-detail {
+		font-size: 0.8rem;
+		color: var(--texte-doux);
+	}
+	.mois-droite {
+		margin-left: auto;
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: flex-end;
+		align-items: center;
+		gap: 0.5rem;
 	}
 	.mois-heures {
+		font-family: var(--police-titre);
+		font-weight: 700;
+		font-size: 1.1rem;
 		font-variant-numeric: tabular-nums;
-		font-weight: 600;
 	}
-	.mois-bouton .statuts {
-		margin-left: auto;
+	.mois-carte .defile {
+		padding: 0 1rem 0.75rem;
+		border-top: 1px solid var(--bord);
 	}
-	.chevron {
-		display: inline-block;
-		width: 1rem;
-		font-size: 1.2rem;
-		line-height: 1;
-		transition: transform 0.15s;
-	}
-	.chevron.ouvert {
-		transform: rotate(90deg);
+	@media (prefers-reduced-motion: reduce) {
+		.chevron {
+			transition: none;
+		}
 	}
 	.badge.a-facturer {
 		background: var(--accent-clair);
