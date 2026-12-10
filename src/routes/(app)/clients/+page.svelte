@@ -1,4 +1,5 @@
 <script>
+	import { couleurClient, initiales } from '#lib/couleurs.js';
 	import { taches, estFaite, enRetard } from '#lib/taches.svelte.js';
 	import { supabase } from '#lib/supabase.js';
 	import { espaces } from '#lib/espace.svelte.js';
@@ -38,14 +39,6 @@
 		}
 		return [...m].map(([lettre, clients]) => ({ lettre, clients }));
 	});
-	const initiales = (/** @type {string} */ nom) =>
-		nom
-			.split(/[\s-]+/)
-			.filter((m) => /\p{L}/u.test(m[0] ?? ''))
-			.slice(0, 2)
-			.map((m) => m[0])
-			.join('')
-			.toUpperCase();
 	/** Tâches ouvertes et en retard du client @param {string} clientId */
 	function stats(clientId) {
 		const ents = new Set(entreprisesDuClient(clientId).map((e) => e.id));
@@ -229,7 +222,7 @@
 				{@const st = stats(c.id)}
 				<li class="carte-client">
 					<a class="tete-client" href="/clients/{c.id}">
-						<span class="avatar" aria-hidden="true">{initiales(c.nom)}</span>
+						<span class="avatar" aria-hidden="true" style:background={couleurClient(c.id)}>{initiales(c.nom)}</span>
 						<span class="nom-client">{c.nom}</span>
 					</a>
 					{#if entreprisesDuClient(c.id).length}
@@ -562,8 +555,7 @@
 		place-items: center;
 		font-weight: 700;
 		font-size: 0.9rem;
-		background: var(--accent-clair);
-		color: var(--petrole);
+		color: var(--client-texte);
 	}
 	.nom-client {
 		font-family: var(--police-titre);

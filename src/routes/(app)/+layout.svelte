@@ -19,6 +19,7 @@
 	import { VERSION } from '#lib/version.js';
 	import { ouvrirClavier } from '#lib/clavier.js';
 	import { enregistrement } from '#lib/enregistrement.svelte.js';
+	import { couleurClient, initiales } from '#lib/couleurs.js';
 
 	/** @type {{children: import('svelte').Snippet}} */
 	let { children } = $props();
@@ -26,6 +27,12 @@
 	let erreur = $state('');
 	let pret = $state(false);
 	let actif = $derived(espaceActif());
+
+	// Bulle de l'entreprise liée au chrono en cours
+	const entrepriseChrono = $derived.by(() => {
+		const id = chrono.enCours?.entreprise_id;
+		return id ? (ref.entreprises.find((e) => e.id === id) ?? null) : null;
+	});
 
 	const MENU = $derived([
 		{ href: '/accueil', libelle: 'Accueil' },
@@ -168,6 +175,14 @@
 			{#if chrono.enCours && page.url.pathname !== '/temps'}
 				<a href="/temps" class="chrono-mini" aria-label="Chrono en cours, revenir au chrono">● {hms(secondes(chrono.enCours.debut, new Date(chrono.maintenant)))}</a>
 			{/if}
+			{#if entrepriseChrono}
+				{#key entrepriseChrono.id}
+					<a class="bulle-chrono" href="/clients/{entrepriseChrono.client_id}?onglet={entrepriseChrono.id}" title={entrepriseChrono.nom}>
+						<span class="bulle-rond" style:background={couleurClient(entrepriseChrono.client_id)}>{initiales(entrepriseChrono.nom)}</span>
+						<span class="bulle-nom">{entrepriseChrono.nom}</span>
+					</a>
+				{/key}
+			{/if}
 
 			<button class="lien deconnexion" onclick={deconnexion}>Se déconnecter</button>
 			<span class="version">version {VERSION}</span>
@@ -295,6 +310,58 @@
 		font-variant-numeric: tabular-nums;
 		font-weight: 600;
 		text-decoration: none;
+	}
+	.bulle-chrono {
+		margin-top: 1.25rem;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 0.6rem;
+		text-decoration: none;
+		animation: bulle-arrivee 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+	}
+	.bulle-rond {
+		width: 96px;
+		height: 96px;
+		border-radius: 50%;
+		display: grid;
+		place-items: center;
+		font-family: var(--police-titre);
+		font-weight: 700;
+		font-size: 1.9rem;
+		color: var(--client-texte);
+		box-shadow:
+			0 0 0 4px rgb(255 255 255 / 0.08),
+			0 0 0 8px rgb(255 255 255 / 0.04),
+			0 10px 24px rgb(0 0 0 / 0.35);
+		transition: transform 0.2s;
+	}
+	.bulle-chrono:hover .bulle-rond {
+		transform: scale(1.05);
+	}
+	.bulle-nom {
+		max-width: 100%;
+		text-align: center;
+		color: #fff;
+		font-weight: 600;
+		font-size: 0.95rem;
+		line-height: 1.25;
+		display: -webkit-box;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		-webkit-box-orient: vertical;
+		overflow: hidden;
+	}
+	@keyframes bulle-arrivee {
+		from {
+			opacity: 0;
+			transform: scale(0.6);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.bulle-chrono {
+			animation: none;
+		}
 	}
 	.deconnexion {
 		margin-top: auto;
@@ -463,6 +530,18 @@
 		}
 		.chrono-mini {
 			margin: 0 0 0 auto;
+		}
+		.bulle-chrono {
+			margin: 0;
+		}
+		.bulle-rond {
+			width: 38px;
+			height: 38px;
+			font-size: 0.85rem;
+			box-shadow: 0 0 0 3px rgb(255 255 255 / 0.1);
+		}
+		.bulle-nom {
+			display: none;
 		}
 		.deconnexion,
 		.version {

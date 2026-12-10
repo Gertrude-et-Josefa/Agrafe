@@ -34,6 +34,17 @@
 	--succes-fond: #e7f5ee;
 	--focus: #7c9a00;
 
+	/* Couleurs attribuées aux clients (pastilles, bulle du chrono) */
+	--client-1: #cae331;
+	--client-2: #fe7953;
+	--client-3: #8fd3c7;
+	--client-4: #f6c85f;
+	--client-5: #b8a6f2;
+	--client-6: #7fb8e6;
+	--client-7: #f2a7c3;
+	--client-8: #a8d58a;
+	--client-texte: var(--petrole);
+
 	/* Typographies */
 	--police-texte: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
 	--police-titre: 'Space Grotesk Variable', 'Inter Variable', system-ui, sans-serif;
