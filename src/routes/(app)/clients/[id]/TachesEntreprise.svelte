@@ -19,6 +19,7 @@
 		assigner,
 		desassigner,
 		modifierTache,
+		changerEcheance,
 		chargerTaches
 	} from '#lib/taches.svelte.js';
 
@@ -167,7 +168,21 @@
 							<li class="assignee">
 								<span class="corps-assignee">
 									<span><strong>{ficheCatalogue(a.catalogue_id)?.nom}</strong> <span class="doux">· {rythme(ficheCatalogue(a.catalogue_id))}</span></span>
-									{#if ficheCatalogue(a.catalogue_id)?.recurrente}
+									{#if !ficheCatalogue(a.catalogue_id)?.recurrente}
+										{@const tp = taches.liste.find((x) => x.assignation_id === a.id && !estFaite(x))}
+										{#if tp}
+											{#if finEditee === a.id}
+												<span class="fin">
+													<label for="ech-{a.id}" class="visuellement-cache">Échéance</label>
+													<input id="ech-{a.id}" type="date" bind:value={nouvelleFin} />
+													<button class="bouton petit" disabled={!nouvelleFin} onclick={() => agir(async () => { await changerEcheance(tp, nouvelleFin); finEditee = null; })}>OK</button>
+													<button class="lien" onclick={() => (finEditee = null)}>Annuler</button>
+												</span>
+											{:else}
+												<button class="lien fin-lien" onclick={() => ((finEditee = a.id), (nouvelleFin = tp.echeance ?? ''))}>{tp.echeance ? `Échéance le ${jourCourt(tp.echeance)}` : 'Échéance'}</button>
+											{/if}
+										{/if}
+									{:else}
 										{#if finEditee === a.id}
 											<span class="fin">
 												<label for="fin-{a.id}" class="visuellement-cache">Date de fin</label>

@@ -334,6 +334,23 @@ export async function deposerJustificatif(t, fichier) {
 	t.provisoire = false;
 }
 
+/** Peut-on changer l'échéance ? Pas pour une occurrence d'une tâche récurrente (la règle la recalculerait). @param {any} t */
+export function echeanceModifiable(t) {
+	if (!t.assignation_id) return true;
+	return !taches.catalogue.find((c) => c.id === t.catalogue_id)?.recurrente;
+}
+
+/** Change l'échéance d'une tâche ; pour une tâche ponctuelle assignée, l'assignation suit. @param {any} t @param {string} date AAAA-MM-JJ */
+export async function changerEcheance(t, date) {
+	if (!date || date === t.echeance) return;
+	await modifierTache('taches', t.id, { echeance: date });
+	if (t.assignation_id) {
+		const { error } = await supabase.from('taches_assignees').update({ premiere_echeance: date }).eq('id', t.assignation_id);
+		if (error) throw error;
+		await chargerTaches(taches.espaceId);
+	}
+}
+
 /** Met un justificatif à la corbeille @param {any} f */
 export async function supprimerJustificatif(f) {
 	const { error } = await supabase.from('fichiers').update({ deleted_at: new Date().toISOString() }).eq('id', f.id);

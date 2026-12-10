@@ -23,6 +23,8 @@
 		fichiersDe,
 		deposerJustificatif,
 		supprimerJustificatif,
+		echeanceModifiable,
+		changerEcheance,
 		ouvrirFichier,
 		modifierTache,
 		pointsDeTache,
@@ -44,6 +46,8 @@
 	const cat = $derived(ficheCatalogue(t.catalogue_id));
 	const duree = $derived(forfait(t));
 	const fichiers = $derived(fichiersDe(t.id));
+	let echeanceEditee = $state(false);
+	let nouvelleEcheance = $state('');
 	const echeance = $derived(t.echeance ? new Date(`${t.echeance}T00:00:00`).toLocaleDateString('fr-FR') : '');
 
 	$effect(() => {
@@ -202,7 +206,7 @@
 		<div>
 			<h2>{libelleTache(t)}</h2>
 			<p class="sous">
-				{#if t.entreprise_id && clientId}<a class="vers-fiche" href="/clients/{clientId}?onglet={t.entreprise_id}">{nomEntreprise(t.entreprise_id)}</a>{:else}{nomEntreprise(t.entreprise_id)}{/if}{#if echeance}{t.entreprise_id ? ' · ' : ''}échéance {echeance}{/if}
+				{#if t.entreprise_id && clientId}<a class="vers-fiche" href="/clients/{clientId}?onglet={t.entreprise_id}">{nomEntreprise(t.entreprise_id)}</a>{:else}{nomEntreprise(t.entreprise_id)}{/if}{#if echeance || echeanceModifiable(t)}{t.entreprise_id ? ' · ' : ''}{#if echeanceEditee}<span class="echeance-edition"><label for="ech-{t.id}" class="visuellement-cache">Échéance</label><input id="ech-{t.id}" type="date" bind:value={nouvelleEcheance} /><button type="button" class="bouton petit" disabled={!nouvelleEcheance} onclick={() => agir(async () => { await changerEcheance(t, nouvelleEcheance); echeanceEditee = false; })}>OK</button><button type="button" class="lien" onclick={() => (echeanceEditee = false)}>Annuler</button></span>{:else if echeanceModifiable(t)}<button type="button" class="lien echeance-lien" title="Changer l'échéance" onclick={() => ((echeanceEditee = true), (nouvelleEcheance = t.echeance ?? ''))}>{echeance ? `échéance ${echeance}` : 'échéance'}</button>{:else}échéance {echeance}{/if}{/if}
 			</p>
 		</div>
 		<button type="button" class="fermer" aria-label="Fermer" onclick={onfermer}>×</button>
@@ -656,5 +660,16 @@
 	}
 	.notes-suivi small {
 		color: var(--texte-doux);
+	}
+	.echeance-lien {
+		font: inherit;
+		color: inherit;
+	}
+	.echeance-edition {
+		display: inline-flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.4rem;
+		margin-top: 0.3rem;
 	}
 </style>
