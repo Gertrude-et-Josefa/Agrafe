@@ -236,6 +236,11 @@
 	let statutsVaries = $derived(new Set(temps.map((t) => `${t.facturable}${t.facture}${t.paye}`)).size > 1);
 	// Sur le relevé remis au client : seuls les temps non facturables sont signalés, comme « Offert »
 	let avecOffert = $derived(temps.some((t) => !t.facturable));
+	// Colonnes vides : on ne les montre pas
+	let avecProjet = $derived(temps.some((t) => nomProjet(t.projet_id)));
+	let avecDescription = $derived(temps.some((t) => (t.note ?? '').trim() || etiquettesDe(t).length));
+	let avecEtiquettesClient = $derived(parClient.some((l) => listeEtiquettes(l.etiquettes)));
+	let avecHeuresParClient = $derived(parClient.length > 1 || (!clientId && !entrepriseId));
 	// Remise à appliquer sur la facture : part du temps réalisé qui n'est pas facturée
 	let remise = $derived(totalMinutes > 0 && totalFacturable < totalMinutes ? ((totalMinutes - totalFacturable) / totalMinutes) * 100 : 0);
 
@@ -408,7 +413,7 @@
 		try {
 			const avecHeuresClient = parClient.length > 1 || (!clientId && !entrepriseId);
 			const dateFr = (/** @type {string} */ d) => new Date(`${d}T00:00:00`).toLocaleDateString('fr-FR');
-			const entetes = ['Date', 'Horaires', ...(libellesVaries ? ['Client'] : []), 'Projet', 'Description', 'Durée', ...(avecOffert ? [''] : [])];
+			const entetes = ['Date', 'Horaires', ...(libellesVaries ? ['Client'] : []), ...(avecProjet ? ['Projet'] : []), ...(avecDescription ? ['Description'] : []), 'Durée', ...(avecOffert ? [''] : [])];
 			const fichier = await fabriquerPdf({
 				emetteur: espaceActif()?.nom ?? '',
 				titre: 'Relevé de temps',
@@ -416,12 +421,12 @@
 				periode: `Du ${dateFr(du)} au ${dateFr(au)}`,
 				heures: [
 					['Réalisé', `${hm(totalMinutes)}  (${decimales(totalMinutes)} h)`],
-					['Facturable', `${hm(totalFacturable)}  (${decimales(totalFacturable)} h)`]
+					...(totalMinutes > totalFacturable ? [/** @type {[string, string]} */ (['Offert', `${hm(totalMinutes - totalFacturable)}  (${decimales(totalMinutes - totalFacturable)} h)`])] : [])
 				],
-				parClient: parClient.length
+				parClient: parClient.length && (avecHeuresClient || avecEtiquettesClient)
 					? {
-							entetes: ['Client', ...(avecHeuresClient ? ['Heures'] : []), 'Étiquettes'],
-							lignes: parClient.map((l) => [l.nom, ...(avecHeuresClient ? [`${hm(l.minutes)}  (${decimales(l.minutes)} h)`] : []), listeEtiquettes(l.etiquettes)])
+							entetes: ['Client', ...(avecHeuresClient ? ['Heures'] : []), ...(avecEtiquettesClient ? ['Étiquettes'] : [])],
+							lignes: parClient.map((l) => [l.nom, ...(avecHeuresClient ? [`${hm(l.minutes)}  (${decimales(l.minutes)} h)`] : []), ...(avecEtiquettesClient ? [listeEtiquettes(l.etiquettes)] : [])])
 						}
 					: null,
 				detail: {
@@ -434,8 +439,8 @@
 							jour(t.debut),
 							`${heure(t.debut)}–${heure(t.fin)}`,
 							...(libellesVaries ? [nomAffiche(t)] : []),
-							nomProjet(t.projet_id) ? `#${nomProjet(t.projet_id)}` : '',
-							{ note: t.note ?? '', etiquettes: etiq },
+							...(avecProjet ? [nomProjet(t.projet_id) ? `#${nomProjet(t.projet_id)}` : ''] : []),
+							...(avecDescription ? [{ note: t.note ?? '', etiquettes: etiq }] : []),
 							hms(duree(t)),
 							...(avecOffert ? [t.facturable ? '' : 'Offert'] : [])
 						];
@@ -568,7 +573,8 @@
 		<p class="titre">Heures</p>
 		<dl>
 			<div><dt>Réalisé</dt><dd>{hm(totalMinutes)} <span class="decimal">{decimales(totalMinutes)} h</span></dd></div>
-			<div><dt>Facturable</dt><dd>{#if remise}<span class="remise no-print">-{remise.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} %</span>{/if}{hm(totalFacturable)} <span class="decimal">{decimales(totalFacturable)} h</span></dd></div>
+			{#if totalMinutes > totalFacturable}<div class="seulement-impression ligne-offert"><dt>Offert</dt><dd>{hm(totalMinutes - totalFacturable)} <span class="decimal">{decimales(totalMinutes - totalFacturable)} h</span></dd></div>{/if}
+			<div class="no-print"><dt>Facturable</dt><dd>{#if remise}<span class="remise no-print">-{remise.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} %</span>{/if}{hm(totalFacturable)} <span class="decimal">{decimales(totalFacturable)} h</span></dd></div>
 			<div class="no-print"><dt>Déjà facturé</dt><dd>{hm(totalFacture)} <span class="decimal">{decimales(totalFacture)} h</span></dd></div>
 		</dl>
 	</div>
@@ -584,7 +590,7 @@
 </section>
 
 {#if parClient.length > 0}
-	<div class="defile">
+	<div class="defile" class:no-print={!avecHeuresParClient && !avecEtiquettesClient}>
 	<table class="par-client">
 		<caption>Par client</caption>
 		<thead>
@@ -592,7 +598,7 @@
 				<th scope="col">Client</th>
 				{#if parClient.length > 1 || (!clientId && !entrepriseId)}<th scope="col">Heures</th>{/if}
 				{#if avecDeplacements}<th scope="col" class="no-print">Déplacements</th>{/if}
-				<th scope="col">Étiquettes</th>
+				{#if avecEtiquettesClient}<th scope="col">Étiquettes</th>{/if}
 				{#if avecTaux}<th scope="col" class="no-print">Montant estimé</th>{/if}
 			</tr>
 		</thead>
@@ -606,7 +612,7 @@
 							{#if l.deplacements}{l.deplacements} × {l.distance.toLocaleString('fr-FR')} km = {(l.deplacements * l.distance).toLocaleString('fr-FR')} km{/if}
 						</td>
 					{/if}
-					<td>{listeEtiquettes(l.etiquettes)}</td>
+					{#if avecEtiquettesClient}<td>{listeEtiquettes(l.etiquettes)}</td>{/if}
 					{#if avecTaux}<td class="nombre no-print">{l.taux ? `${((l.facturables / 60) * l.taux).toLocaleString('fr-FR', { style: 'currency', currency: 'EUR' })}` : '–'}</td>{/if}
 				</tr>
 			{/each}
@@ -650,8 +656,8 @@
 				<th scope="col">Date</th>
 				<th scope="col">Horaires</th>
 				{#if libellesVaries}<th scope="col">Client</th>{/if}
-				<th scope="col">Projet</th>
-				<th scope="col">Description</th>
+				{#if avecProjet}<th scope="col">Projet</th>{/if}
+				{#if avecDescription}<th scope="col">Description</th>{/if}
 				<th scope="col">Durée</th>
 				<th scope="col" class="no-print">Statut</th>
 				{#if avecOffert}<th scope="col" class="seulement-impression"><span class="visuellement-cache">Offert</span></th>{/if}
@@ -665,11 +671,13 @@
 					<td>{jour(t.debut)}</td>
 					<td class="nombre">{heure(t.debut)}–{heure(t.fin)}</td>
 					{#if libellesVaries}<td>{nomAffiche(t)}</td>{/if}
-					<td>{nomProjet(t.projet_id) ? `#${nomProjet(t.projet_id)}` : ''}</td>
-					<td>
-						{t.note ?? ''}
-						{#if etiquettesDe(t).length}<span class="etiq">{etiquettesDe(t).map((e) => e.nom).join(', ')}</span>{/if}
-					</td>
+					{#if avecProjet}<td>{nomProjet(t.projet_id) ? `#${nomProjet(t.projet_id)}` : ''}</td>{/if}
+					{#if avecDescription}
+						<td>
+							{t.note ?? ''}
+							{#if etiquettesDe(t).length}<span class="etiq">{etiquettesDe(t).map((e) => e.nom).join(', ')}</span>{/if}
+						</td>
+					{/if}
 					<td class="nombre">{hms(duree(t))}</td>
 					<td class="no-print"><StatutTemps {t} onchange={(champs) => changerStatut(t, champs)} /></td>
 					{#if avecOffert}<td class="seulement-impression offert">{t.facturable ? '' : 'Offert'}</td>{/if}
@@ -690,10 +698,10 @@
 		<tfoot>
 			<tr>
 				<td class="no-print"></td>
-				<th scope="row" colspan={libellesVaries ? 5 : 4}>Total</th>
+				<th scope="row" colspan={2 + (libellesVaries ? 1 : 0) + (avecProjet ? 1 : 0) + (avecDescription ? 1 : 0)}>Total réalisé</th>
 				<td class="nombre">{hm(totalMinutes)} <span class="decimal">{decimales(totalMinutes)} h</span></td>
-				{#if avecOffert}<td class="seulement-impression"></td>{/if}
 				<td class="no-print"></td>
+				{#if avecOffert}<td class="seulement-impression"></td>{/if}
 				<td class="no-print"></td>
 			</tr>
 		</tfoot>
@@ -1178,6 +1186,9 @@
 		.seulement-impression {
 			display: table-cell;
 		}
+		.synthese dl > div.ligne-offert {
+			display: flex;
+		}
 	}
 	.stylo {
 		display: grid;
@@ -1196,6 +1207,10 @@
 	}
 	@media print {
 		/* En bas de chaque page */
+		/* le total ne se répète pas en bas de chaque page */
+		tfoot {
+			display: table-row-group;
+		}
 		.mention-editeur {
 			display: block;
 			position: fixed;

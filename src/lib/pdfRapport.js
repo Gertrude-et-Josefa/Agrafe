@@ -123,7 +123,7 @@ export async function fabriquerPdf(r) {
 	);
 	const ETIQ = /** @type {[number, number, number]} */ ([138, 148, 150]);
 	const pied = Array(nbCol).fill('');
-	pied[0] = 'Total';
+	pied[0] = 'Total réalisé';
 	pied[r.detail.colonneDuree] = r.detail.total;
 	autoTable(doc, {
 		...style,

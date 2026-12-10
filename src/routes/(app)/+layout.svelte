@@ -559,8 +559,13 @@
 		.plus {
 			display: none;
 		}
+		/* sans hauteur minimale, sinon une page blanche s'ajoute à l'impression */
 		.cadre {
 			display: block;
+			min-height: 0;
+		}
+		:global(body) {
+			min-height: 0;
 		}
 		main {
 			margin: 0;
