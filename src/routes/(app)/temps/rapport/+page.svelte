@@ -187,9 +187,11 @@
 	const etiquettesDe = (t) => (t.temps_etiquettes ?? []).map((x) => ref.etiquettes.find((e) => e.id === x.etiquette_id)).filter(Boolean);
 	/** @param {any} t */
 
-	let totalMinutes = $derived(totalArrondi(temps));
-	let totalFacturable = $derived(totalArrondi(temps.filter((t) => t.facturable)));
-	let totalFacture = $derived(totalArrondi(temps.filter((t) => t.facturable && t.facture)));
+	// Le rapport (totaux, PDF, Excel) ne reprend que les temps cochés ; rien de coché : tout
+	let rapportTemps = $derived(selection.size ? temps.filter((t) => selection.has(t.id)) : temps);
+	let totalMinutes = $derived(totalArrondi(rapportTemps));
+	let totalFacturable = $derived(totalArrondi(rapportTemps.filter((t) => t.facturable)));
+	let totalFacture = $derived(totalArrondi(rapportTemps.filter((t) => t.facturable && t.facture)));
 
 	/** Synthèse par client : heures, étiquettes, montant estimé */
 	/** Libellé d'un temps : « Entreprise - Client » quand l'entreprise est précisée @param {any} t */
@@ -199,7 +201,7 @@
 		return ent ? `${ent} - ${cli}` : cli;
 	};
 	/** Colonne Client : toujours là sans filtre client ou entreprise, sinon seulement si plusieurs */
-	let libellesVaries = $derived((!clientId && !entrepriseId) || new Set(temps.map(libelleClient)).size > 1);
+	let libellesVaries = $derived((!clientId && !entrepriseId) || new Set(rapportTemps.map(libelleClient)).size > 1);
 
 	/** Entreprises proposées dans le filtre : celles du client choisi, sinon toutes */
 	let entreprisesFiltre = $derived(
@@ -212,7 +214,7 @@
 	let parClient = $derived.by(() => {
 		/** @type {Map<string, any>} */
 		const m = new Map();
-		for (const t of temps) {
+		for (const t of rapportTemps) {
 			const cle = `${t.client_id ?? ''}|${nomAffiche(t)}`;
 			if (!m.has(cle)) {
 				const c = ref.clients.find((x) => x.id === t.client_id);
@@ -233,12 +235,12 @@
 	});
 
 	/** Sur le PDF, la colonne Statut n'apparaît que si les temps n'ont pas tous le même statut */
-	let statutsVaries = $derived(new Set(temps.map((t) => `${t.facturable}${t.facture}${t.paye}`)).size > 1);
+	let statutsVaries = $derived(new Set(rapportTemps.map((t) => `${t.facturable}${t.facture}${t.paye}`)).size > 1);
 	// Sur le relevé remis au client : seuls les temps non facturables sont signalés, comme « Offert »
-	let avecOffert = $derived(temps.some((t) => !t.facturable));
+	let avecOffert = $derived(rapportTemps.some((t) => !t.facturable));
 	// Colonnes vides : on ne les montre pas
-	let avecProjet = $derived(temps.some((t) => nomProjet(t.projet_id)));
-	let avecDescription = $derived(temps.some((t) => (t.note ?? '').trim() || etiquettesDe(t).length));
+	let avecProjet = $derived(rapportTemps.some((t) => nomProjet(t.projet_id)));
+	let avecDescription = $derived(rapportTemps.some((t) => (t.note ?? '').trim() || etiquettesDe(t).length));
 	let avecEtiquettesClient = $derived(parClient.some((l) => listeEtiquettes(l.etiquettes)));
 	let avecHeuresParClient = $derived(parClient.length > 1 || (!clientId && !entrepriseId));
 	// Remise à appliquer sur la facture : part du temps réalisé qui n'est pas facturée
@@ -256,7 +258,7 @@
 		if (!avecTaux) return null;
 		/** @type {Map<string, { sec: number, taux: number }>} */
 		const m = new Map();
-		for (const t of temps) {
+		for (const t of rapportTemps) {
 			if (!garder(t)) continue;
 			const cle = `${t.client_id ?? ''}|${nomAffiche(t)}`;
 			let ligne = m.get(cle);
@@ -364,7 +366,7 @@
 		const lignes = [
 			['Date', 'Début', 'Fin', 'Client', 'Entreprise', 'Projet', 'Description', 'Étiquettes', 'Durée (h)', 'Facturable', 'Facturé', 'Payé']
 		];
-		for (const t of temps) {
+		for (const t of rapportTemps) {
 			lignes.push([
 				jour(t.debut),
 				heure(t.debut),
@@ -433,7 +435,7 @@
 					entetes,
 					colonneDuree: entetes.indexOf('Durée'),
 					total: `${hm(totalMinutes)}  (${decimales(totalMinutes)} h)`,
-					lignes: temps.map((t) => {
+					lignes: rapportTemps.map((t) => {
 						const etiq = etiquettesDe(t).map((e) => e.nom).join(', ');
 						return [
 							jour(t.debut),
@@ -459,10 +461,10 @@
 	// Titre du relevé : le nom de l'entreprise (le client seulement s'il n'y a pas d'entreprise)
 	let titreClient = $derived.by(() => {
 		if (entrepriseId) return nomEntreprise(entrepriseId) || '';
-		const ents = [...new Set(temps.map((t) => nomEntreprise(t.entreprise_id)).filter(Boolean))];
+		const ents = [...new Set(rapportTemps.map((t) => nomEntreprise(t.entreprise_id)).filter(Boolean))];
 		if (ents.length) return ents.join(', ');
 		if (clientId) return nomClient(clientId);
-		const clis = [...new Set(temps.map((t) => nomClient(t.client_id)).filter(Boolean))];
+		const clis = [...new Set(rapportTemps.map((t) => nomClient(t.client_id)).filter(Boolean))];
 		return clis.length === 1 ? clis[0] : 'Tous les clients';
 	});
 </script>
@@ -470,7 +472,7 @@
 <div class="entete no-print">
 	<h1>Rapport</h1>
 	<div class="exports">
-		<button class="bouton secondaire" onclick={exporterCSV} disabled={!temps.length}>Exporter en Excel</button>
+		<button class="bouton secondaire" onclick={exporterCSV} disabled={!rapportTemps.length}>Exporter en Excel</button>
 		<button class="bouton" onclick={exporterPDF} disabled={!temps.length || pdfEnCours}>{pdfEnCours ? 'PDF…' : 'Exporter en PDF'}</button>
 	</div>
 </div>
@@ -666,7 +668,7 @@
 		</thead>
 		<tbody>
 			{#each temps as t (t.id)}
-				<tr>
+				<tr class:hors-rapport={selection.size > 0 && !selection.has(t.id)}>
 					<td class="no-print"><input type="checkbox" checked={selection.has(t.id)} onchange={() => basculer(t.id)} aria-label="Cocher ce temps" /></td>
 					<td>{jour(t.debut)}</td>
 					<td class="nombre">{heure(t.debut)}–{heure(t.fin)}</td>
@@ -1163,6 +1165,17 @@
 	}
 	.mention-editeur {
 		display: none;
+	}
+	tr.hors-rapport td {
+		opacity: 0.45;
+	}
+	tr.hors-rapport td:first-child {
+		opacity: 1;
+	}
+	@media print {
+		tr.hors-rapport {
+			display: none;
+		}
 	}
 	.remise {
 		margin-right: 0.6rem;
