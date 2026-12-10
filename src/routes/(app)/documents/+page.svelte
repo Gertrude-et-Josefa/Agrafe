@@ -1,4 +1,5 @@
 <script>
+	import ChoixCreation from '#lib/ChoixCreation.svelte';
 	import { supabase } from '#lib/supabase.js';
 	import { messageErreur } from '#lib/erreurs.js';
 	import { espaces, espaceActif } from '#lib/espace.svelte.js';
@@ -245,10 +246,7 @@
 						</div>
 						<div>
 							<label for="doc-client">Client</label>
-							<select id="doc-client" bind:value={edition.client_id}>
-								<option value="">Tous les clients</option>
-								{#each clientsActifs() as c (c.id)}<option value={c.id}>{c.nom}</option>{/each}
-							</select>
+							<ChoixCreation id="doc-client" bind:value={edition.client_id} vide="Tous les clients" options={clientsActifs().map((c) => ({ id: c.id, libelle: c.nom }))} />
 						</div>
 					</div>
 					<label for="doc-etiq">Étiquettes</label>

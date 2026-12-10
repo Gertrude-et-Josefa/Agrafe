@@ -1,4 +1,5 @@
 <script>
+	import ChoixCreation from '#lib/ChoixCreation.svelte';
 	import { messageErreur } from '#lib/erreurs.js';
 	import { versChampJour } from '#lib/duree.js';
 	import LigneTache from '#lib/LigneTache.svelte';
@@ -91,10 +92,7 @@
 			<form class="assigner" onsubmit={(e) => (e.preventDefault(), ajouter())}>
 				<div>
 					<label for="as-tache">Tâche</label>
-					<select id="as-tache" bind:value={saisie.catalogue}>
-						<option value=""></option>
-						{#each catalogueActif as c (c.id)}<option value={c.id}>{c.nom}</option>{/each}
-					</select>
+					<ChoixCreation id="as-tache" bind:value={saisie.catalogue} vide="Aucune" options={catalogueActif.map((c) => ({ id: c.id, libelle: c.nom }))} />
 				</div>
 				<div>
 					<label for="as-date">{ficheCatalogue(saisie.catalogue)?.recurrente ? 'Première échéance' : 'Échéance'}</label>

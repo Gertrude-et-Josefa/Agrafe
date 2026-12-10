@@ -93,7 +93,7 @@ export function libelleTache(t) {
 		else ref.setMonth(ref.getMonth() - (c.frequence === 'mois' ? c.intervalle : 0));
 	}
 	if (c.frequence === 'annee') return `${t.nom} ${ref.getFullYear()}`;
-	return `${t.nom} ${MOIS[ref.getMonth()]}`;
+	return `${t.nom} ${MOIS[ref.getMonth()].toLowerCase()}`;
 }
 
 /** Durée du forfait (minutes) ou null pour une tâche au temps réel @param {any} t */
@@ -133,6 +133,8 @@ export function rythme(c) {
 	const plusieurs = { jour: 'jours', semaine: 'semaines', mois: 'mois', annee: 'ans' };
 	const f = /** @type {'mois'} */ (c.frequence);
 	const base = c.intervalle > 1 ? `tous les ${c.intervalle} ${plusieurs[f]}` : un[f];
+	if (/** @type {string} */ (f) === 'annee' && c.mois_annee)
+		return `${base}, le ${String(c.jour_mois ?? 1).padStart(2, '0')}/${String(c.mois_annee).padStart(2, '0')}`;
 	return c.jour_mois && (f === 'mois' || /** @type {string} */ (f) === 'annee') ? `${base}, le ${c.jour_mois}` : base;
 }
 

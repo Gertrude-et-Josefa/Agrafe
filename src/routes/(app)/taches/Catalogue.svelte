@@ -1,4 +1,5 @@
 <script>
+	import ChoixCreation from '#lib/ChoixCreation.svelte';
 	import { messageErreur } from '#lib/erreurs.js';
 	import { lireDuree, ecrireDuree } from '#lib/duree.js';
 	import { nomEntreprise, nomClient } from '#lib/referentiel.svelte.js';
@@ -36,6 +37,24 @@
 		}
 	}
 
+	const MOIS_LONGS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+
+	// Nom des tâches : exemples concrets avec la prochaine échéance
+	const exemplesNom = $derived.by(() => {
+		const nom = edition?.nom?.trim() || 'Tâche';
+		const annuel = edition?.frequence === 'annee';
+		const d = new Date();
+		const prec = new Date(d);
+		if (annuel) prec.setFullYear(d.getFullYear() - 1);
+		else prec.setMonth(d.getMonth() - (edition?.frequence === 'mois' ? Number(edition?.intervalle) || 1 : 1));
+		const per = (/** @type {Date} */ x) => (annuel ? String(x.getFullYear()) : MOIS_LONGS[x.getMonth()]);
+		return [
+			{ valeur: 'aucune', exemple: nom },
+			{ valeur: 'echeance', exemple: `${nom} ${per(d)}` },
+			{ valeur: 'precedente', exemple: `${nom} ${per(prec)}` }
+		];
+	});
+
 	/** Copie d'une tâche du catalogue */
 	async function dupliquer() {
 		if (!edition?.id) return;
@@ -62,13 +81,14 @@
 		erreur = '';
 		choisie = c?.id ?? null;
 		edition = c
-			? { ...c, jour_mois: c.jour_mois ?? '', duree: c.duree_forfait_min ? ecrireDuree(c.duree_forfait_min) : '' }
+			? { ...c, jour_mois: c.jour_mois ?? '', mois_annee: c.mois_annee ?? '', duree: c.duree_forfait_min ? ecrireDuree(c.duree_forfait_min) : '' }
 			: {
 					nom: '',
 					recurrente: false,
 					frequence: 'mois',
 					intervalle: 1,
 					jour_mois: '',
+					mois_annee: '',
 					fin_type: 'jamais',
 					fin_date: '',
 					fin_nombre: '',
@@ -97,6 +117,7 @@
 			recurrente: e.recurrente,
 			frequence: e.frequence,
 			intervalle: Math.max(1, Number(e.intervalle) || 1),
+			mois_annee: e.recurrente && e.frequence === 'annee' && Number(e.mois_annee) >= 1 ? Number(e.mois_annee) : null,
 			jour_mois: e.recurrente && (e.frequence === 'mois' || e.frequence === 'annee') && Number(e.jour_mois) >= 1 ? Math.min(31, Number(e.jour_mois)) : null,
 			fin_type: e.recurrente ? e.fin_type : 'jamais',
 			fin_date: e.recurrente && e.fin_type === 'date' && e.fin_date ? e.fin_date : null,
@@ -166,51 +187,72 @@
 				</div>
 
 				{#if edition.recurrente}
-					<div class="ligne">
-						<span>Tous les</span>
-						<label for="ca-int" class="visuellement-cache">Intervalle</label>
-						<input id="ca-int" class="court" type="number" min="1" max="60" bind:value={edition.intervalle} />
-						<label for="ca-freq" class="visuellement-cache">Fréquence</label>
-						<select id="ca-freq" class="auto" bind:value={edition.frequence}>
-							<option value="jour">jours</option>
-							<option value="semaine">semaines</option>
-							<option value="mois">mois</option>
-							<option value="annee">ans</option>
-						</select>
+					<div class="regle">
+						<span class="nom-regle">Répéter</span>
+						<div class="ligne">
+							<span>Tous les</span>
+							<label for="ca-int" class="visuellement-cache">Intervalle</label>
+							<input id="ca-int" class="court" type="number" min="1" max="60" bind:value={edition.intervalle} />
+							<label for="ca-freq" class="visuellement-cache">Fréquence</label>
+							<select id="ca-freq" class="auto" bind:value={edition.frequence}>
+								<option value="jour">jours</option>
+								<option value="semaine">semaines</option>
+								<option value="mois">mois</option>
+								<option value="annee">ans</option>
+							</select>
+						</div>
+
 						{#if edition.frequence === 'mois' || edition.frequence === 'annee'}
-							<span>le</span>
-							<label for="ca-jour" class="visuellement-cache">Jour du mois</label>
-							<input id="ca-jour" class="court" type="number" min="1" max="31" bind:value={edition.jour_mois} />
+							<span class="nom-regle">Échéance</span>
+							<div class="ligne">
+								<span>le</span>
+								<label for="ca-jour" class="visuellement-cache">Jour</label>
+								<select id="ca-jour" class="auto" bind:value={edition.jour_mois}>
+									<option value="">{edition.frequence === 'annee' ? 'jour' : 'jour de la 1re échéance'}</option>
+									{#each Array.from({ length: 31 }, (_, i) => i + 1) as j (j)}<option value={j}>{j}</option>{/each}
+								</select>
+								{#if edition.frequence === 'annee'}
+									<label for="ca-mois" class="visuellement-cache">Mois</label>
+									<select id="ca-mois" class="auto" bind:value={edition.mois_annee}>
+										<option value="">mois</option>
+										{#each MOIS_LONGS as m, i (m)}<option value={i + 1}>{m}</option>{/each}
+									</select>
+								{:else}
+									<span>du mois</span>
+								{/if}
+							</div>
 						{/if}
-						<span>fin</span>
-						<label for="ca-fin" class="visuellement-cache">Fin</label>
-						<select id="ca-fin" class="auto" bind:value={edition.fin_type}>
-							<option value="jamais">jamais</option>
-							<option value="date">à une date</option>
-							<option value="nombre">après un nombre de fois</option>
-						</select>
-						{#if edition.fin_type === 'date'}
-							<label for="ca-fin-date" class="visuellement-cache">Date de fin</label>
-							<input id="ca-fin-date" class="auto" type="date" bind:value={edition.fin_date} />
-						{:else if edition.fin_type === 'nombre'}
-							<label for="ca-fin-n" class="visuellement-cache">Nombre de fois</label>
-							<input id="ca-fin-n" class="court" type="number" min="1" bind:value={edition.fin_nombre} />
-						{/if}
-					</div>
-					<div class="ligne">
-						<span>Nom affiché avec</span>
-						<label for="ca-per" class="visuellement-cache">Période dans le nom</label>
-						<select id="ca-per" class="auto" bind:value={edition.periode}>
-							<option value="aucune">rien</option>
-							<option value="echeance">le mois de l'échéance</option>
-							<option value="precedente">le mois précédent</option>
-						</select>
-					</div>
-					<div class="ligne">
-						<span>Afficher sur l'Accueil</span>
-						<label for="ca-ant" class="visuellement-cache">Jours avant l'échéance</label>
-						<input id="ca-ant" class="court" type="number" min="0" max="365" bind:value={edition.anticipation_jours} />
-						<span>jours avant l'échéance</span>
+
+						<span class="nom-regle">Fin</span>
+						<div class="ligne">
+							<div class="segments" role="radiogroup" aria-label="Fin">
+								<button type="button" role="radio" aria-checked={edition.fin_type === 'jamais'} onclick={() => (edition.fin_type = 'jamais')}>Jamais</button>
+								<button type="button" role="radio" aria-checked={edition.fin_type === 'date'} onclick={() => (edition.fin_type = 'date')}>Date</button>
+								<button type="button" role="radio" aria-checked={edition.fin_type === 'nombre'} onclick={() => (edition.fin_type = 'nombre')}>Après</button>
+							</div>
+							{#if edition.fin_type === 'date'}
+								<label for="ca-fin-date" class="visuellement-cache">Date de fin</label>
+								<input id="ca-fin-date" class="auto" type="date" bind:value={edition.fin_date} />
+							{:else if edition.fin_type === 'nombre'}
+								<label for="ca-fin-n" class="visuellement-cache">Nombre de fois</label>
+								<input id="ca-fin-n" class="court" type="number" min="1" bind:value={edition.fin_nombre} />
+								<span>fois</span>
+							{/if}
+						</div>
+
+						<span class="nom-regle">Nom des tâches</span>
+						<div class="choix-nom" role="radiogroup" aria-label="Nom des tâches">
+							{#each exemplesNom as x (x.valeur)}
+								<button type="button" role="radio" aria-checked={edition.periode === x.valeur} onclick={() => (edition.periode = x.valeur)}>{x.exemple}</button>
+							{/each}
+						</div>
+
+						<span class="nom-regle">Sur l'Accueil</span>
+						<div class="ligne">
+							<label for="ca-ant" class="visuellement-cache">Jours avant l'échéance</label>
+							<input id="ca-ant" class="court" type="number" min="0" max="365" bind:value={edition.anticipation_jours} />
+							<span>jours avant l'échéance</span>
+						</div>
 					</div>
 				{/if}
 
@@ -242,10 +284,7 @@
 					{#if assignation}
 						<div class="ligne">
 							<label for="ca-ent" class="visuellement-cache">Entreprise</label>
-							<select id="ca-ent" class="auto" bind:value={assignation.entreprise}>
-								<option value="" disabled></option>
-								{#each entreprisesAssignables as e (e.id)}<option value={e.id}>{e.libelle}</option>{/each}
-							</select>
+							<div class="recherche-ent"><ChoixCreation id="ca-ent" bind:value={assignation.entreprise} vide="Entreprise" options={entreprisesAssignables} /></div>
 							<label for="ca-prem" class="visuellement-cache">Première échéance</label>
 							<input id="ca-prem" class="auto" type="date" bind:value={assignation.premiere} />
 							<button type="button" class="bouton secondaire" disabled={!assignation.entreprise} onclick={assignerIci}>Assigner</button>
@@ -350,6 +389,52 @@
 		color: var(--petrole);
 		font-weight: 600;
 	}
+	.regle {
+		display: grid;
+		grid-template-columns: max-content 1fr;
+		align-items: center;
+		gap: 0.75rem 1.25rem;
+		margin-top: 1rem;
+		padding: 1rem;
+		border-radius: var(--rayon);
+		background: var(--fond, var(--gris-bleute));
+	}
+	.regle .ligne {
+		margin-top: 0;
+	}
+	.nom-regle {
+		font-weight: 600;
+		font-size: 0.9rem;
+	}
+	.choix-nom {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.4rem;
+	}
+	.choix-nom button {
+		font: inherit;
+		padding: 0.45rem 0.85rem;
+		border: 1px solid var(--bord);
+		border-radius: 999px;
+		background: var(--carte);
+		color: var(--petrole);
+		cursor: pointer;
+	}
+	.choix-nom button[aria-checked='true'] {
+		border-color: var(--citron);
+		background: var(--accent-clair);
+		font-weight: 600;
+	}
+	@media (max-width: 600px) {
+		.regle {
+			grid-template-columns: 1fr;
+			gap: 0.35rem;
+		}
+		.regle .ligne,
+		.regle .choix-nom {
+			margin-bottom: 0.6rem;
+		}
+	}
 	.ligne {
 		display: flex;
 		flex-wrap: wrap;
@@ -377,6 +462,10 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 0.4rem;
+	}
+	.recherche-ent {
+		flex: 1 1 16rem;
+		min-width: 0;
 	}
 	.pastille.ajout {
 		font: inherit;

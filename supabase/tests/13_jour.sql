@@ -20,3 +20,8 @@ update taches_catalogue set jour_mois = 31 where id = :'cat';
 select 'J5 retour au 31 : février revient (attendu 1)' t, count(*) from taches where deleted_at is null and echeance = '2027-02-28';
 select 'J6 mars annulé à la main jamais recréé (attendu 0)' t, count(*) from taches where deleted_at is null and echeance = '2027-03-31';
 select 'J7 aucun doublon par date (attendu 0)' t, count(*) from (select echeance from taches where deleted_at is null group by echeance having count(*) > 1) x;
+insert into taches_catalogue (espace_id, nom, recurrente, frequence, intervalle, jour_mois, mois_annee) values (:'esp', 'Déclaration de récolte', true, 'annee', 1, 10, 12) returning id as cat2 \gset
+select assigner_tache(:'cat2', :'ent', '2027-01-05');
+select 'J8 annuelle le 10/12 (attendu 2027-12-10)' t, min(echeance) from taches where catalogue_id = :'cat2' and deleted_at is null;
+update taches_catalogue set mois_annee = 6, jour_mois = 30 where id = :'cat2';
+select 'J9 changée au 30/06 (attendu 2027-06-30)' t, min(echeance) from taches where catalogue_id = :'cat2' and deleted_at is null;

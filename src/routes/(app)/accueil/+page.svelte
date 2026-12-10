@@ -1,4 +1,5 @@
 <script>
+	import ChoixCreation from '#lib/ChoixCreation.svelte';
 	import { supabase } from '#lib/supabase.js';
 	import { messageErreur } from '#lib/erreurs.js';
 	import { secondes, hm, versChampJour } from '#lib/duree.js';
@@ -231,15 +232,9 @@
 				{#if formTache}
 					<form class="ajout" onsubmit={(e) => (e.preventDefault(), ajouterTache())}>
 						<label for="nt-cat" class="visuellement-cache">Tâche</label>
-						<select id="nt-cat" bind:value={nt.catalogue}>
-							<option value="" disabled>Tâche</option>
-							{#each catalogue as c (c.id)}<option value={c.id}>{c.nom}</option>{/each}
-						</select>
+						<div class="champ"><ChoixCreation id="nt-cat" bind:value={nt.catalogue} vide="Tâche" options={catalogue.map((c) => ({ id: c.id, libelle: c.nom }))} /></div>
 						<label for="nt-ent" class="visuellement-cache">Entreprise</label>
-						<select id="nt-ent" bind:value={nt.entreprise}>
-							<option value="" disabled>Entreprise</option>
-							{#each entreprises as e (e.id)}<option value={e.id}>{e.libelle}</option>{/each}
-						</select>
+						<div class="champ"><ChoixCreation id="nt-ent" bind:value={nt.entreprise} vide="Entreprise" options={entreprises} /></div>
 						<label for="nt-ech" class="visuellement-cache">Échéance</label>
 						<input id="nt-ech" type="date" bind:value={nt.echeance} />
 						<button class="bouton" type="submit" disabled={!nt.catalogue || !nt.entreprise}>Ajouter</button>
@@ -264,10 +259,7 @@
 						<label for="nc-titre" class="visuellement-cache">Chose à faire</label>
 						<input id="nc-titre" class="large" bind:value={nc.titre} placeholder="Chose à faire" />
 						<label for="nc-ent" class="visuellement-cache">Entreprise</label>
-						<select id="nc-ent" bind:value={nc.entreprise}>
-							<option value="">Sans client</option>
-							{#each entreprises as e (e.id)}<option value={e.id}>{e.libelle}</option>{/each}
-						</select>
+						<div class="champ"><ChoixCreation id="nc-ent" bind:value={nc.entreprise} vide="Sans client" options={entreprises} /></div>
 						<label for="nc-ech" class="visuellement-cache">Échéance</label>
 						<input id="nc-ech" type="date" bind:value={nc.echeance} />
 						<button class="bouton" type="submit" disabled={!nc.titre.trim()}>Ajouter</button>
@@ -507,6 +499,10 @@
 	.ajout input {
 		flex: 1 1 10rem;
 		width: auto;
+		min-width: 0;
+	}
+	.ajout .champ {
+		flex: 1 1 12rem;
 		min-width: 0;
 	}
 	.ajout .large {

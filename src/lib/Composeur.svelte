@@ -1,4 +1,5 @@
 <script>
+	import ChoixCreation from '#lib/ChoixCreation.svelte';
 	import { messageErreur } from '#lib/erreurs.js';
 	import { hm, versChampJour } from '#lib/duree.js';
 	import { ref, nomClient, clientsActifs } from '#lib/referentiel.svelte.js';
@@ -147,10 +148,7 @@
 <form class="composeur" class:compact onsubmit={(e) => (e.preventDefault(), envoyer())}>
 	{#if !entrepriseId}
 		<label for="{uid}-ent">Entreprise</label>
-		<select id="{uid}-ent" bind:value={choixEntreprise}>
-			<option value="" disabled></option>
-			{#each entreprises as e (e.id)}<option value={e.id}>{e.libelle}</option>{/each}
-		</select>
+		<ChoixCreation id="{uid}-ent" bind:value={choixEntreprise} vide="Entreprise" options={entreprises} />
 	{/if}
 
 	<div class="segments" role="radiogroup" aria-label="Type">

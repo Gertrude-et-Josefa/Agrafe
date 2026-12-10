@@ -1,4 +1,5 @@
 <script>
+	import ChoixCreation from '#lib/ChoixCreation.svelte';
 	import { supabase } from '#lib/supabase.js';
 	import { messageErreur } from '#lib/erreurs.js';
 	import { base, ongletParOrigine, colonneCle, chargerLignes, nomLigne } from '#lib/base.svelte.js';
@@ -123,10 +124,7 @@
 				<div><label for="cu-tav">TAV</label><input id="cu-tav" inputmode="decimal" bind:value={edition.tav} /></div>
 				<div>
 					<label for="cu-app">Appellation</label>
-					<select id="cu-app" bind:value={edition.appellation_id}>
-						<option value=""></option>
-						{#each listeAppellations as a (a.id)}<option value={a.id}>{a.nom}</option>{/each}
-					</select>
+					<ChoixCreation id="cu-app" bind:value={edition.appellation_id} vide="Aucune" options={listeAppellations.map((a) => ({ id: a.id, libelle: a.nom }))} />
 				</div>
 				<div>
 					<label for="cu-coul">Couleur</label>

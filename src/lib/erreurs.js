@@ -8,6 +8,8 @@ export function messageErreur(erreur) {
 	const texte = brut.toLowerCase();
 	if (/public\.liens|'liens'|"liens"|relation "liens"/.test(texte))
 		return "Liens : la base n'est pas encore à jour (migration 15 à passer dans Supabase).";
+	if (/mois_annee/.test(texte))
+		return "Tâches : la base n'est pas encore à jour (migration 17 à passer dans Supabase).";
 	if (/jour_mois|replanifiee/.test(texte))
 		return "Tâches : la base n'est pas encore à jour (migration 14 à passer dans Supabase).";
 	if (/bases_|cuvees|dossiers|documents|cahiers_charges|importer_lignes/.test(texte))
