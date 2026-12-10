@@ -11,7 +11,7 @@
 	import { ouvrirClavier } from '#lib/clavier.js';
 	import EtiquettesChoix from '#lib/EtiquettesChoix.svelte';
 	import { nomEntreprise } from '#lib/referentiel.svelte.js';
-	import { couleurClient, initiales } from '#lib/couleurs.js';
+	import { couleurClient, initiales, illustrationClient } from '#lib/couleurs.js';
 
 	/** @type {{ espaceId: string }} */
 	let { espaceId } = $props();
@@ -304,7 +304,11 @@
 		<div class="question" role="alertdialog" aria-modal="true" aria-labelledby="question-titre">
 			{#if question.entreprise}
 				{@const e = ref.entreprises.find((x) => x.id === question?.entreprise)}
-				<span class="question-rond" style:background={couleurClient(e?.client_id)} aria-hidden="true">{initiales(nomEntreprise(question.entreprise))}</span>
+				{#if illustrationClient(e?.client_id)}
+					<img class="question-rond" src={illustrationClient(e?.client_id)} alt="" />
+				{:else}
+					<span class="question-rond" style:background={couleurClient(e?.client_id)} aria-hidden="true">{initiales(nomEntreprise(question.entreprise))}</span>
+				{/if}
 			{:else}
 				<span class="question-rond" aria-hidden="true">✓</span>
 			{/if}
@@ -344,6 +348,9 @@
 		box-shadow: 0 24px 48px rgb(3 45 50 / 0.25);
 		text-align: center;
 		animation: question-arrivee 0.3s cubic-bezier(0.34, 1.4, 0.64, 1);
+	}
+	img.question-rond {
+		object-fit: cover;
 	}
 	.question-rond {
 		width: 64px;

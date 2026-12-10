@@ -6,7 +6,7 @@
 	import StatutTemps from '#lib/StatutTemps.svelte';
 	import TempsFormulaire from '#lib/TempsFormulaire.svelte';
 	import { chrono } from '#lib/chrono.svelte.js';
-	import { acces, chargerAcces, accesDeTache, ouvrirAcces } from '#lib/acces.svelte.js';
+	import { acces, chargerAcces, accesDeTache, ouvrirAcces, typeDe } from '#lib/acces.svelte.js';
 	import { suivi, chargerParTache, cocher, modifierSuivi, deposer as deposerSuivi } from '#lib/suivi.svelte.js';
 	import AjoutLien from '#lib/AjoutLien.svelte';
 	import LiensAffiches from '#lib/LiensAffiches.svelte';
@@ -251,7 +251,7 @@
 			{#each accesTache as a (a.id)}
 				<button type="button" class="bouton-acces" title={a.identifiant ? `Copie ${a.identifiant} et ouvre le site` : 'Ouvre le site'} onclick={() => ouvrirSite(a)}>
 					<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5H5V6h5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" /></svg>
-					{accesCopie === a.id ? 'Identifiant copié' : a.type}
+					{accesCopie === a.id ? 'Identifiant copié' : typeDe(a)}
 				</button>
 			{/each}
 		</div>

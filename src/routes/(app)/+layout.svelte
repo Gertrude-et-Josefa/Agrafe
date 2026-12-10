@@ -19,7 +19,7 @@
 	import { VERSION } from '#lib/version.js';
 	import { ouvrirClavier } from '#lib/clavier.js';
 	import { enregistrement } from '#lib/enregistrement.svelte.js';
-	import { couleurClient, initiales } from '#lib/couleurs.js';
+	import { couleurClient, initiales, illustrationClient } from '#lib/couleurs.js';
 
 	/** @type {{children: import('svelte').Snippet}} */
 	let { children } = $props();
@@ -178,7 +178,11 @@
 			{#if entrepriseChrono}
 				{#key entrepriseChrono.id}
 					<a class="bulle-chrono" href="/clients/{entrepriseChrono.client_id}?onglet={entrepriseChrono.id}" title={entrepriseChrono.nom}>
-						<span class="bulle-rond" style:background={couleurClient(entrepriseChrono.client_id)}>{initiales(entrepriseChrono.nom)}</span>
+						{#if illustrationClient(entrepriseChrono.client_id)}
+							<img class="bulle-rond" src={illustrationClient(entrepriseChrono.client_id)} alt="" />
+						{:else}
+							<span class="bulle-rond" style:background={couleurClient(entrepriseChrono.client_id)}>{initiales(entrepriseChrono.nom)}</span>
+						{/if}
 						<span class="bulle-nom">{entrepriseChrono.nom}</span>
 					</a>
 				{/key}
@@ -319,6 +323,10 @@
 		gap: 0.6rem;
 		text-decoration: none;
 		animation: bulle-arrivee 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+	}
+	img.bulle-rond {
+		display: block;
+		object-fit: cover;
 	}
 	.bulle-rond {
 		width: 96px;

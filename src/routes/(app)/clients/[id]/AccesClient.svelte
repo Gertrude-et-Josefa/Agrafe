@@ -1,7 +1,8 @@
 <script>
 	import { messageErreur } from '#lib/erreurs.js';
 	import { taches } from '#lib/taches.svelte.js';
-	import { acces, accesDuClient, chargerAcces, creerAcces, modifierAcces, supprimerAcces, ouvrirAcces, TYPES_ACCES } from '#lib/acces.svelte.js';
+	import { acces, accesDuClient, chargerAcces, creerAcces, modifierAcces, supprimerAcces, ouvrirAcces } from '#lib/acces.svelte.js';
+	import { goto } from '$app/navigation';
 
 	/** @type {{ client: any, entreprises: any[] }} */
 	let { client, entreprises } = $props();
@@ -17,7 +18,35 @@
 		chargerAcces();
 	});
 
-	const liste = $derived(accesDuClient(client.id));
+	// Liens libres (sans site) et identifiants par site
+	const liste = $derived(accesDuClient(client.id).filter((a) => !a.site_id));
+	/** @param {string} siteId */
+	const lignesSite = (siteId) => accesDuClient(client.id).filter((a) => a.site_id === siteId);
+	/** sites pour lesquels on a demandé une ligne de plus @type {Record<string, number>} */
+	let enPlus = $state({});
+
+	/** Identifiant (ou entreprise) saisi sur une ligne de site : crée l'accès s'il n'existe pas encore
+	 * @param {any} site @param {any} a @param {string} champ @param {any} v */
+	function majSite(site, a, champ, v) {
+		const valeur = typeof v === 'string' ? v.trim() || null : v;
+		if (a) {
+			if ((a[champ] ?? null) === valeur) return;
+			if (champ === 'identifiant' && !valeur && !a.entreprise_id) return void agir(() => supprimerAcces(a));
+			return void agir(() => modifierAcces(a, { [champ]: valeur }));
+		}
+		if (!valeur) return;
+		agir(async () => {
+			await creerAcces(client.id, { site_id: site.id, [champ]: valeur });
+			if (enPlus[site.id]) enPlus[site.id]--;
+		});
+	}
+	/** @param {any} site @param {any} a */
+	function ouvrirSite(site, a) {
+		if (ouvrirAcces(a ?? { site_id: site.id, url: site.url })) {
+			copie = a?.id ?? null;
+			setTimeout(() => copie === a?.id && (copie = null), 2500);
+		}
+	}
 	const catalogue = $derived(taches.catalogue.filter((c) => !c.archived_at && !c.deleted_at).sort((a, b) => a.nom.localeCompare(b.nom, 'fr')));
 
 	/** @param {() => Promise<any>} action */
@@ -70,15 +99,52 @@
 	}
 </script>
 
-<datalist id="types-acces">
-	{#each TYPES_ACCES as t (t)}<option value={t}></option>{/each}
-</datalist>
-
 {#if !acces.disponible}
 	<p class="message erreur">Liens : la base n'est pas encore à jour (migration 28 à passer dans Supabase).</p>
 {:else}
+	{#if erreur}<p class="message erreur" role="alert">{erreur}</p>{/if}
+	{#if acces.sitesDisponibles}
+		<section class="carte">
+			<h2>Sites</h2>
+			{#if acces.sites.length}
+				<ul class="sites">
+					{#each acces.sites as site (site.id)}
+						{@const lignes = [...lignesSite(site.id), ...Array.from({ length: (lignesSite(site.id).length ? 0 : 1) + (enPlus[site.id] ?? 0) }, () => null)]}
+						<li class="site">
+							<div class="site-tete">
+								<a class="site-nom" href={site.url} target="_blank" rel="noopener">{site.type}</a>
+								<button type="button" class="lien plus-ligne" onclick={() => (enPlus[site.id] = (enPlus[site.id] ?? 0) + 1)} title="Un autre identifiant (autre entreprise)">+ identifiant</button>
+							</div>
+							{#each lignes as a, i (a?.id ?? `v${i}`)}
+								<div class="site-ligne">
+									<label for="si-{site.id}-{i}" class="visuellement-cache">Identifiant {site.type}</label>
+									<input id="si-{site.id}-{i}" autocomplete="off" placeholder="Identifiant" value={a?.identifiant ?? ''} onchange={(e) => majSite(site, a, 'identifiant', e.currentTarget.value)} />
+									{#if entreprises.length > 1}
+										<label for="se-{site.id}-{i}" class="visuellement-cache">Entreprise</label>
+										<select id="se-{site.id}-{i}" value={a?.entreprise_id ?? ''} onchange={(e) => majSite(site, a, 'entreprise_id', e.currentTarget.value || null)}>
+											<option value="">Toutes</option>
+											{#each entreprises as e (e.id)}<option value={e.id}>{e.nom}</option>{/each}
+										</select>
+									{/if}
+									<button type="button" class="bouton secondaire petit" onclick={() => ouvrirSite(site, a)}>{a && copie === a.id ? 'Identifiant copié' : 'Ouvrir'}</button>
+									{#if a}
+										<button type="button" class="icone" aria-label="Supprimer cet identifiant" title="Supprimer" onclick={() => agir(() => supprimerAcces(a))}>
+											<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>
+										</button>
+									{/if}
+								</div>
+							{/each}
+						</li>
+					{/each}
+				</ul>
+			{:else}
+				<p class="vide"><button type="button" class="lien" onclick={() => goto('/documents?onglet=sites')}>Créer les sites dans le Référentiel</button></p>
+			{/if}
+		</section>
+	{/if}
+
 	<section class="carte">
-		{#if erreur}<p class="message erreur" role="alert">{erreur}</p>{/if}
+		<h2>Autres liens</h2>
 		<div class="defile">
 			<table>
 				<thead>
@@ -94,7 +160,7 @@
 				<tbody>
 					{#each liste as a (a.id)}
 						<tr>
-							<td><label for="t-{a.id}" class="visuellement-cache">Type</label><input id="t-{a.id}" list="types-acces" value={a.type} onchange={(e) => maj(a, 'type', e.currentTarget.value)} /></td>
+							<td><label for="t-{a.id}" class="visuellement-cache">Type</label><input id="t-{a.id}" value={a.type} onchange={(e) => maj(a, 'type', e.currentTarget.value)} /></td>
 							{#if entreprises.length > 1}
 								<td>
 									<label for="e-{a.id}" class="visuellement-cache">Entreprise</label>
@@ -135,7 +201,7 @@
 		</div>
 		<form class="nouveau" onsubmit={(e) => (e.preventDefault(), ajouter())}>
 			<label for="nv-type" class="visuellement-cache">Type</label>
-			<input id="nv-type" list="types-acces" bind:value={nouveau.type} placeholder="Type" />
+			<input id="nv-type" bind:value={nouveau.type} placeholder="Type" />
 			<label for="nv-url" class="visuellement-cache">Lien</label>
 			<input id="nv-url" type="text" inputmode="url" bind:value={nouveau.url} placeholder="https://" />
 			<button type="submit" class="bouton" disabled={!nouveau.type.trim() || !nouveau.url.trim()}>Ajouter</button>
@@ -149,6 +215,67 @@
 		border: 1px solid var(--bord);
 		border-radius: var(--rayon);
 		padding: 1rem 1.25rem;
+		margin-bottom: 1rem;
+	}
+	h2 {
+		margin: 0 0 0.6rem;
+		font-size: 1.05rem;
+	}
+	.sites {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+		gap: 0.75rem;
+	}
+	.site {
+		border: 1px solid var(--bord);
+		border-left: 4px solid var(--citron);
+		border-radius: var(--rayon-champ);
+		padding: 0.6rem 0.75rem;
+		display: flex;
+		flex-direction: column;
+		gap: 0.45rem;
+	}
+	.site-tete {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 0.5rem;
+	}
+	.site-nom {
+		font-weight: 700;
+		color: var(--petrole);
+	}
+	.plus-ligne {
+		font-size: 0.82rem;
+	}
+	.site-ligne {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.4rem;
+	}
+	.site-ligne input {
+		flex: 1 1 9rem;
+		width: auto;
+		padding: 0.45rem 0.6rem;
+	}
+	.site-ligne select {
+		flex: 1 1 8rem;
+		width: auto;
+		padding: 0.45rem 0.6rem;
+	}
+	.site-ligne .icone {
+		border: 0;
+		background: none;
+		color: var(--texte-doux);
+		cursor: pointer;
+	}
+	.vide {
+		margin: 0;
+		color: var(--texte-doux);
 	}
 	.defile {
 		position: relative;

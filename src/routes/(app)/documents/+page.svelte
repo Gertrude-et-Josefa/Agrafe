@@ -1,4 +1,5 @@
 <script>
+	import { page } from '$app/state';
 	import ChoixCreation from '#lib/ChoixCreation.svelte';
 	import { supabase } from '#lib/supabase.js';
 	import { messageErreur } from '#lib/erreurs.js';
@@ -6,6 +7,7 @@
 	import { nomClient, clientsActifs } from '#lib/referentiel.svelte.js';
 	import { versHTML, basculerCase } from '#lib/markdown.js';
 	import ImportNotion from './ImportNotion.svelte';
+	import Sites from './Sites.svelte';
 	import CahiersCharges from './CahiersCharges.svelte';
 	import ReferentielVue from './ReferentielVue.svelte';
 	let admin = $state(false);
@@ -14,7 +16,7 @@
 		supabase.rpc('est_administrateur').then(({ data }) => (admin = !!data));
 	});
 
-	let onglet = $state(/** @type {'documents' | 'cdc'} */ ('documents'));
+	let onglet = $state(/** @type {'documents' | 'cdc' | 'sites'} */ (page.url.searchParams.get('onglet') === 'sites' ? 'sites' : 'documents'));
 	let erreur = $state('');
 	/** @type {any[]} */
 	let dossiers = $state([]);
@@ -186,21 +188,22 @@
 	<h1>Référentiel</h1>
 	<div class="actions">
 		{#if onglet === 'documents'}<button class="bouton secondaire" onclick={() => (importer = true)}>Importer</button>{/if}
-		<button class="bouton" onclick={nouveau}>{onglet === 'cdc' ? '+ Cahier des charges' : '+ Nouveau document'}</button>
+		{#if onglet !== 'sites'}<button class="bouton" onclick={nouveau}>{onglet === 'cdc' ? '+ Cahier des charges' : '+ Nouveau document'}</button>{/if}
 	</div>
 </div>
 
-{#if viti}
-	<div class="onglets" role="tablist" aria-label="Documents">
-		<button role="tab" aria-selected={onglet === 'documents'} onclick={() => (onglet = 'documents')}>Documents</button>
-		<button role="tab" aria-selected={onglet === 'cdc'} onclick={() => (onglet = 'cdc')}>Cahiers des charges</button>
-	</div>
-{/if}
+<div class="onglets" role="tablist" aria-label="Documents">
+	<button role="tab" aria-selected={onglet === 'documents'} onclick={() => (onglet = 'documents')}>Documents</button>
+	{#if viti}<button role="tab" aria-selected={onglet === 'cdc'} onclick={() => (onglet = 'cdc')}>Cahiers des charges</button>{/if}
+	<button role="tab" aria-selected={onglet === 'sites'} onclick={() => (onglet = 'sites')}>Sites</button>
+</div>
 
 {#if erreur}<p class="message erreur" role="alert">{erreur}</p>{/if}
 
 {#if !disponible}
 	<p class="message erreur">Documents : la base n'est pas encore à jour (migration 13 à passer dans Supabase).</p>
+{:else if onglet === 'sites'}
+	<Sites />
 {:else if onglet === 'cdc' && viti}
 	<CahiersCharges nouveau={nouveauCdc} />
 {:else if pret}

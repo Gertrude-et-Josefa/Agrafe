@@ -6,13 +6,12 @@ import { ref } from '#lib/referentiel.svelte.js';
 
 export const acces = $state({
 	/** @type {any[]} */ liste: [],
+	/** sites du prestataire (migration 29) @type {any[]} */ sites: [],
+	sitesDisponibles: true,
 	/** la base connaît les accès (migration 28 passée) ? */
 	disponible: true,
 	/** @type {string | null} */ espaceId: null
 });
-
-/** Types proposés à la saisie */
-export const TYPES_ACCES = ['Douane', 'Interprofession', 'ODG', 'Organisme certificateur', 'Logiciel', 'Banque'];
 
 /** Charge une fois par espace @param {boolean} [forcer] */
 export async function chargerAcces(forcer = false) {
@@ -27,6 +26,44 @@ export async function chargerAcces(forcer = false) {
 	}
 	acces.disponible = true;
 	acces.liste = data ?? [];
+	const s = await supabase.from('sites').select('*').eq('espace_id', espaceId).is('deleted_at', null).order('ordre');
+	acces.sitesDisponibles = !s.error;
+	acces.sites = s.data ?? [];
+}
+
+/** @param {any} a */
+export const siteDe = (a) => (a.site_id ? (acces.sites.find((x) => x.id === a.site_id) ?? null) : null);
+/** Type et lien d'un accès : ceux de son site s'il en a un @param {any} a */
+export const typeDe = (a) => siteDe(a)?.type ?? a.type ?? '';
+/** @param {any} a */
+export const urlDe = (a) => siteDe(a)?.url ?? a.url ?? '';
+/** @param {any} a */
+const cataloguesDe = (a) => (a.site_id ? (siteDe(a)?.catalogues ?? []) : (a.catalogues ?? []));
+
+// ------------------------------------------------------------------ sites
+
+/** @param {Record<string, any>} valeurs */
+export async function creerSite(valeurs) {
+	const { data, error } = await supabase
+		.from('sites')
+		.insert({ ...valeurs, espace_id: taches.espaceId, ordre: acces.sites.length })
+		.select()
+		.single();
+	if (error) throw error;
+	acces.sites = [...acces.sites, data];
+}
+/** @param {any} site @param {Record<string, any>} valeurs */
+export async function modifierSite(site, valeurs) {
+	const { data, error } = await supabase.from('sites').update(valeurs).eq('id', site.id).select().single();
+	if (error) throw error;
+	acces.sites = acces.sites.map((x) => (x.id === site.id ? data : x));
+}
+/** @param {any} site */
+export async function supprimerSite(site) {
+	const { error } = await supabase.from('sites').update({ deleted_at: new Date().toISOString() }).eq('id', site.id);
+	if (error) throw error;
+	acces.sites = acces.sites.filter((x) => x.id !== site.id);
+	acces.liste = acces.liste.filter((x) => x.site_id !== site.id);
 }
 
 /** @param {string} clientId */
@@ -37,7 +74,7 @@ export function accesDeTache(t) {
 	const clientId = t.client_id ?? ref.entreprises.find((e) => e.id === t.entreprise_id)?.client_id;
 	if (!clientId || !t.catalogue_id) return [];
 	return acces.liste.filter(
-		(a) => a.client_id === clientId && (!a.entreprise_id || a.entreprise_id === t.entreprise_id) && (a.catalogues ?? []).includes(t.catalogue_id)
+		(a) => a.client_id === clientId && (!a.site_id || siteDe(a)) && (!a.entreprise_id || a.entreprise_id === t.entreprise_id) && cataloguesDe(a).includes(t.catalogue_id)
 	);
 }
 
@@ -74,7 +111,7 @@ export async function supprimerAcces(a) {
  */
 export function ouvrirAcces(a) {
 	const copie = a.identifiant ? copierTout(a.identifiant) : false;
-	window.open(a.url, '_blank', 'noopener');
+	window.open(urlDe(a), '_blank', 'noopener');
 	return copie;
 }
 

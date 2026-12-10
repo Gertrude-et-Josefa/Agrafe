@@ -7,10 +7,18 @@ const NOMBRE = 8;
  */
 export function couleurClient(id) {
 	if (!id) return 'var(--gris-bleute)';
+	return `var(--client-${rang(id)})`;
+}
+
+/** Rang fixe (1 à 8) tiré de l'identifiant @param {string} id */
+function rang(id) {
 	let h = 2166136261;
 	for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
-	return `var(--client-${((h >>> 0) % NOMBRE) + 1})`;
+	return ((h >>> 0) % NOMBRE) + 1;
 }
+
+/** Illustration fixe d'un client (bulle du chrono) @param {string | null | undefined} id */
+export const illustrationClient = (id) => (id ? `/illustrations/${rang(id)}.png` : null);
 
 const FORMES = /^(sarl|sas|sasu|sa|sci|scea|earl|gaec|gfa|gfv|eurl|sca|sicav|snc|ei|eirl)$/i;
 
