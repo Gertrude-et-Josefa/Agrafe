@@ -1,0 +1,305 @@
+<script>
+	import { messageErreur } from '#lib/erreurs.js';
+	import Composeur from '#lib/Composeur.svelte';
+	import { taches, libelleTache, statutAffiche } from '#lib/taches.svelte.js';
+	import { suivi, chargerEntreprise, fichiersDuSuivi, auteur, modifierSuivi, cocher, ouvrirWhatsApp, ouvrirPieceJointe } from '#lib/suivi.svelte.js';
+
+	/** @type {{ entrepriseId: string }} */
+	let { entrepriseId } = $props();
+
+	const MOIS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
+	let erreur = $state('');
+	let charge = $state(false);
+
+	$effect(() => {
+		const id = entrepriseId;
+		charge = false;
+		chargerEntreprise(id)
+			.catch((e) => (erreur = messageErreur(e)))
+			.finally(() => (charge = true));
+	});
+
+	const entrees = $derived(suivi.parEntreprise[entrepriseId] ?? []);
+
+	// Regroupement par mois ; les notes reliées à une tâche forment une carte de tâche
+	const mois = $derived.by(() => {
+		/** @type {Map<string, { cle: string, titre: string, items: any[] }>} */
+		const groupes = new Map();
+		/** @type {Map<string, any>} */
+		const cartes = new Map();
+		for (const e of entrees) {
+			const d = new Date(`${e.date_suivi}T00:00:00`);
+			const cle = `${d.getFullYear()}-${String(d.getMonth()).padStart(2, '0')}`;
+			if (!groupes.has(cle)) groupes.set(cle, { cle, titre: `${MOIS[d.getMonth()]} ${d.getFullYear()}`, items: [] });
+			const g = /** @type {any} */ (groupes.get(cle));
+			if (e.tache_id) {
+				let carte = cartes.get(e.tache_id);
+				if (!carte) {
+					carte = { genre: 'tache', id: 'tache-' + e.tache_id, tache: taches.liste.find((t) => t.id === e.tache_id), notes: [] };
+					cartes.set(e.tache_id, carte);
+					g.items.push(carte);
+				}
+				carte.notes.push(e);
+			} else g.items.push({ genre: 'entree', id: e.id, e });
+		}
+		return [...groupes.values()].sort((a, b) => b.cle.localeCompare(a.cle));
+	});
+
+	/** @param {any} e */
+	const quand = (e) => {
+		const d = new Date(`${e.date_suivi}T00:00:00`).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' });
+		const h = new Date(e.created_at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+		return `${d} · ${h}`;
+	};
+	const jourLong = (/** @type {string | null} */ d) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString('fr-FR') : '');
+
+	/** @param {any} e */
+	function supprimer(e) {
+		if (!confirm(e.type === 'message' ? 'Supprimer ce message ?' : 'Supprimer cette note ?')) return;
+		agir(() => modifierSuivi(e, { deleted_at: new Date().toISOString() }));
+	}
+
+	/** @param {() => Promise<any>} action */
+	async function agir(action) {
+		erreur = '';
+		try {
+			await action();
+		} catch (e) {
+			erreur = messageErreur(e);
+		}
+	}
+</script>
+
+{#snippet poubelle(/** @type {any} */ e)}
+	<button type="button" class="icone" aria-label={e.type === 'message' ? 'Supprimer le message' : 'Supprimer la note'} title="Supprimer" onclick={() => supprimer(e)}>
+		<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>
+	</button>
+{/snippet}
+
+{#snippet pj(/** @type {any} */ e)}
+	{#each fichiersDuSuivi(e.id) as f (f.id)}
+		<button type="button" class="pj" onclick={() => agir(() => ouvrirPieceJointe(f))}>
+			<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M20 11.5l-8.2 8.2a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.4 8.4a1.7 1.7 0 0 1-2.4-2.4l7.7-7.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+			{f.nom}
+		</button>
+	{/each}
+{/snippet}
+
+<section class="carte">
+	<Composeur {entrepriseId} />
+</section>
+
+{#if erreur}<p class="message erreur" role="alert">{erreur}</p>{/if}
+
+{#if !suivi.disponible}
+	<p class="message erreur">Suivi : la base n'est pas encore à jour (migration 12 à passer dans Supabase).</p>
+{:else if charge && !entrees.length}
+	<p class="doux">Aucune note.</p>
+{/if}
+
+{#each mois as g (g.cle)}
+	<section class="carte">
+		<h2><span class="point" aria-hidden="true"></span>{g.titre}</h2>
+		<ul class="fil">
+			{#each g.items as it (it.id)}
+				{#if it.genre === 'tache'}
+					<li class="tache">
+						<div class="tete">
+							<strong>{it.tache ? libelleTache(it.tache) : 'Tâche'}</strong>
+							{#if it.tache}<span class="doux">{it.tache.echeance ? `Échéance ${jourLong(it.tache.echeance)} · ` : ''}{statutAffiche(it.tache).libelle.toLowerCase()}</span>{/if}
+						</div>
+						<ul class="cases">
+							{#each it.notes as n (n.id)}
+								<li>
+									<input type="checkbox" checked={n.coche} aria-label="Fait : {n.texte}" onchange={(ev) => agir(() => cocher(n, /** @type {HTMLInputElement} */ (ev.currentTarget).checked))} />
+									<span class:barre={n.coche}>{n.texte}{#if n.type === 'message'} <small>· message</small>{/if}</span>
+									{@render pj(n)}
+									{@render poubelle(n)}
+								</li>
+							{/each}
+						</ul>
+					</li>
+				{:else if it.e.type === 'message'}
+					<li class="message-fil" class:moi={it.e.cote === 'prestataire'}>
+						<div class="bulle-ligne">
+							{#if it.e.cote === 'prestataire'}
+								{@render poubelle(it.e)}
+								<button type="button" class="icone rond" aria-label="Transférer sur WhatsApp" title="Transférer sur WhatsApp" onclick={() => ouvrirWhatsApp(entrepriseId, it.e.texte)}>
+									<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M14 5l6 6-6 6M20 11H9a5 5 0 0 0-5 5v3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+								</button>
+							{/if}
+							{#if it.e.texte}<span class="bulle">{it.e.texte}</span>{/if}
+						</div>
+						{@render pj(it.e)}
+						<small>{it.e.cote === 'prestataire' ? 'Message au client' : auteur(it.e)} · {quand(it.e)}</small>
+					</li>
+				{:else if it.e.chose_id}
+					<li class="note">
+						<span class="date">{quand(it.e)}</span>
+						<input type="checkbox" checked={it.e.coche} aria-label="Fait : {it.e.texte}" onchange={(ev) => agir(() => cocher(it.e, /** @type {HTMLInputElement} */ (ev.currentTarget).checked))} />
+						<span class="texte" class:barre={it.e.coche}>{it.e.texte}</span>
+						{@render poubelle(it.e)}
+					</li>
+				{:else}
+					<li class="note">
+						<span class="date">{quand(it.e)}</span>
+						<span class="texte">
+							{it.e.texte}
+							{#if auteur(it.e) && auteur(it.e) !== 'Moi'}<small> · {auteur(it.e)}</small>{/if}
+							{@render pj(it.e)}
+						</span>
+						{@render poubelle(it.e)}
+					</li>
+				{/if}
+			{/each}
+		</ul>
+	</section>
+{/each}
+
+<style>
+	.carte {
+		background: var(--carte);
+		border: 1px solid var(--bord);
+		border-radius: var(--rayon);
+		padding: 1rem 1.25rem;
+		margin-top: 1rem;
+		min-width: 0;
+	}
+	h2 {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		margin: 0 0 0.75rem;
+		font-size: 1rem;
+	}
+	.point {
+		width: 0.6rem;
+		height: 0.6rem;
+		border-radius: 50%;
+		background: var(--corail);
+	}
+	.fil,
+	.cases {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 0.6rem;
+	}
+	.tache {
+		border: 1px solid var(--bord);
+		border-radius: var(--rayon);
+		padding: 0.8rem;
+		display: flex;
+		flex-direction: column;
+		gap: 0.6rem;
+	}
+	.tete {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		gap: 0.5rem;
+	}
+	.cases li,
+	.note {
+		display: flex;
+		align-items: flex-start;
+		gap: 0.6rem;
+	}
+	input[type='checkbox'] {
+		width: 1.1rem;
+		height: 1.1rem;
+		flex: none;
+		margin-top: 0.2rem;
+	}
+	.cases span,
+	.texte {
+		flex: 1;
+		min-width: 0;
+		overflow-wrap: anywhere;
+		white-space: pre-line;
+	}
+	.barre {
+		color: var(--texte-doux);
+		text-decoration: line-through;
+	}
+	.date {
+		flex: none;
+		width: 6.2rem;
+		color: var(--texte-doux);
+		font-size: 0.85rem;
+		padding-top: 0.15rem;
+	}
+	.doux,
+	small {
+		color: var(--texte-doux);
+		font-size: 0.85rem;
+	}
+	.message-fil {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 0.25rem;
+	}
+	.message-fil.moi {
+		align-items: flex-end;
+	}
+	.bulle-ligne {
+		display: flex;
+		align-items: center;
+		gap: 0.4rem;
+		max-width: 85%;
+	}
+	.bulle {
+		padding: 0.6rem 0.9rem;
+		border-radius: 1rem;
+		background: var(--erreur-fond);
+		color: var(--texte);
+		white-space: pre-line;
+		overflow-wrap: anywhere;
+	}
+	.moi .bulle {
+		background: var(--petrole);
+		color: var(--carte);
+	}
+	.icone {
+		flex: none;
+		width: 2rem;
+		height: 2rem;
+		display: grid;
+		place-items: center;
+		border: 0;
+		border-radius: var(--rayon-champ);
+		background: transparent;
+		color: var(--texte-doux);
+		cursor: pointer;
+	}
+	.icone.rond {
+		border: 1px solid var(--bord);
+		border-radius: 50%;
+		color: var(--petrole);
+	}
+	.pj {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
+		margin: 0.25rem 0.4rem 0 0;
+		padding: 0.35rem 0.7rem;
+		border: 1px solid var(--bord);
+		border-radius: var(--rayon-champ);
+		background: var(--carte);
+		color: var(--petrole);
+		font: inherit;
+		font-size: 0.85rem;
+		cursor: pointer;
+	}
+	@media (max-width: 600px) {
+		.note {
+			flex-wrap: wrap;
+		}
+		.date {
+			width: 100%;
+		}
+	}
+</style>

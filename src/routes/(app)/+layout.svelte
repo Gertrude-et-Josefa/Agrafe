@@ -7,10 +7,12 @@
 	import { chargerReferentiel } from '#lib/referentiel.svelte.js';
 	import { chargerFiches } from '#lib/fiches.svelte.js';
 	import { chargerTaches } from '#lib/taches.svelte.js';
+	import { chargerSuivi } from '#lib/suivi.svelte.js';
+	import Composeur from '#lib/Composeur.svelte';
 	import { chrono, chargerChrono, demarrer, annulerRemplacement, reprendre } from '#lib/chrono.svelte.js';
 	import { goto } from '$app/navigation';
 	import { secondes, hms } from '#lib/duree.js';
-	import { nomClient } from '#lib/referentiel.svelte.js';
+	import { nomClient, ref } from '#lib/referentiel.svelte.js';
 	import { messageErreur } from '#lib/erreurs.js';
 	import CreationEspace from '#lib/CreationEspace.svelte';
 	import { VERSION } from '#lib/version.js';
@@ -37,6 +39,7 @@
 
 	// Bouton + (et raccourci ?chrono=1) : démarre le chrono tout de suite, depuis n'importe quelle page
 	let demarrage = $state(false);
+	let noteRapide = $state(false);
 	async function demarrerSuivi() {
 		if (demarrage || !espaces.actifId) return;
 		ouvrirClavier();
@@ -120,6 +123,7 @@
 		// Module Fiches : chargé à part, pour ne jamais gêner la gestion des temps
 		chargerFiches(id).catch(() => {});
 		chargerTaches(id).catch(() => {});
+		chargerSuivi(id).catch(() => {});
 	});
 
 	// Au retour sur l'onglet, on relit le chrono (il a pu être arrêté ailleurs)
@@ -197,6 +201,14 @@
 		</div>
 	{/if}
 
+	{#if noteRapide}
+		<section class="note-rapide" role="dialog" aria-label="Note rapide">
+			<Composeur compact entrepriseId={page.params.id && page.url.searchParams.get('onglet') && ref.entreprises.some((e) => e.id === page.url.searchParams.get('onglet')) ? page.url.searchParams.get('onglet') : null} ondepose={() => (noteRapide = false)} />
+		</section>
+	{/if}
+	<button class="note rond" class:ouverte={noteRapide} title="Note rapide" aria-label="Note rapide" aria-expanded={noteRapide} onclick={() => (noteRapide = !noteRapide)}>
+		<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M5 19h4L19.5 8.5a2.1 2.1 0 0 0-3-3L6 16v3zM14.5 7.5l3 3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" /></svg>
+	</button>
 	<button class="plus rond" title="Démarrer le chrono (⌥⇧C)" aria-label="Démarrer le chrono" disabled={demarrage} onclick={demarrerSuivi}>+</button>
 {/if}
 
@@ -302,7 +314,7 @@
 		width: 100%;
 		max-width: 1040px;
 		margin: 0 auto;
-		padding: 2rem 1.5rem 3rem;
+		padding: 2rem 1.5rem 9rem;
 	}
 	.centre {
 		text-align: center;
@@ -367,6 +379,35 @@
 		bottom: 1.5rem;
 		z-index: 16;
 	}
+	.note {
+		position: fixed;
+		right: 1.75rem;
+		bottom: 5.75rem;
+		z-index: 16;
+		width: 3rem !important;
+		height: 3rem !important;
+		display: grid;
+		place-items: center;
+		background: var(--carte) !important;
+		border: 1px solid var(--bord) !important;
+	}
+	.note.ouverte {
+		background: var(--accent-clair) !important;
+	}
+	.note-rapide {
+		position: fixed;
+		right: 1.5rem;
+		bottom: 9.5rem;
+		z-index: 17;
+		width: min(380px, calc(100vw - 2rem));
+		max-height: calc(100vh - 11rem);
+		overflow: auto;
+		padding: 1rem;
+		background: var(--carte);
+		border: 1px solid var(--bord);
+		border-radius: var(--rayon);
+		box-shadow: var(--ombre);
+	}
 	.rond {
 		width: 3.5rem;
 		height: 3.5rem;
@@ -424,12 +465,14 @@
 			display: none;
 		}
 		main {
-			padding: 1.25rem 1rem 2.5rem;
+			padding: 1.25rem 1rem 9rem;
 		}
 	}
 	@media print {
 		.navigation,
 		.etat-enregistrement,
+		.note,
+		.note-rapide,
 		.plus {
 			display: none;
 		}

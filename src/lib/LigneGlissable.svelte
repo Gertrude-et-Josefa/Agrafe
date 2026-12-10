@@ -6,11 +6,13 @@
 <script>
 	/**
 	 * Ligne de liste : glisser vers la gauche (doigt, souris ou trackpad) fait apparaître « Supprimer ».
-	 * @type {{ id: string, onouvrir: () => void, onsupprimer: () => void, children: import('svelte').Snippet }}
+	 * Avec `onlu`, un bouton « Lu » apparaît aussi.
+	 * @type {{ id: string, onouvrir: () => void, onsupprimer: () => void, onlu?: () => void, children: import('svelte').Snippet }}
 	 */
-	let { id, onouvrir, onsupprimer, children } = $props();
+	let { id, onouvrir, onsupprimer, onlu = undefined, children } = $props();
 
-	const LARGEUR = 96;
+	// svelte-ignore state_referenced_locally
+	const LARGEUR = onlu ? 192 : 96;
 	let decalage = $state(0);
 	let glisse = $state(false);
 	let depart = 0;
@@ -71,9 +73,14 @@
 		ouverte.id = null;
 		onsupprimer();
 	}
+	function lu() {
+		ouverte.id = null;
+		onlu?.();
+	}
 </script>
 
 <div class="glissable" onwheel={roulette}>
+	{#if onlu}<button type="button" class="lu" tabindex={ouvert ? 0 : -1} onclick={lu}>Lu</button>{/if}
 	<button type="button" class="supprimer" tabindex={ouvert ? 0 : -1} onclick={supprimer}>Supprimer</button>
 	<button
 		type="button"
@@ -103,6 +110,17 @@
 		border: 0;
 		background: var(--erreur);
 		color: #fff;
+		font: inherit;
+		font-weight: 600;
+		cursor: pointer;
+	}
+	.lu {
+		position: absolute;
+		inset: 0 96px 0 auto;
+		width: 96px;
+		border: 0;
+		background: var(--citron);
+		color: var(--petrole);
 		font: inherit;
 		font-weight: 600;
 		cursor: pointer;

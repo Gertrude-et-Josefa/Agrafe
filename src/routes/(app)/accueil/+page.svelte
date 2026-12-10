@@ -5,7 +5,14 @@
 	import { ref, nomClient, nomEntreprise, clientsActifs } from '#lib/referentiel.svelte.js';
 	import LigneTache from '#lib/LigneTache.svelte';
 	import PanneauTache from '#lib/PanneauTache.svelte';
-	import { taches, tachesAccueil, creerTache, creerChose, modifierTache, libelleTache } from '#lib/taches.svelte.js';
+	import { taches, tachesAccueil, creerTache, creerChose, modifierTache, libelleTache, statutCle, estFaite } from '#lib/taches.svelte.js';
+	import { goto } from '$app/navigation';
+	import { auth } from '#lib/session.svelte.js';
+	import { chrono } from '#lib/chrono.svelte.js';
+	import { hms } from '#lib/duree.js';
+	import LigneGlissable from '#lib/LigneGlissable.svelte';
+	import RechercheGlobale from './RechercheGlobale.svelte';
+	import { suivi, auteur, modifierSuivi } from '#lib/suivi.svelte.js';
 
 	const MOIS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
 
@@ -104,6 +111,50 @@
 		return `/temps/rapport?client=${l.client ?? ''}&du=${du}&au=${au}`;
 	};
 
+	// ------------------------------------------------------------ en-tête
+	const prenom = $derived(String(auth.session?.user?.user_metadata?.nom ?? '').trim().split(/\s+/)[0] ?? '');
+	const aujourdhui = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+	const jourAffiche = aujourdhui.charAt(0).toUpperCase() + aujourdhui.slice(1);
+	const enCours = $derived(taches.liste.filter((t) => !estFaite(t) && t.statut_id === statutCle('en_cours')?.id).length);
+	const enAttente = $derived(taches.liste.filter((t) => !estFaite(t) && t.statut_id === statutCle('en_attente')?.id).length);
+	const ceMois = $derived.by(() => {
+		const d = new Date();
+		const debut = new Date(d.getFullYear(), d.getMonth(), 1).toISOString();
+		return aFacturer.filter((t) => t.debut >= debut).reduce((s, t) => s + secondes(t.debut, t.fin) / 60, 0);
+	});
+
+	// ------------------------------------------------------------ messages et notes
+	const initiales = (/** @type {string} */ nom) =>
+		nom
+			.split(/\s+/)
+			.filter(Boolean)
+			.slice(0, 2)
+			.map((m) => m[0])
+			.join('')
+			.toUpperCase();
+	/** @param {any} e */
+	function titreFil(e) {
+		if (e.cote === 'client') return `Nouveau message de ${nomClient(e.client_id)}`;
+		if (e.type === 'message') return `Message envoyé à ${nomClient(e.client_id)}`;
+		return `Nouvelle note laissée par ${auteur(e) || 'un membre'}`;
+	}
+	/** @param {any} e */
+	function quandFil(e) {
+		const d = new Date(e.created_at);
+		const h = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+		const j = Math.round((new Date(new Date().toDateString()).getTime() - new Date(d.toDateString()).getTime()) / 86400000);
+		if (j === 0) return `Aujourd'hui ${h}`;
+		if (j === 1) return `Hier ${h}`;
+		return `${d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })} ${h}`;
+	}
+	/** @param {any} e */
+	function ouvrirFil(e) {
+		agir(async () => {
+			await modifierSuivi(e, { lu_le: new Date().toISOString() });
+			if (e.client_id) goto(`/clients/${e.client_id}?onglet=${e.entreprise_id ?? ''}&sous=suivi`);
+		});
+	}
+
 	/** @param {() => Promise<any>} action */
 	async function agir(action) {
 		erreur = '';
@@ -115,7 +166,23 @@
 	}
 </script>
 
-<h1>Accueil</h1>
+<div class="haut">
+	<div>
+		<h1>Bonjour{prenom ? ` ${prenom}` : ''}</h1>
+		<p class="doux jour">{jourAffiche}</p>
+	</div>
+	<RechercheGlobale />
+</div>
+
+{#if chrono.enCours}
+	<a class="bande" href="/temps">
+		<span>
+			<strong>Chrono en cours</strong>
+			<span class="clair">{[chrono.enCours.entreprise_id ? nomEntreprise(chrono.enCours.entreprise_id) : nomClient(chrono.enCours.client_id), chrono.enCours.note].filter(Boolean).join(' · ')}</span>
+		</span>
+		<span class="compteur">{hms(secondes(chrono.enCours.debut, new Date(chrono.maintenant)))}</span>
+	</a>
+{/if}
 
 {#if !taches.pret}
 	<p class="doux">Chargement…</p>
@@ -124,8 +191,38 @@
 {:else}
 	{#if erreur}<p class="message erreur" role="alert">{erreur}</p>{/if}
 
+	<div class="indicateurs">
+		<div class="indicateur"><strong>{enCours}</strong><span>Tâches en cours</span></div>
+		<div class="indicateur attente"><strong>{enAttente}</strong><span>En attente du client</span></div>
+		<div class="indicateur fort"><strong>{hm(ceMois)}</strong><span>À facturer ce mois</span></div>
+	</div>
+
 	<div class="disposition">
 		<div class="colonne">
+			{#if suivi.nonLus.length}
+				<section class="carte">
+					<h2>Messages et notes</h2>
+					<ul class="liste">
+						{#each suivi.nonLus as e (e.id)}
+							<li>
+								<LigneGlissable id={'fil-' + e.id} onouvrir={() => ouvrirFil(e)} onlu={() => agir(() => modifierSuivi(e, { lu_le: new Date().toISOString() }))} onsupprimer={() => agir(() => modifierSuivi(e, { deleted_at: new Date().toISOString() }))}>
+									<span class="fil">
+										<span class="avatar" class:client={e.cote === 'client'} aria-hidden="true">{initiales(e.cote === 'client' ? nomClient(e.client_id) : auteur(e) === 'Moi' ? String(auth.session?.user?.user_metadata?.nom ?? 'Moi') : auteur(e))}</span>
+										<span class="corps">
+											<span class="titre-fil">{titreFil(e)} <span class="doux">· {nomEntreprise(e.entreprise_id)}</span></span>
+											<span class="extrait">{e.texte}</span>
+										</span>
+										<span class="quand">{quandFil(e)}</span>
+										<span class="non-lu" aria-label="Non lu"></span>
+									</span>
+								</LigneGlissable>
+							</li>
+						{/each}
+					</ul>
+				</section>
+			{/if}
+
+			<div class="deux">
 			<section class="carte">
 				<div class="entete">
 					<h2>Tâches</h2>
@@ -192,6 +289,8 @@
 				</ul>
 			</section>
 
+			</div>
+
 			<section class="carte">
 				<h2>Finalisation et facturation</h2>
 				<div class="defile">
@@ -230,7 +329,124 @@
 
 <style>
 	h1 {
-		margin: 0 0 1rem;
+		margin: 0;
+	}
+	.haut {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		align-items: center;
+		gap: 0.75rem;
+		margin-bottom: 1rem;
+	}
+	.jour {
+		margin: 0.2rem 0 0;
+	}
+	.bande {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		align-items: center;
+		gap: 0.75rem;
+		padding: 1rem 1.25rem;
+		margin-bottom: 1rem;
+		border-radius: var(--rayon);
+		background: var(--petrole);
+		color: var(--carte);
+		text-decoration: none;
+	}
+	.bande > span:first-child {
+		display: flex;
+		flex-direction: column;
+	}
+	.clair {
+		opacity: 0.8;
+	}
+	.compteur {
+		font-family: var(--police-titre);
+		font-weight: 700;
+		font-size: 1.8rem;
+		color: var(--citron);
+		font-variant-numeric: tabular-nums;
+	}
+	.indicateurs {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+		gap: 1rem;
+		margin-bottom: 1rem;
+	}
+	.indicateur {
+		display: flex;
+		flex-direction: column;
+		gap: 0.2rem;
+		padding: 1rem 1.25rem;
+		border-radius: var(--rayon);
+		background: var(--carte);
+		border: 1px solid var(--bord);
+	}
+	.indicateur strong {
+		font-family: var(--police-titre);
+		font-size: 1.8rem;
+		color: var(--petrole);
+	}
+	.indicateur.attente {
+		background: var(--erreur-fond);
+	}
+	.indicateur.fort {
+		background: var(--citron);
+		border-color: var(--citron);
+	}
+	.deux {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+		gap: 1rem;
+		align-items: start;
+	}
+	.fil {
+		display: flex;
+		align-items: center;
+		gap: 0.8rem;
+		padding: 0.7rem 0.25rem;
+		border-bottom: 1px solid var(--bord);
+	}
+	.avatar {
+		flex: none;
+		width: 2.2rem;
+		height: 2.2rem;
+		border-radius: 50%;
+		display: grid;
+		place-items: center;
+		font-size: 0.8rem;
+		font-weight: 700;
+		background: var(--accent-clair);
+		color: var(--petrole);
+	}
+	.avatar.client {
+		background: var(--erreur-fond);
+	}
+	.titre-fil {
+		font-weight: 600;
+		color: var(--petrole);
+	}
+	.titre-fil .doux {
+		font-weight: 400;
+	}
+	.extrait {
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.quand {
+		flex: none;
+		font-size: 0.8rem;
+		color: var(--texte-doux);
+	}
+	.non-lu {
+		flex: none;
+		width: 0.6rem;
+		height: 0.6rem;
+		border-radius: 50%;
+		background: var(--corail);
 	}
 	.disposition {
 		display: flex;

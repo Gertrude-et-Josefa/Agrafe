@@ -4,6 +4,8 @@
 	import { nomEntreprise } from '#lib/referentiel.svelte.js';
 	import { hm, secondes } from '#lib/duree.js';
 	import StatutTemps from '#lib/StatutTemps.svelte';
+	import { suivi, chargerParTache, cocher } from '#lib/suivi.svelte.js';
+	import { ref } from '#lib/referentiel.svelte.js';
 	import {
 		libelleTache,
 		statutsActifs,
@@ -45,6 +47,11 @@
 			.is('deleted_at', null)
 			.then(({ data }) => (temps = data ?? []));
 	});
+	$effect(() => {
+		chargerParTache(t.id);
+	});
+	const aCocher = $derived(suivi.parTache[t.id] ?? []);
+	const clientId = $derived(t.client_id ?? ref.entreprises.find((e) => e.id === t.entreprise_id)?.client_id ?? null);
 	const total = $derived(temps.reduce((s, x) => s + (x.fin ? secondes(x.debut, x.fin) : 0), 0) / 60);
 
 	/** @param {() => Promise<any>} action */
@@ -97,6 +104,20 @@
 		</div>
 	</div>
 
+	{#if aCocher.length}
+		<div class="bloc">
+			<span class="titre">À cocher</span>
+			<ul class="cases">
+				{#each aCocher as n (n.id)}
+					<li>
+						<input type="checkbox" checked={n.coche} aria-label="Fait : {n.texte}" onchange={(ev) => agir(() => cocher(n, /** @type {HTMLInputElement} */ (ev.currentTarget).checked))} />
+						<span>{n.texte} <small>· {new Date(`${n.date_suivi}T00:00:00`).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })}</small></span>
+					</li>
+				{/each}
+			</ul>
+		</div>
+	{/if}
+
 	{#if cat?.justificatif_obligatoire || fichiers.length}
 		<div class="bloc">
 			<span class="titre">Justificatif</span>
@@ -130,6 +151,10 @@
 		<textarea id="note-tache" rows="2" value={t.note ?? ''} onchange={(e) => agir(() => modifierTache('taches', t.id, { note: e.currentTarget.value.trim() || null }))}></textarea>
 	</div>
 
+	{#if clientId && t.entreprise_id}
+		<a class="lien-suivi" href="/clients/{clientId}?onglet={t.entreprise_id}&sous=suivi">Notes et messages</a>
+	{/if}
+
 	{#if erreur}<p class="message erreur" role="alert">{erreur}</p>{/if}
 
 	{#if !estFaite(t)}
@@ -138,6 +163,32 @@
 </aside>
 
 <style>
+	.cases {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 0.4rem;
+	}
+	.cases li {
+		display: flex;
+		gap: 0.6rem;
+		align-items: flex-start;
+	}
+	.cases input {
+		width: 1.1rem;
+		height: 1.1rem;
+		flex: none;
+		margin-top: 0.15rem;
+	}
+	.cases small {
+		color: var(--texte-doux);
+	}
+	.lien-suivi {
+		font-size: 0.9rem;
+		color: var(--petrole);
+	}
 	.panneau {
 		background: var(--carte);
 		border: 1px solid var(--bord);

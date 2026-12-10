@@ -9,6 +9,7 @@
 	import TempsClient from './TempsClient.svelte';
 	import TachesEntreprise from './TachesEntreprise.svelte';
 	import ArretPrestation from './ArretPrestation.svelte';
+	import SuiviEntreprise from './SuiviEntreprise.svelte';
 	import {
 		ref,
 		entreprisesDuClient,
@@ -46,7 +47,7 @@
 	/** @type {{ nom: string, fiche: string, infos: any }} */
 	let nouvelle = $state({ nom: '', fiche: '', infos: null });
 	let annuaire = $state(false);
-	/** @type {'informations' | 'taches'} */
+	/** @type {string} */
 	let sousOnglet = $state('informations');
 	let arret = $state(false);
 	let renommage = $state('');
@@ -55,7 +56,8 @@
 	$effect(() => {
 		const o = page.url.searchParams.get('onglet');
 		if (o) onglet = o;
-		if (page.url.searchParams.get('sous') === 'taches') sousOnglet = 'taches';
+		const sous = page.url.searchParams.get('sous');
+		if (sous) sousOnglet = sous;
 	});
 
 	// Valeurs des champs personnalisés du client et de ses entreprises
@@ -364,10 +366,13 @@
 		{@const rubriques = fiche ? rubriquesDe(fiche.id) : []}
 		<div class="sous-onglets" role="tablist" aria-label="Entreprise">
 			<button role="tab" aria-selected={sousOnglet === 'informations'} onclick={() => (sousOnglet = 'informations')}>Informations</button>
+			<button role="tab" aria-selected={sousOnglet === 'suivi'} onclick={() => (sousOnglet = 'suivi')}>Suivi</button>
 			<button role="tab" aria-selected={sousOnglet === 'taches'} onclick={() => (sousOnglet = 'taches')}>Tâches</button>
 		</div>
 		{#if sousOnglet === 'taches'}
 			{#key e.id}<TachesEntreprise entreprise={e} />{/key}
+		{:else if sousOnglet === 'suivi'}
+			{#key e.id}<SuiviEntreprise entrepriseId={e.id} />{/key}
 		{:else}
 		<div class="barre">
 			{#if renommage}
