@@ -1,6 +1,5 @@
 <script>
 	import { messageErreur } from '#lib/erreurs.js';
-	import ChampFiche from '#lib/ChampFiche.svelte';
 	import {
 		fiches,
 		nomContact,
@@ -26,6 +25,27 @@
 		fiches.contacts.filter((c) => !c.archived_at && !c.reseau && entreprisesDuContact(c.id).some((x) => ids.includes(x)))
 	);
 	const reseau = $derived(reseauDuClient(client.id));
+	let recherche = $state('');
+	const sansAccent = (/** @type {string} */ t) => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+	const lignes = $derived.by(() => {
+		const q = sansAccent(recherche.trim());
+		return [...directs.map((c) => ({ c, reseau: false })), ...reseau.map((c) => ({ c, reseau: true }))].filter(
+			(l) => !q || sansAccent([nomContact(l.c), l.c.fonction, nomOrganisme(l.c.organisme_id), l.c.email, l.c.telephone].filter(Boolean).join(' ')).includes(q)
+		);
+	});
+	/** @param {string} contactId */
+	const contexte = (contactId) => fiches.liensClients.find((x) => x.contact_id === contactId && x.client_id === client.id)?.contexte ?? '';
+	let copie = $state('');
+	/** @param {string} v */
+	async function copierTexte(v) {
+		try {
+			await navigator.clipboard.writeText(v);
+			copie = v;
+			setTimeout(() => (copie = ''), 1200);
+		} catch {
+			// presse-papiers indisponible
+		}
+	}
 	/** @param {string} contactId */
 	const nomsEntreprises = (contactId) =>
 		entreprisesDuContact(contactId)
@@ -86,13 +106,15 @@
 	}
 </script>
 
+{#snippet copier(/** @type {string} */ v, /** @type {string} */ quoi)}
+	<button type="button" class="copier" aria-label="Copier {quoi}" title={copie === v ? 'Copié' : 'Copier'} onclick={() => copierTexte(v)}>
+		{#if copie === v}✓{:else}<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M8 8h11v11H8zM5 16V5h11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" /></svg>{/if}
+	</button>
+{/snippet}
+
 {#if !fiches.disponible}
 	<p class="message erreur">Contacts : la base n'est pas encore à jour (migration 10 à passer dans Supabase).</p>
 {:else}
-	<div class="entete">
-		<button class="bouton secondaire" onclick={() => ouvrir(null)}>+ Ajouter un contact</button>
-	</div>
-
 	{#if edition}
 		<section class="carte">
 			<h2>{edition.id ? nomContact(edition) : 'Nouveau contact'}</h2>
@@ -125,44 +147,87 @@
 		</section>
 	{/if}
 
-	{#if directs.length || reseau.length}
-		<div class="defile">
-			<table>
-				<thead>
-					<tr><th scope="col">Nom</th><th scope="col">Fonction</th><th scope="col">Entreprises</th><th scope="col">Téléphone</th><th scope="col">E-mail</th></tr>
-				</thead>
-				<tbody>
-					{#each directs as c (c.id)}
-						<tr>
-							<th scope="row"><button class="nom" onclick={() => ouvrir(c)}>{nomContact(c)}</button></th>
-							<td>{c.fonction ?? ''}</td>
-							<td>{nomsEntreprises(c.id)}</td>
-							<td class="copie"><ChampFiche champ={{ id: `t-${c.id}`, nom: 'Téléphone', type: 'telephone' }} valeur={c.telephone} onsave={(v) => modifier('contacts', c.id, { telephone: v || null })} /></td>
-							<td class="copie"><ChampFiche champ={{ id: `m-${c.id}`, nom: 'E-mail', type: 'email' }} valeur={c.email} onsave={(v) => modifier('contacts', c.id, { email: v || null })} /></td>
-						</tr>
-					{/each}
-					{#each reseau as c (c.id)}
-						<tr>
-							<th scope="row"><a class="nom" href="/partenaires?contact={c.id}">{nomContact(c)}</a> <span class="reseau">Réseau</span></th>
-							<td>{[c.fonction, nomOrganisme(c.organisme_id)].filter(Boolean).join(', ')}</td>
-							<td></td>
-							<td class="copie"><ChampFiche champ={{ id: `t-${c.id}`, nom: 'Téléphone', type: 'telephone' }} valeur={c.telephone} onsave={(v) => modifier('contacts', c.id, { telephone: v || null })} /></td>
-							<td class="copie"><ChampFiche champ={{ id: `m-${c.id}`, nom: 'E-mail', type: 'email' }} valeur={c.email} onsave={(v) => modifier('contacts', c.id, { email: v || null })} /></td>
-						</tr>
-					{/each}
-				</tbody>
-			</table>
+	<section class="liste">
+		<div class="entete">
+			<label for="rech-contact" class="visuellement-cache">Rechercher un contact</label>
+			<input id="rech-contact" type="search" placeholder="Rechercher un contact" bind:value={recherche} />
+			<button class="bouton secondaire" onclick={() => ouvrir(null)}>+ Ajouter un contact</button>
 		</div>
-	{:else if !edition}
-		<p class="vide">Aucun contact.</p>
-	{/if}
+		{#if lignes.length}
+			<div class="defile">
+				<table>
+					<thead>
+						<tr><th scope="col">Nom</th><th scope="col">Rôle</th><th scope="col">Entreprise ou organisme</th><th scope="col">Téléphone</th><th scope="col">E-mail</th></tr>
+					</thead>
+					<tbody>
+						{#each lignes as l (l.c.id)}
+							{@const c = l.c}
+							<tr>
+								<th scope="row">
+									{#if l.reseau}
+										<a class="nom" href="/partenaires?contact={c.id}">{nomContact(c)}</a> <span class="reseau">Réseau</span>
+										{#if contexte(c.id)}<em class="contexte">{contexte(c.id)}</em>{/if}
+									{:else}
+										<button class="nom" onclick={() => ouvrir(c)}>{nomContact(c)}</button>
+									{/if}
+								</th>
+								<td>{c.fonction ?? ''}</td>
+								<td>{l.reseau ? nomOrganisme(c.organisme_id) : nomsEntreprises(c.id)}</td>
+								<td class="nowrap">{#if c.telephone}<a href="tel:{c.telephone}">{c.telephone}</a> {@render copier(c.telephone, 'le téléphone')}{/if}</td>
+								<td class="nowrap">{#if c.email}<a href="mailto:{c.email}">{c.email}</a> {@render copier(c.email, "l'e-mail")}{/if}</td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+			</div>
+		{:else if !edition}
+			<p class="vide">Aucun contact.</p>
+		{/if}
+	</section>
 {/if}
 
 <style>
+	.liste {
+		background: var(--carte);
+		border: 1px solid var(--bord);
+		border-radius: var(--rayon);
+		padding: 1rem 1.25rem;
+	}
 	.entete {
 		display: flex;
-		justify-content: flex-end;
-		margin-bottom: 1rem;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		gap: 0.75rem;
+		margin-bottom: 0.75rem;
+	}
+	.entete input {
+		flex: 0 1 22rem;
+		width: auto;
+		min-width: 0;
+	}
+	.nowrap {
+		white-space: nowrap;
+	}
+	td a {
+		color: inherit;
+		text-decoration: none;
+	}
+	.copier {
+		display: inline-grid;
+		place-items: center;
+		width: 1.8rem;
+		height: 1.8rem;
+		vertical-align: middle;
+		border: 0;
+		background: transparent;
+		color: var(--texte-doux);
+		cursor: pointer;
+	}
+	.contexte {
+		display: block;
+		font-size: 0.82rem;
+		font-weight: 400;
+		color: var(--texte-doux);
 	}
 	.carte {
 		background: var(--carte);
@@ -217,9 +282,6 @@
 	.defile {
 		position: relative;
 		overflow-x: auto;
-		background: var(--carte);
-		border: 1px solid var(--bord);
-		border-radius: var(--rayon);
 	}
 	table {
 		width: 100%;
@@ -248,22 +310,11 @@
 		text-align: left;
 		text-decoration: none;
 	}
-	.copie {
-		min-width: 12rem;
-	}
-	/* Dans le tableau, le libellé du champ est déjà en tête de colonne */
-	.copie :global(label) {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		overflow: hidden;
-		clip: rect(0 0 0 0);
-	}
 	.reseau {
 		padding: 0.1rem 0.5rem;
 		border-radius: 999px;
-		background: #ffe4d9;
-		color: #8a2a10;
+		background: var(--erreur-fond);
+		color: var(--erreur);
 		font-size: 0.75rem;
 		font-weight: 600;
 	}

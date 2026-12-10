@@ -13,6 +13,7 @@
 	/** @type {string | null} */
 	let ouverte = $state(null);
 	let nouveauStatut = $state('');
+	let nouvelleTache = $state(0);
 	/** @type {string | null} */
 	let renommage = $state(null);
 	let nomRenomme = $state('');
@@ -62,7 +63,10 @@
 	}
 </script>
 
-<h1>Tâches</h1>
+<div class="haut">
+	<h1>Tâches</h1>
+	{#if onglet === 'catalogue'}<button class="bouton" onclick={() => nouvelleTache++}>+ Nouvelle tâche</button>{/if}
+</div>
 
 <div class="onglets" role="tablist" aria-label="Tâches">
 	<button role="tab" aria-selected={onglet === 'agenda'} onclick={() => (onglet = 'agenda')}>Agenda</button>
@@ -98,7 +102,7 @@
 			{/if}
 		</div>
 	{:else if onglet === 'catalogue'}
-		<Catalogue />
+		<Catalogue nouveau={nouvelleTache} />
 	{:else}
 		<section class="carte etroite">
 			<ul class="liste">
@@ -133,6 +137,13 @@
 <style>
 	h1 {
 		margin: 0;
+	}
+	.haut {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		align-items: center;
+		gap: 0.75rem;
 	}
 	.onglets {
 		display: flex;

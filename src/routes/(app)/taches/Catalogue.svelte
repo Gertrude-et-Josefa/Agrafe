@@ -2,7 +2,51 @@
 	import { messageErreur } from '#lib/erreurs.js';
 	import { lireDuree, ecrireDuree } from '#lib/duree.js';
 	import { nomEntreprise, nomClient } from '#lib/referentiel.svelte.js';
-	import { taches, rythme, creerCatalogue, modifierTache } from '#lib/taches.svelte.js';
+	import { taches, rythme, creerCatalogue, modifierTache, assigner } from '#lib/taches.svelte.js';
+	import { ref as referentiel, clientsActifs } from '#lib/referentiel.svelte.js';
+	import { versChampJour } from '#lib/duree.js';
+
+	/** @type {{ nouveau?: number }} compteur : augmente quand on clique sur « + Nouvelle tâche » */
+	let { nouveau = 0 } = $props();
+	let dernierNouveau = 0;
+	$effect(() => {
+		if (nouveau > dernierNouveau) {
+			dernierNouveau = nouveau;
+			ouvrir(null);
+		}
+	});
+
+	// Assignation depuis le catalogue
+	let assignation = $state(/** @type {{ entreprise: string, premiere: string } | null} */ (null));
+	const entreprisesAssignables = $derived.by(() => {
+		const actifs = new Set(clientsActifs().map((c) => c.id));
+		const deja = new Set(edition?.id ? taches.assignations.filter((a) => a.catalogue_id === edition.id).map((a) => a.entreprise_id) : []);
+		return referentiel.entreprises
+			.filter((e) => !e.archived_at && actifs.has(e.client_id) && !deja.has(e.id))
+			.map((e) => ({ id: e.id, libelle: e.nom === nomClient(e.client_id) ? e.nom : `${nomClient(e.client_id)} · ${e.nom}` }))
+			.sort((a, b) => a.libelle.localeCompare(b.libelle, 'fr'));
+	});
+	async function assignerIci() {
+		if (!assignation?.entreprise || !edition?.id) return;
+		try {
+			await assigner(edition.id, assignation.entreprise, assignation.premiere);
+			assignation = null;
+		} catch (err) {
+			erreur = messageErreur(err);
+		}
+	}
+
+	/** Copie d'une tâche du catalogue */
+	async function dupliquer() {
+		if (!edition?.id) return;
+		const { id, created_at, updated_at, deleted_at, archived_at, espace_id, duree, ...reste } = edition;
+		try {
+			const c = await creerCatalogue({ ...reste, nom: `${edition.nom} (copie)` });
+			ouvrir(c);
+		} catch (err) {
+			erreur = messageErreur(err);
+		}
+	}
 
 	let erreur = $state('');
 	/** @type {string | null} */
@@ -89,7 +133,6 @@
 
 <div class="disposition">
 	<div class="liste-col">
-		<button class="bouton" onclick={() => ouvrir(null)}>+ Nouvelle tâche</button>
 		<ul class="liste">
 			{#each liste as c (c.id)}
 				<li>
@@ -175,18 +218,37 @@
 				<label class="case"><input type="checkbox" bind:checked={edition.justificatif_obligatoire} /> Justificatif obligatoire</label>
 				<label class="case"><input type="checkbox" bind:checked={edition.commandable} /> Commandable par le client</label>
 
-				{#if assignees.length}
+				{#if edition.id}
 					<span class="titre">Clients</span>
 					<div class="pastilles">
 						{#each assignees as a (a.id)}
 							<a class="pastille" href="/clients/{a.client_id}?onglet={a.entreprise_id}&sous=taches">{nomEntreprise(a.entreprise_id) || nomClient(a.client_id)}</a>
 						{/each}
+						{#if !assignation}
+							<button type="button" class="pastille ajout" onclick={() => (assignation = { entreprise: '', premiere: versChampJour(new Date()) })}>+ Assigner</button>
+						{/if}
 					</div>
+					{#if assignation}
+						<div class="ligne">
+							<label for="ca-ent" class="visuellement-cache">Entreprise</label>
+							<select id="ca-ent" class="auto" bind:value={assignation.entreprise}>
+								<option value="" disabled></option>
+								{#each entreprisesAssignables as e (e.id)}<option value={e.id}>{e.libelle}</option>{/each}
+							</select>
+							<label for="ca-prem" class="visuellement-cache">Première échéance</label>
+							<input id="ca-prem" class="auto" type="date" bind:value={assignation.premiere} />
+							<button type="button" class="bouton secondaire" disabled={!assignation.entreprise} onclick={assignerIci}>Assigner</button>
+							<button type="button" class="lien" onclick={() => (assignation = null)}>Annuler</button>
+						</div>
+					{/if}
 				{/if}
 
 				{#if erreur}<p class="message erreur" role="alert">{erreur}</p>{/if}
 				<div class="actions">
-					{#if edition.id}<button type="button" class="lien" onclick={archiver}>Archiver</button>{/if}
+					{#if edition.id}
+						<button type="button" class="lien" onclick={dupliquer}>Dupliquer</button>
+						<button type="button" class="lien" onclick={archiver}>Archiver</button>
+					{/if}
 					<span class="espace"></span>
 					<button type="submit" class="bouton">Enregistrer</button>
 				</div>
@@ -304,6 +366,12 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: 0.4rem;
+	}
+	.pastille.ajout {
+		font: inherit;
+		background: var(--carte);
+		border: 1px dashed var(--bord);
+		cursor: pointer;
 	}
 	.pastille {
 		padding: 0.3rem 0.75rem;

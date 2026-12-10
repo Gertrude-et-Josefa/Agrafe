@@ -1,5 +1,7 @@
 <script>
 	import { page } from '$app/state';
+	import { supabase } from '#lib/supabase.js';
+	import { hm, secondes } from '#lib/duree.js';
 	import { messageErreur } from '#lib/erreurs.js';
 	import ChampFiche from '#lib/ChampFiche.svelte';
 	import { clientsActifs, nomClient, entreprisesDuClient } from '#lib/referentiel.svelte.js';
@@ -51,6 +53,28 @@
 			)
 	);
 	const contact = $derived(fiches.contacts.find((c) => c.id === choisi) ?? null);
+
+	// Historique : notes, messages et temps qui citent le contact
+	/** @type {{ date: string, texte: string }[]} */
+	let historique = $state([]);
+	$effect(() => {
+		const c = contact;
+		historique = [];
+		if (!c) return;
+		const nom = [c.prenom, c.nom].filter(Boolean).join(' ').trim();
+		if (nom.length < 3) return;
+		const motif = `%${nom.replace(/[%_]/g, '')}%`;
+		Promise.all([
+			supabase.from('suivi').select('date_suivi, texte, type, entreprise_id').eq('espace_id', c.espace_id).is('deleted_at', null).ilike('texte', motif).limit(20),
+			supabase.from('temps').select('debut, fin, note').eq('espace_id', c.espace_id).is('deleted_at', null).ilike('note', motif).limit(20)
+		]).then(([n, t]) => {
+			if (contact?.id !== c.id) return;
+			historique = [
+				...(n.data ?? []).map((x) => ({ date: x.date_suivi, texte: `${x.type === 'message' ? 'Message' : 'Note'} : ${x.texte}` })),
+				...(t.data ?? []).map((x) => ({ date: x.debut.slice(0, 10), texte: `Temps : ${x.note}${x.fin ? `, ${hm(secondes(x.debut, x.fin) / 60)}` : ''}` }))
+			].sort((a, b) => b.date.localeCompare(a.date));
+		});
+	});
 	const organismes = $derived(
 		fiches.organismes.filter((o) => !o.archived_at && `${o.nom} ${o.type ?? ''}`.toLowerCase().includes(recherche.trim().toLowerCase()))
 	);
@@ -294,6 +318,15 @@
 
 					<ChampFiche champ={{ id: 'note', nom: 'Note', type: 'texte_long' }} valeur={contact.note} onsave={(v) => maj('note', v)} />
 
+					{#if historique.length}
+						<h3 class="historique-titre">Historique</h3>
+						<ul class="historique">
+							{#each historique as h, i (i)}
+								<li><span>{new Date(`${h.date}T00:00:00`).toLocaleDateString('fr-FR')}</span><span>{h.texte}</span></li>
+							{/each}
+						</ul>
+					{/if}
+
 					<div class="actions">
 						<button class="lien danger" onclick={retirer}>Supprimer</button>
 					</div>
@@ -353,6 +386,27 @@
 {/if}
 
 <style>
+	.historique-titre {
+		margin: 1rem 0 0.3rem;
+		font-size: 1rem;
+	}
+	.historique {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+	}
+	.historique li {
+		display: flex;
+		gap: 1rem;
+		padding: 0.55rem 0;
+		border-bottom: 1px solid var(--bord);
+	}
+	.historique li span:first-child {
+		flex: none;
+		width: 6rem;
+		color: var(--texte-doux);
+		font-size: 0.85rem;
+	}
 	.entete {
 		display: flex;
 		justify-content: space-between;

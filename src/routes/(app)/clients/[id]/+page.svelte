@@ -52,6 +52,8 @@
 	/** @type {string} */
 	let sousOnglet = $state('informations');
 	let arret = $state(false);
+	// Sur téléphone, seules les premières informations sont dépliées
+	const petitEcran = typeof window !== 'undefined' && window.matchMedia('(max-width: 700px)').matches;
 	let renommage = $state('');
 
 	// Ouverture directe d'un onglet (?onglet=…)
@@ -412,9 +414,9 @@
 			<p class="message erreur">Fiches : la base n'est pas encore à jour (migration 10 à passer dans Supabase).</p>
 		{:else}
 			<div class="grille">
-				{#each rubriques as r (r.id)}
-					<section class="carte">
-						<h2>{r.nom}</h2>
+				{#each rubriques as r, i (r.id)}
+					<details class="carte rubrique" open={!petitEcran || i === 0}>
+						<summary><h2>{r.nom}</h2></summary>
 						<div class="deux">
 							{#each champsDe(r.id) as c (c.id)}
 								<div class:large={c.type === 'texte_long' || c.type === 'adresse' || c.type === 'choix_multiples'}>
@@ -434,7 +436,7 @@
 								</div>
 							</div>
 						{/if}
-					</section>
+					</details>
 				{/each}
 			</div>
 		{/if}
@@ -457,6 +459,24 @@
 {/if}
 
 <style>
+	.rubrique > summary {
+		list-style: none;
+		cursor: pointer;
+	}
+	.rubrique > summary::-webkit-details-marker {
+		display: none;
+	}
+	.rubrique > summary h2 {
+		display: inline;
+	}
+	@media (max-width: 700px) {
+		.rubrique > summary::before {
+			content: '▸ ';
+		}
+		.rubrique[open] > summary::before {
+			content: '▾ ';
+		}
+	}
 	.entete {
 		display: flex;
 		flex-wrap: wrap;
