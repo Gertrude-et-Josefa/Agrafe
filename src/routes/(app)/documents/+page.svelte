@@ -7,6 +7,12 @@
 	import { versHTML, basculerCase } from '#lib/markdown.js';
 	import ImportNotion from './ImportNotion.svelte';
 	import CahiersCharges from './CahiersCharges.svelte';
+	import ReferentielVue from './ReferentielVue.svelte';
+	let admin = $state(false);
+	let vueReferentiel = $state(false);
+	$effect(() => {
+		supabase.rpc('est_administrateur').then(({ data }) => (admin = !!data));
+	});
 
 	let onglet = $state(/** @type {'documents' | 'cdc'} */ ('documents'));
 	let erreur = $state('');
@@ -177,7 +183,7 @@
 {/snippet}
 
 <div class="haut">
-	<h1>Documents</h1>
+	<h1>Référentiel</h1>
 	<div class="actions">
 		{#if onglet === 'documents'}<button class="bouton secondaire" onclick={() => (importer = true)}>Importer depuis Notion</button>{/if}
 		<button class="bouton" onclick={nouveau}>{onglet === 'cdc' ? '+ Cahier des charges' : '+ Nouveau document'}</button>
@@ -200,9 +206,12 @@
 {:else if pret}
 	<div class="disposition">
 		<nav class="dossiers" aria-label="Dossiers">
-			<button class:actif={!dossier} onclick={() => (dossier = null)}>Tous</button>
+			{#if admin}
+				<button class:actif={vueReferentiel} onclick={() => (vueReferentiel = true)}>Référentiel viticole</button>
+			{/if}
+			<button class:actif={!dossier && !vueReferentiel} onclick={() => ((dossier = null), (vueReferentiel = false))}>Tous</button>
 			{#each dossiers as d (d.id)}
-				<button class:actif={dossier === d.id} onclick={() => (dossier = d.id)}>{d.nom}</button>
+				<button class:actif={dossier === d.id && !vueReferentiel} onclick={() => ((dossier = d.id), (vueReferentiel = false))}>{d.nom}</button>
 			{/each}
 			{#if ajoutDossier}
 				<form onsubmit={(e) => (e.preventDefault(), creerDossier())}>
@@ -214,6 +223,9 @@
 			{/if}
 		</nav>
 
+		{#if vueReferentiel}
+			<ReferentielVue />
+		{:else}
 		<section class="carte liste">
 			<label for="rech-doc" class="visuellement-cache">Rechercher</label>
 			<input id="rech-doc" type="search" placeholder="Rechercher" bind:value={recherche} />
@@ -275,6 +287,7 @@
 				<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 				<div class="contenu-md" onclick={clicContenu}>{@html html}</div>
 			</article>
+		{/if}
 		{/if}
 	</div>
 {/if}

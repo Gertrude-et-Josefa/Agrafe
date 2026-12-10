@@ -14,7 +14,12 @@
 	let edition = $state(null);
 
 	const appellations = $derived(ongletParOrigine('appellations'));
-	const dae = $derived(ongletParOrigine('codes_dae'));
+	const cepagesOnglet = $derived(ongletParOrigine('cepages'));
+	const CONTENANTS = [
+		['Moins de 2 L', 'nc8_moins_2l'],
+		['2 à 10 L', 'nc8_2_10l'],
+		['Plus de 10 L', 'nc8_plus_10l']
+	];
 
 	$effect(() => {
 		const id = entreprise.id;
@@ -31,33 +36,39 @@
 	});
 	$effect(() => {
 		if (appellations) chargerLignes(appellations.id).catch(() => {});
-		if (dae) chargerLignes(dae.id).catch(() => {});
+		if (cepagesOnglet) chargerLignes(cepagesOnglet.id).catch(() => {});
 	});
 
-	/** @param {string} cle */
-	const optionsDae = (cle) => (dae ? (colonneCle(dae.id, cle)?.options ?? []) : []);
+	/** Valeur d'une colonne (par son rôle) sur une ligne de la base Appellations @param {string | null} ligneId @param {string} cle */
+	function valeur(ligneId, cle) {
+		if (!appellations || !ligneId) return '';
+		const col = colonneCle(appellations.id, cle);
+		const l = (base.lignes[appellations.id] ?? []).find((x) => x.id === ligneId);
+		return col && l ? String(l.valeurs[col.id] ?? '') : '';
+	}
 	const listeAppellations = $derived(
-		appellations ? (base.lignes[appellations.id] ?? []).map((l) => ({ id: l.id, nom: nomLigne(l.id) })).sort((a, b) => a.nom.localeCompare(b.nom, 'fr')) : []
+		appellations
+			? (base.lignes[appellations.id] ?? [])
+					.map((l) => ({ id: l.id, libelle: nomLigne(l.id), detail: [valeur(l.id, 'siqo'), valeur(l.id, 'code_inao')].filter(Boolean).join(' · ') }))
+					.sort((a, b) => a.libelle.localeCompare(b.libelle, 'fr'))
+			: []
+	);
+	const listeCepages = $derived(
+		cepagesOnglet ? (base.lignes[cepagesOnglet.id] ?? []).map((l) => ({ id: l.id, nom: nomLigne(l.id) })).sort((a, b) => a.nom.localeCompare(b.nom, 'fr')) : []
 	);
 
-	/** Codes repris de l'onglet Codes DAE (même appellation, couleur, contenant et, s'il est indiqué, type) @param {any} c */
+	/** Codes de la cuvée, repris de sa ligne d'appellation @param {any} c */
 	function codes(c) {
-		if (!dae || !c.appellation_id) return { douane: '', interpro: '' };
-		const col = (/** @type {string} */ k) => colonneCle(dae.id, k);
-		const [ap, co, ct, ty, cd, ci] = ['appellation', 'couleur', 'contenant', 'type', 'code_douane', 'code_interpro'].map(col);
-		const egal = (/** @type {any} */ a, /** @type {any} */ b) => String(a ?? '').trim().toLowerCase() === String(b ?? '').trim().toLowerCase();
-		const l = (base.lignes[dae.id] ?? []).find(
-			(x) =>
-				ap && x.valeurs[ap.id] === c.appellation_id &&
-				(!co || !c.couleur || egal(x.valeurs[co.id], c.couleur)) &&
-				(!ct || !c.contenant || egal(x.valeurs[ct.id], c.contenant)) &&
-				(!ty || !c.type || !x.valeurs[ty.id] || egal(x.valeurs[ty.id], c.type))
-		);
-		return { douane: l && cd ? String(l.valeurs[cd.id] ?? '') : '', interpro: l && ci ? String(l.valeurs[ci.id] ?? '') : '' };
+		const nc8 = CONTENANTS.find(([nom]) => nom === c.contenant)?.[1];
+		return {
+			nc8: nc8 ? valeur(c.appellation_id, nc8) : '',
+			interpro: valeur(c.appellation_id, 'code_interpro'),
+			drm: valeur(c.appellation_id, 'code_drm')
+		};
 	}
 
 	function nouvelle() {
-		edition = { nom: '', millesime: '', tav: '', appellation_id: '', couleur: '', type: '', contenant: '', format: '', bio: false };
+		edition = { nom: '', millesime: '', tav: '', appellation_id: '', contenant: '', format: '', bio: false, cepages: [] };
 	}
 
 	async function enregistrer() {
@@ -68,9 +79,10 @@
 			millesime: e.millesime?.trim() || null,
 			tav: e.tav === '' || e.tav === null ? null : Number(String(e.tav).replace(',', '.').replace('%', '')),
 			appellation_id: e.appellation_id || null,
-			couleur: e.couleur || null,
-			type: e.type || null,
+			couleur: valeur(e.appellation_id, 'couleur') || null,
+			type: valeur(e.appellation_id, 'type') || null,
 			contenant: e.contenant || null,
+			cepages: e.cepages ?? [],
 			format: e.format?.trim() || null,
 			bio: !!e.bio
 		};
@@ -124,25 +136,33 @@
 				<div><label for="cu-tav">TAV</label><input id="cu-tav" inputmode="decimal" bind:value={edition.tav} /></div>
 				<div>
 					<label for="cu-app">Appellation</label>
-					<ChoixCreation id="cu-app" bind:value={edition.appellation_id} vide="Aucune" options={listeAppellations.map((a) => ({ id: a.id, libelle: a.nom }))} />
-				</div>
-				<div>
-					<label for="cu-coul">Couleur</label>
-					<input id="cu-coul" list="cu-couleurs" bind:value={edition.couleur} />
-					<datalist id="cu-couleurs">{#each optionsDae('couleur') as o (o)}<option value={o}></option>{/each}</datalist>
-				</div>
-				<div>
-					<label for="cu-type">Type</label>
-					<input id="cu-type" list="cu-types" bind:value={edition.type} />
-					<datalist id="cu-types">{#each optionsDae('type') as o (o)}<option value={o}></option>{/each}</datalist>
+					<ChoixCreation id="cu-app" bind:value={edition.appellation_id} vide="Aucune" options={listeAppellations} />
 				</div>
 				<div>
 					<label for="cu-cont">Contenant</label>
-					<input id="cu-cont" list="cu-contenants" bind:value={edition.contenant} />
-					<datalist id="cu-contenants">{#each optionsDae('contenant') as o (o)}<option value={o}></option>{/each}</datalist>
+					<select id="cu-cont" bind:value={edition.contenant}>
+						<option value=""></option>
+						{#each CONTENANTS as [nom] (nom)}<option value={nom}>{nom}</option>{/each}
+					</select>
 				</div>
 				<div><label for="cu-format">Format</label><input id="cu-format" bind:value={edition.format} /></div>
 			</div>
+			{#if listeCepages.length}
+				<span class="titre-champ">Cépages</span>
+				<div class="cepages">
+					{#each listeCepages as cp (cp.id)}
+						<label class="pastille-choix" class:choisi={edition.cepages?.includes(cp.id)}>
+							<input
+								type="checkbox"
+								class="visuellement-cache"
+								checked={edition.cepages?.includes(cp.id)}
+								onchange={(ev) => (edition.cepages = ev.currentTarget.checked ? [...(edition.cepages ?? []), cp.id] : edition.cepages.filter((/** @type {string} */ x) => x !== cp.id))}
+							/>
+							{cp.nom}
+						</label>
+					{/each}
+				</div>
+			{/if}
 			<label class="case"><input type="checkbox" bind:checked={edition.bio} /> Bio</label>
 			<div class="actions">
 				{#if edition.id}<button type="button" class="lien danger" onclick={supprimer}>Supprimer</button>{/if}
@@ -159,8 +179,8 @@
 		<table>
 			<thead>
 				<tr>
-					<th scope="col">Cuvée</th><th scope="col">Millésime</th><th scope="col">TAV</th><th scope="col">Appellation</th><th scope="col">Couleur</th><th scope="col">Contenant</th>
-					<th scope="col">Code douane</th><th scope="col">Code interpro</th><th scope="col"><span class="visuellement-cache">Actions</span></th>
+					<th scope="col">Cuvée</th><th scope="col">Millésime</th><th scope="col">TAV</th><th scope="col">Appellation</th><th scope="col">Contenant</th><th scope="col">Cépages</th>
+					<th scope="col">NC8</th><th scope="col">Code interpro</th><th scope="col">Code DRM</th><th scope="col"><span class="visuellement-cache">Actions</span></th>
 				</tr>
 			</thead>
 			<tbody>
@@ -171,18 +191,19 @@
 						<td>{c.millesime ?? ''}</td>
 						<td class="nowrap">{tav(c.tav)}</td>
 						<td>{nomLigne(c.appellation_id)}</td>
-						<td>{c.couleur ?? ''}</td>
 						<td class="nowrap">{[c.contenant, c.format].filter(Boolean).join(' · ')}</td>
-						<td>{#if k.douane}<span class="code">{k.douane}</span>{:else}<span class="manquant">Manquant</span>{/if}</td>
+						<td>{(c.cepages ?? []).map((/** @type {string} */ id) => nomLigne(id)).filter(Boolean).join(', ')}</td>
+						<td>{#if k.nc8}<span class="code">{k.nc8}</span>{:else}<span class="manquant">Manquant</span>{/if}</td>
 						<td>{#if k.interpro}<span class="code">{k.interpro}</span>{:else}<span class="manquant">Manquant</span>{/if}</td>
+						<td>{#if k.drm}<span class="code">{k.drm}</span>{:else}<span class="manquant">Manquant</span>{/if}</td>
 						<td class="droite">
-							<button class="icone" aria-label="Modifier {c.nom}" title="Modifier" onclick={() => (edition = { ...c, tav: c.tav ?? '', appellation_id: c.appellation_id ?? '' })}>
+							<button class="icone" aria-label="Modifier {c.nom}" title="Modifier" onclick={() => (edition = { ...c, tav: c.tav ?? '', appellation_id: c.appellation_id ?? '', cepages: [...(c.cepages ?? [])] })}>
 								<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 19h4L19.5 8.5a2.1 2.1 0 0 0-3-3L6 16v3zM14.5 7.5l3 3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>
 							</button>
 						</td>
 					</tr>
 				{:else}
-					<tr><td colspan="9" class="doux">Aucune cuvée.</td></tr>
+					<tr><td colspan="10" class="doux">Aucune cuvée.</td></tr>
 				{/each}
 			</tbody>
 		</table>
@@ -209,6 +230,30 @@
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
 		gap: 0 1rem;
+	}
+	.titre-champ {
+		display: block;
+		font-weight: 600;
+		margin: 0.75rem 0 0.35rem;
+	}
+	.cepages {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.35rem;
+	}
+	.pastille-choix {
+		margin: 0;
+		padding: 0.3rem 0.75rem;
+		border: 1px solid var(--bord);
+		border-radius: 999px;
+		background: var(--carte);
+		font-weight: 400;
+		cursor: pointer;
+	}
+	.pastille-choix.choisi {
+		border-color: var(--citron);
+		background: var(--accent-clair);
+		font-weight: 600;
 	}
 	.case {
 		display: flex;

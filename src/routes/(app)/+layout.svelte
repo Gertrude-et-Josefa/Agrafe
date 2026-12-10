@@ -33,7 +33,7 @@
 		{ href: '/temps', libelle: 'Gestion des temps' },
 		{ href: '/clients', libelle: 'Clients' },
 		{ href: '/partenaires', libelle: 'Partenaires' },
-		{ href: '/documents', libelle: 'Documents' },
+		{ href: '/documents', libelle: 'Référentiel' },
 		...(actif?.pack === 'viticole' ? [{ href: '/base', libelle: 'Base de données' }] : []),
 		{ href: '/personnalisation', libelle: 'Personnalisation' },
 		{ href: '/prestataire', libelle: 'Espace prestataire' },

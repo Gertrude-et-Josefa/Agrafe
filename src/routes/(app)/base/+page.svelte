@@ -16,6 +16,8 @@
 		completerOptions
 	} from '#lib/base.svelte.js';
 	import ImportCSV from './ImportCSV.svelte';
+	import AjoutAppellation from './AjoutAppellation.svelte';
+	let ajoutAppellation = $state(false);
 
 	let erreur = $state('');
 	/** @type {string | null} */
@@ -64,10 +66,10 @@
 			return true;
 		});
 	});
-	const colonnesFiltre = $derived(colonnes.filter((c) => c.type === 'liste' || c.type === 'lien'));
+	const colonnesFiltre = $derived(colonnes.filter((c) => c.type === 'liste' || c.type === 'lien' || c.cle === 'appellation'));
 	/** @param {any} c */
 	const choixFiltre = (c) => {
-		if (c.type === 'liste') return [...new Set([...c.options, ...lignes.map((l) => l.valeurs[c.id]).filter(Boolean)])].map((v) => ({ v: String(v), t: String(v) }));
+		if (c.type !== 'lien') return [...new Set([...(c.options ?? []), ...lignes.map((l) => l.valeurs[c.id]).filter(Boolean)])].sort((a, b) => String(a).localeCompare(String(b), 'fr')).map((v) => ({ v: String(v), t: String(v) }));
 		const ids = [...new Set(lignes.map((l) => l.valeurs[c.id]).filter(Boolean))];
 		return ids.map((id) => ({ v: String(id), t: nomLigne(id) })).sort((a, b) => a.t.localeCompare(b.t, 'fr'));
 	};
@@ -155,7 +157,11 @@
 	{#if onglet}
 		<div class="actions">
 			<button class="bouton secondaire" onclick={() => (importer = true)}>Importer un CSV</button>
-			<button class="bouton" onclick={() => editer(null)}>+ Ligne</button>
+			{#if onglet.origine === 'appellations'}
+				<button class="bouton" onclick={() => (ajoutAppellation = true)}>+ Appellation</button>
+			{:else}
+				<button class="bouton" onclick={() => editer(null)}>+ Ligne</button>
+			{/if}
 		</div>
 	{/if}
 </div>
@@ -326,6 +332,10 @@
 			<button class="lien plus-lignes" onclick={() => (limite += 500)}>Afficher plus ({filtrees.length - limite})</button>
 		{/if}
 	</section>
+{/if}
+
+{#if ajoutAppellation && onglet}
+	<AjoutAppellation ongletId={onglet.id} onfermer={() => (ajoutAppellation = false)} />
 {/if}
 
 {#if importer && onglet}
