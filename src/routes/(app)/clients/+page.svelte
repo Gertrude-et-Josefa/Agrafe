@@ -1,4 +1,5 @@
 <script>
+	import { taches, estFaite, enRetard } from '#lib/taches.svelte.js';
 	import { supabase } from '#lib/supabase.js';
 	import { espaces } from '#lib/espace.svelte.js';
 	import { ref, chargerReferentiel, projetsDuClient, creerProjet, clientsActifs, archiver, supprimer, entreprisesDuClient, creerEntreprise } from '#lib/referentiel.svelte.js';
@@ -24,6 +25,33 @@
 			`${c.nom} ${nomsEntreprises(c.id)}`.toLowerCase().includes(recherche.trim().toLowerCase())
 		)
 	);
+
+	// Regroupement alphabétique
+	const groupes = $derived.by(() => {
+		/** @type {Map<string, any[]>} */
+		const m = new Map();
+		for (const c of [...liste].sort((a, b) => a.nom.localeCompare(b.nom, 'fr'))) {
+			const l = (c.nom.normalize('NFD').replace(/\p{Diacritic}/gu, '').trim()[0] ?? '#').toUpperCase();
+			const lettre = /[A-Z]/.test(l) ? l : '#';
+			if (!m.has(lettre)) m.set(lettre, []);
+			m.get(lettre)?.push(c);
+		}
+		return [...m].map(([lettre, clients]) => ({ lettre, clients }));
+	});
+	const initiales = (/** @type {string} */ nom) =>
+		nom
+			.split(/[\s-]+/)
+			.filter((m) => /\p{L}/u.test(m[0] ?? ''))
+			.slice(0, 2)
+			.map((m) => m[0])
+			.join('')
+			.toUpperCase();
+	/** Tâches ouvertes et en retard du client @param {string} clientId */
+	function stats(clientId) {
+		const ents = new Set(entreprisesDuClient(clientId).map((e) => e.id));
+		const siennes = taches.liste.filter((t) => !estFaite(t) && (t.client_id === clientId || ents.has(t.entreprise_id)));
+		return { ouvertes: siennes.filter((t) => !enRetard(t)).length, retard: siennes.filter((t) => enRetard(t)).length };
+	}
 
 	/** @param {string} clientId */
 	const nomsEntreprises = (clientId) => entreprisesDuClient(clientId).map((e) => e.nom).join(', ');
@@ -186,7 +214,7 @@
 	<button class="bouton" onclick={() => ouvrir(null)}>+ Nouveau client</button>
 </div>
 
-{#if clientsActifs().length > 5}
+{#if clientsActifs().length > 0}
 	<label for="recherche" class="visuellement-cache">Rechercher un client</label>
 	<input id="recherche" type="search" bind:value={recherche} placeholder="Rechercher un client" />
 {/if}
@@ -194,24 +222,35 @@
 {#if liste.length === 0 && !recherche}
 	<p class="vide">Aucun client.</p>
 {:else}
-	<ul class="liste">
-		{#each liste as c (c.id)}
-			<li>
-				<button onclick={() => ouvrir(c)}>
-					<strong>{c.nom}</strong>
-					{#if nomsEntreprises(c.id)}
-						<span class="entreprises">
-							{#each entreprisesDuClient(c.id) as e, i (e.id)}{i ? ', ' : ''}{e.nom}{#if c.entreprise_defaut_id === e.id && entreprisesDuClient(c.id).length > 1}<span class="etoile" title="Par défaut"> ★</span>{/if}{/each}
-						</span>
+	{#each groupes as g (g.lettre)}
+		<h2 class="lettre">{g.lettre}</h2>
+		<ul class="cartes">
+			{#each g.clients as c (c.id)}
+				{@const st = stats(c.id)}
+				<li class="carte-client">
+					<a class="tete-client" href="/clients/{c.id}">
+						<span class="avatar" aria-hidden="true">{initiales(c.nom)}</span>
+						<span class="nom-client">{c.nom}</span>
+					</a>
+					{#if entreprisesDuClient(c.id).length}
+						<div class="pastilles">
+							{#each entreprisesDuClient(c.id) as e (e.id)}
+								<a class="pastille-ent" class:principale={c.entreprise_defaut_id === e.id && entreprisesDuClient(c.id).length > 1} href="/clients/{c.id}?onglet={e.id}" title={c.entreprise_defaut_id === e.id ? 'Entreprise par défaut' : undefined}>
+									{e.nom}
+								</a>
+							{/each}
+						</div>
 					{/if}
-					<span class="droite">
-						{projetsDuClient(c.id).length} projet{projetsDuClient(c.id).length > 1 ? 's' : ''}
-						{#if c.distance_ar_km}· {c.distance_ar_km} km A/R{/if}
-					</span>
-				</button>
-			</li>
-		{/each}
-	</ul>
+					{#if st.ouvertes || st.retard}
+						<div class="indices">
+							{#if st.ouvertes}<span>{st.ouvertes} {st.ouvertes > 1 ? 'tâches' : 'tâche'} à venir</span>{/if}
+							{#if st.retard}<span class="retard">{st.retard} en retard</span>{/if}
+						</div>
+					{/if}
+				</li>
+			{/each}
+		</ul>
+	{/each}
 {/if}
 
 {#if archives.length}
@@ -476,6 +515,98 @@
 	}
 	h1 {
 		margin: 0;
+	}
+	.lettre {
+		margin: 1.25rem 0 0.5rem;
+		font-size: 0.85rem;
+		font-weight: 700;
+		color: var(--texte-doux);
+		letter-spacing: 0.05em;
+	}
+	.cartes {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+		gap: 0.75rem;
+		align-items: start;
+	}
+	.carte-client {
+		display: flex;
+		flex-direction: column;
+		gap: 0.6rem;
+		padding: 0.9rem 1rem;
+		background: var(--carte);
+		border: 1px solid var(--bord);
+		border-radius: var(--rayon);
+		transition: border-color 0.15s;
+	}
+	.carte-client:hover {
+		border-color: var(--citron);
+	}
+	.tete-client {
+		display: flex;
+		align-items: center;
+		gap: 0.75rem;
+		color: var(--petrole);
+		text-decoration: none;
+		min-width: 0;
+	}
+	.avatar {
+		flex: none;
+		width: 2.6rem;
+		height: 2.6rem;
+		border-radius: 50%;
+		display: grid;
+		place-items: center;
+		font-weight: 700;
+		font-size: 0.9rem;
+		background: var(--accent-clair);
+		color: var(--petrole);
+	}
+	.nom-client {
+		font-family: var(--police-titre);
+		font-weight: 700;
+		font-size: 1.1rem;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.pastilles {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.35rem;
+	}
+	.pastille-ent {
+		padding: 0.25rem 0.7rem;
+		border-radius: 999px;
+		background: var(--gris-bleute);
+		color: var(--petrole);
+		font-size: 0.85rem;
+		text-decoration: none;
+		max-width: 100%;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.pastille-ent:hover {
+		background: var(--accent-clair);
+	}
+	.pastille-ent.principale {
+		font-weight: 600;
+		box-shadow: inset 0 0 0 1px var(--citron);
+	}
+	.indices {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+		font-size: 0.82rem;
+		color: var(--texte-doux);
+	}
+	.indices .retard {
+		color: var(--erreur);
+		font-weight: 600;
 	}
 	.liste {
 		list-style: none;
