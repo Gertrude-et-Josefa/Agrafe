@@ -13,6 +13,7 @@
 	import { hms } from '#lib/duree.js';
 	import LigneGlissable from '#lib/LigneGlissable.svelte';
 	import LigneChose from '#lib/LigneChose.svelte';
+	import PanneauChose from '#lib/PanneauChose.svelte';
 	import RechercheGlobale from './RechercheGlobale.svelte';
 	import { suivi, auteur, modifierSuivi } from '#lib/suivi.svelte.js';
 
@@ -22,6 +23,9 @@
 	/** @type {string | null} */
 	let ouverte = $state(null);
 	const tache = $derived(taches.liste.find((t) => t.id === ouverte) ?? null);
+	/** @type {string | null} */
+	let choseOuverte = $state(null);
+	const chose = $derived(taches.choses.find((c) => c.id === choseOuverte) ?? null);
 
 	// Entreprises proposées : celles des clients actifs
 	const entreprises = $derived.by(() => {
@@ -272,7 +276,7 @@
 				{/if}
 				<ul class="liste">
 					{#each choses as c (c.id)}
-						<LigneChose {c} placeReveil={chosesDuJour} onerreur={(m) => (erreur = m)} />
+						<LigneChose {c} placeReveil={chosesDuJour} onouvrir={(x) => ((choseOuverte = x.id), (ouverte = null))} onerreur={(m) => (erreur = m)} />
 					{:else}
 						<li class="vide">Rien à faire.</li>
 					{/each}
@@ -313,6 +317,8 @@
 		</div>
 		{#if tache}
 			<div class="cote"><PanneauTache t={tache} onfermer={() => (ouverte = null)} /></div>
+		{:else if chose}
+			<div class="cote"><PanneauChose c={chose} onfermer={() => (choseOuverte = null)} /></div>
 		{/if}
 	</div>
 {/if}

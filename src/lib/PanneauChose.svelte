@@ -1,0 +1,266 @@
+<script>
+	import { supabase } from '#lib/supabase.js';
+	import { messageErreur } from '#lib/erreurs.js';
+	import { nomEntreprise, nomClient } from '#lib/referentiel.svelte.js';
+	import { modifierTache, ouvrirFichier } from '#lib/taches.svelte.js';
+
+	/**
+	 * Détail d'une chose à faire : titre, échéance, note et fichiers.
+	 * @type {{ c: any, onfermer: () => void }}
+	 */
+	let { c, onfermer } = $props();
+
+	let erreur = $state('');
+	let envoi = $state(false);
+	/** @type {any[]} */
+	let fichiers = $state([]);
+	/** @type {string | null} */
+	let renomme = $state(null);
+	let nomFichier = $state('');
+	/** @type {HTMLElement | undefined} */
+	let zone = $state();
+	// Sur téléphone, le panneau s'affiche en haut : on le montre
+	$effect(() => {
+		void c.id;
+		if (zone && window.innerWidth < 800) zone.scrollIntoView({ behavior: 'smooth', block: 'start' });
+	});
+
+	$effect(() => {
+		const id = c.id;
+		supabase
+			.from('fichiers')
+			.select('*')
+			.eq('chose_id', id)
+			.is('deleted_at', null)
+			.order('created_at')
+			.then(({ data }) => (fichiers = data ?? []));
+	});
+
+	/** @param {() => Promise<any>} action */
+	async function agir(action) {
+		erreur = '';
+		try {
+			await action();
+		} catch (e) {
+			erreur = messageErreur(e);
+		}
+	}
+
+	/** @param {Record<string, any>} valeurs */
+	const maj = (valeurs) =>
+		agir(async () => {
+			await modifierTache('choses_a_faire', c.id, valeurs);
+			Object.assign(c, valeurs);
+		});
+
+	/** @param {Event} e */
+	function deposer(e) {
+		const input = /** @type {HTMLInputElement} */ (e.currentTarget);
+		const liste = [...(input.files ?? [])];
+		if (!liste.length) return;
+		envoi = true;
+		agir(async () => {
+			for (const f of liste) {
+				const chemin = `${c.espace_id}/${crypto.randomUUID()}/${f.name.replace(/[^\w.\-]+/g, '_')}`;
+				const { error } = await supabase.storage.from('fichiers').upload(chemin, f, { contentType: f.type || undefined });
+				if (error) throw error;
+				const { data, error: e2 } = await supabase
+					.from('fichiers')
+					.insert({ espace_id: c.espace_id, chemin, nom: f.name, taille: f.size, type: f.type || null, chose_id: c.id })
+					.select()
+					.single();
+				if (e2) throw e2;
+				fichiers = [...fichiers, data];
+			}
+			input.value = '';
+		}).finally(() => (envoi = false));
+	}
+
+	/** @param {any} f */
+	function renommer(f) {
+		const nom = nomFichier.trim();
+		if (!nom) return;
+		agir(async () => {
+			const { error } = await supabase.from('fichiers').update({ nom }).eq('id', f.id);
+			if (error) throw error;
+			f.nom = nom;
+			renomme = null;
+		});
+	}
+
+	const lieA = $derived(c.entreprise_id ? nomEntreprise(c.entreprise_id) : c.client_id ? nomClient(c.client_id) : '');
+</script>
+
+{#snippet crayon()}
+	<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5 19h4L19.5 8.5a2.1 2.1 0 0 0-3-3L6 16v3zM14.5 7.5l3 3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>
+{/snippet}
+
+<section class="panneau" aria-labelledby="titre-chose" bind:this={zone}>
+	<div class="tete">
+		<label for="titre-chose" class="visuellement-cache">Chose à faire</label>
+		<input id="titre-chose" class="titre-champ" value={c.titre} onchange={(e) => e.currentTarget.value.trim() && maj({ titre: e.currentTarget.value.trim() })} />
+		<button class="fermer" aria-label="Fermer" onclick={onfermer}>×</button>
+	</div>
+	{#if lieA}<p class="sous">{lieA}</p>{/if}
+
+	<div class="bloc">
+		<label for="ech-chose" class="titre">Échéance</label>
+		<input id="ech-chose" type="date" value={c.echeance ?? ''} onchange={(e) => maj({ echeance: e.currentTarget.value || null })} />
+	</div>
+
+	<div class="bloc">
+		<label for="note-chose" class="titre">Note</label>
+		<textarea id="note-chose" rows="4" value={c.note ?? ''} onchange={(e) => maj({ note: e.currentTarget.value.trim() || null })}></textarea>
+	</div>
+
+	<div class="bloc">
+		<span class="titre">Fichiers</span>
+		{#each fichiers as f (f.id)}
+			{#if renomme === f.id}
+				<form class="renommer" onsubmit={(e) => (e.preventDefault(), renommer(f))}>
+					<label for="nom-{f.id}" class="visuellement-cache">Nom du fichier</label>
+					<input id="nom-{f.id}" bind:value={nomFichier} />
+					<button class="bouton petit" type="submit">OK</button>
+					<button class="lien" type="button" onclick={() => (renomme = null)}>Annuler</button>
+				</form>
+			{:else}
+				<span class="ligne-fichier">
+					<button type="button" class="fichier" title={f.nom} onclick={() => agir(() => ouvrirFichier(f))}>{f.nom}</button>
+					<button type="button" class="icone" aria-label="Renommer {f.nom}" title="Renommer" onclick={() => ((renomme = f.id), (nomFichier = f.nom))}>{@render crayon()}</button>
+				</span>
+			{/if}
+		{/each}
+		<label class="deposer">
+			<input type="file" multiple onchange={deposer} disabled={envoi} />
+			{envoi ? 'Envoi…' : 'Déposer un fichier'}
+		</label>
+	</div>
+
+	{#if erreur}<p class="message erreur" role="alert">{erreur}</p>{/if}
+
+	{#if !c.fait_le}
+		<button class="bouton" onclick={() => maj({ fait_le: new Date().toISOString() }).then(onfermer)}>✓ Marquer comme faite</button>
+	{/if}
+</section>
+
+<style>
+	.panneau {
+		background: var(--carte);
+		border: 1px solid var(--bord);
+		border-radius: var(--rayon);
+		padding: 1.1rem 1.25rem;
+		display: flex;
+		flex-direction: column;
+		gap: 0.9rem;
+	}
+	.tete {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+	}
+	.titre-champ {
+		flex: 1;
+		min-width: 0;
+		font-family: var(--police-titre);
+		font-weight: 700;
+		font-size: 1.2rem;
+		color: var(--petrole);
+		border-color: transparent;
+		background: transparent;
+		padding-left: 0.25rem;
+	}
+	.titre-champ:hover,
+	.titre-champ:focus {
+		border-color: var(--bord);
+	}
+	.fermer {
+		flex: none;
+		font-size: 1.5rem;
+		line-height: 1;
+		background: none;
+		border: 0;
+		color: var(--petrole);
+		cursor: pointer;
+	}
+	.sous {
+		margin: -0.6rem 0 0 0.25rem;
+		color: var(--texte-doux);
+		font-size: 0.9rem;
+	}
+	.bloc {
+		display: flex;
+		flex-direction: column;
+		gap: 0.45rem;
+		align-items: flex-start;
+	}
+	.bloc textarea,
+	.bloc input[type='date'] {
+		width: 100%;
+		box-sizing: border-box;
+	}
+	.titre {
+		font-weight: 600;
+		font-size: 0.9rem;
+		margin: 0;
+	}
+	.ligne-fichier {
+		display: flex;
+		align-items: center;
+		gap: 0.3rem;
+		max-width: 100%;
+		min-width: 0;
+	}
+	.fichier {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		font: inherit;
+		background: none;
+		border: 0;
+		padding: 0;
+		color: var(--petrole);
+		text-decoration: underline;
+		cursor: pointer;
+		text-align: left;
+	}
+	.icone {
+		flex: none;
+		width: 1.9rem;
+		height: 1.9rem;
+		display: inline-grid;
+		place-items: center;
+		border: 0;
+		background: transparent;
+		color: var(--texte-doux);
+		cursor: pointer;
+	}
+	.renommer {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.4rem;
+		align-items: center;
+		width: 100%;
+	}
+	.renommer input {
+		flex: 1 1 10rem;
+		width: auto;
+		min-width: 0;
+	}
+	.deposer {
+		display: inline-flex;
+		padding: 0.45rem 0.8rem;
+		border: 1px dashed var(--bord);
+		border-radius: var(--rayon-champ);
+		font-weight: 600;
+		font-size: 0.9rem;
+		cursor: pointer;
+		margin: 0;
+	}
+	.deposer input {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		opacity: 0;
+	}
+</style>

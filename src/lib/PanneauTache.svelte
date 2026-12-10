@@ -60,6 +60,13 @@
 		chargerLiens('tache_id', [t.id]);
 	});
 	let ajoutLien = $state(false);
+	/** @type {HTMLElement | undefined} */
+	let zone = $state();
+	// Sur téléphone, le panneau s'affiche en haut : on le montre
+	$effect(() => {
+		void t.id;
+		if (zone && window.innerWidth < 800) zone.scrollIntoView({ behavior: 'smooth', block: 'start' });
+	});
 	let rechargement = $state(0);
 	/** @type {any | null} temps ouvert dans le formulaire */
 	let tempsEdite = $state(null);
@@ -130,7 +137,7 @@
 	}
 </script>
 
-<aside class="panneau" aria-label="Tâche">
+<aside class="panneau" aria-label="Tâche" bind:this={zone}>
 	<div class="tete">
 		<div>
 			<h2>{libelleTache(t)}</h2>

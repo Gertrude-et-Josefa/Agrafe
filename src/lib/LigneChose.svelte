@@ -8,9 +8,9 @@
 	/**
 	 * Une chose à faire : case à cocher, réveil si c'est pour aujourd'hui, et
 	 * chrono (▶, pause, stop) quand elle est liée à un client.
-	 * @type {{ c: any, avecClient?: boolean, placeReveil?: boolean, onerreur?: (m: string) => void }}
+	 * @type {{ c: any, avecClient?: boolean, placeReveil?: boolean, onouvrir?: (c: any) => void, onerreur?: (m: string) => void }}
 	 */
-	let { c, avecClient = true, placeReveil = false, onerreur = () => {} } = $props();
+	let { c, avecClient = true, placeReveil = false, onouvrir = undefined, onerreur = () => {} } = $props();
 
 	const auj = versChampJour(new Date());
 	const faite = $derived(!!c.fait_le);
@@ -47,14 +47,14 @@
 		<span class="reveil" aria-hidden="true"></span>
 	{/if}
 	<input type="checkbox" checked={faite} aria-label="Fait : {c.titre}" onchange={(e) => agir(() => marquerChose(c, e.currentTarget.checked))} />
-	<span class="corps">
-		<strong class:barre={faite}>{c.titre}</strong>
+	<button type="button" class="corps" onclick={() => onouvrir?.(c)} disabled={!onouvrir}>
+		<strong class:barre={faite}>{c.titre}{#if c.note}<span class="indice" title="Note"> ✎</span>{/if}</strong>
 		<span class="sous">
 			{[avecClient ? (c.entreprise_id ? nomEntreprise(c.entreprise_id) : c.client_id ? nomClient(c.client_id) : '') : '', faite ? `fait le ${date(c.fait_le)}` : date(c.echeance)]
 				.filter(Boolean)
 				.join(' · ')}
 		</span>
-	</span>
+	</button>
 	{#if !faite && c.echeance && c.echeance < auj}<span class="badge retard">En retard</span>{/if}
 	{#if !faite && client}
 		{#if enMarche}
@@ -100,6 +100,19 @@
 		min-width: 0;
 		display: flex;
 		flex-direction: column;
+		text-align: left;
+		font: inherit;
+		background: none;
+		border: 0;
+		padding: 0;
+		cursor: pointer;
+	}
+	.corps:disabled {
+		cursor: default;
+	}
+	.indice {
+		color: var(--texte-doux);
+		font-weight: 400;
 	}
 	strong {
 		color: var(--petrole);

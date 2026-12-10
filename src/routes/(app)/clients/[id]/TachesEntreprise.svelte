@@ -4,6 +4,9 @@
 	import { versChampJour } from '#lib/duree.js';
 	import LigneTache from '#lib/LigneTache.svelte';
 	import LigneChose from '#lib/LigneChose.svelte';
+	import PanneauChose from '#lib/PanneauChose.svelte';
+	/** @type {string | null} */
+	let choseOuverte = $state(null);
 	import { supabase } from '#lib/supabase.js';
 	import PanneauTache from '#lib/PanneauTache.svelte';
 	import {
@@ -35,6 +38,7 @@
 			.is('deleted_at', null)
 			.then(({ data }) => (chosesChargees = data ?? []));
 	});
+	const chose = $derived(chosesChargees.find((c) => c.id === choseOuverte) ?? null);
 	const choses = $derived(
 		[...chosesChargees].sort((a, b) =>
 			!a.fait_le !== !b.fait_le ? (a.fait_le ? 1 : -1) : a.fait_le ? b.fait_le.localeCompare(a.fait_le) : (a.echeance ?? '9').localeCompare(b.echeance ?? '9')
@@ -216,7 +220,7 @@
 					<h2>Choses à faire</h2>
 					<ul class="liste">
 						{#each choses as c (c.id)}
-							<LigneChose {c} avecClient={false} onerreur={(m) => (erreur = m)} />
+							<LigneChose {c} avecClient={false} onouvrir={(x) => ((choseOuverte = x.id), (ouverte = null))} onerreur={(m) => (erreur = m)} />
 						{/each}
 					</ul>
 				</section>
@@ -225,6 +229,10 @@
 		{#if tache}
 			<div class="cote">
 				<PanneauTache t={tache} onfermer={() => (ouverte = null)} />
+			</div>
+		{:else if chose}
+			<div class="cote">
+				<PanneauChose c={chose} onfermer={() => (choseOuverte = null)} />
 			</div>
 		{/if}
 	</div>
