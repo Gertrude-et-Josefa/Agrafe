@@ -35,7 +35,9 @@ export async function chargerSuivi(espaceId) {
 		return;
 	}
 	suivi.disponible = true;
-	suivi.nonLus = n.data ?? [];
+	// Ce que j'ai écrit moi-même n'est jamais « à lire » pour moi
+	const moi = auth.session?.user?.id;
+	suivi.nonLus = (n.data ?? []).filter((/** @type {any} */ e) => !moi || e.created_by !== moi);
 	suivi.membres = Object.fromEntries((m.data ?? []).map((/** @type {any} */ x) => [x.user_id, x.nom]));
 }
 
@@ -78,7 +80,7 @@ export function auteur(e) {
 
 /**
  * Sépare le texte saisi : les « //chose » deviennent des choses à faire,
- * les lignes « [] point » des cases à cocher, le reste forme la note.
+ * les lignes « /- point » des cases à cocher, le reste forme la note.
  * @param {string} texte @returns {{ note: string, choses: string[], cases: string[] }}
  */
 export function analyser(texte) {
@@ -87,7 +89,8 @@ export function analyser(texte) {
 	/** @type {string[]} */
 	const cases = [];
 	const lignes = texte.split('\n').flatMap((l) => {
-		const c = l.match(/^\s*\[\s?\]\s*(.*)$/);
+		// « /- point » (ou « [] point ») : case à cocher de la tâche
+		const c = l.match(/^\s*(?:\/-|\[\s?\])\s*(.*)$/);
 		if (c) {
 			if (c[1].trim()) cases.push(c[1].trim());
 			return [];
@@ -190,7 +193,7 @@ export async function deposer(p) {
 	suivi.parEntreprise[p.entrepriseId] = [...crees, ...(suivi.parEntreprise[p.entrepriseId] ?? [])].sort(
 		(a, b) => b.date_suivi.localeCompare(a.date_suivi) || b.created_at.localeCompare(a.created_at)
 	);
-	suivi.nonLus = [...crees.filter((x) => !x.lu_le), ...suivi.nonLus];
+	suivi.nonLus = [...crees.filter((x) => !x.lu_le && x.created_by !== auth.session?.user?.id), ...suivi.nonLus];
 	if (tacheId) suivi.parTache[tacheId] = [...(suivi.parTache[tacheId] ?? []), ...crees.filter((x) => x.tache_id === tacheId)];
 	if (p.whatsapp && p.type === 'message' && (note || p.liens?.length))
 		ouvrirWhatsApp(p.entrepriseId, [note, ...(p.liens ?? []).map((l) => `${l.nom} : ${l.url}`)].filter(Boolean).join('\n'));

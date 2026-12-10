@@ -6,6 +6,7 @@
 	import ChampFiche from '#lib/ChampFiche.svelte';
 	import RechercheEntreprise from '#lib/RechercheEntreprise.svelte';
 	import ContactsClient from './ContactsClient.svelte';
+	import AccesClient from './AccesClient.svelte';
 	import TempsClient from './TempsClient.svelte';
 	import TachesEntreprise from './TachesEntreprise.svelte';
 	import ArretPrestation from './ArretPrestation.svelte';
@@ -270,6 +271,7 @@
 		{/each}
 		<button role="tab" class="ajout" aria-selected={onglet === 'nouvelle'} onclick={() => (onglet = 'nouvelle')}>+ Entreprise</button>
 		<button role="tab" aria-selected={onglet === 'contacts'} onclick={() => (onglet = 'contacts')}>Contacts</button>
+		<button role="tab" aria-selected={onglet === 'liens'} onclick={() => (onglet = 'liens')}>Liens</button>
 		<button role="tab" aria-selected={onglet === 'temps'} onclick={() => (onglet = 'temps')}>Temps</button>
 	</div>
 
@@ -450,6 +452,8 @@
 		{/if}
 	{:else if onglet === 'contacts'}
 		<ContactsClient {client} {entreprises} />
+	{:else if onglet === 'liens'}
+		<AccesClient {client} {entreprises} />
 	{:else if onglet === 'temps'}
 		<TempsClient {client} {entreprises} />
 	{:else}

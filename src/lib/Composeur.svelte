@@ -98,7 +98,8 @@
 		const fin = champ?.selectionStart ?? texte.length;
 		const avant = texte.slice(0, fin);
 		const m = avant.match(/(^|\s)\/([^/\n]{0,40})$/);
-		if (!m || avant.endsWith('//') || /(^|\s)\/\/[^\n]*$/.test(avant)) {
+		// « /- » : case à cocher, pas une tâche
+		if (!m || m[2].startsWith('-') || avant.endsWith('//') || /(^|\s)\/\/[^\n]*$/.test(avant)) {
 			jeton = null;
 			return;
 		}
@@ -288,7 +289,7 @@
 			<button type="submit" class="bouton" disabled={envoi || !ent || (!texte.trim() && !fichiers.length && !liensJoints.length && !tache)}>{mode === 'message' ? 'Envoyer' : 'Déposer'}</button>
 		</div>
 	</div>
-	<p class="raccourcis"><span><kbd>/</kbd> rattacher à une tâche</span><span><kbd>//</kbd> chose à faire</span><span><kbd>[]</kbd> case à cocher de la tâche</span></p>
+	<p class="raccourcis"><span><kbd>/</kbd> rattacher à une tâche</span><span><kbd>//</kbd> chose à faire</span><span><kbd>/-</kbd> case à cocher de la tâche</span></p>
 
 	{#if propositionTemps}
 		<div class="temps" role="status">

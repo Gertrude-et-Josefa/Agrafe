@@ -6,6 +6,7 @@
 	import StatutTemps from '#lib/StatutTemps.svelte';
 	import TempsFormulaire from '#lib/TempsFormulaire.svelte';
 	import { chrono } from '#lib/chrono.svelte.js';
+	import { acces, chargerAcces, accesDeTache, ouvrirAcces } from '#lib/acces.svelte.js';
 	import { suivi, chargerParTache, cocher, modifierSuivi, deposer as deposerSuivi } from '#lib/suivi.svelte.js';
 	import AjoutLien from '#lib/AjoutLien.svelte';
 	import LiensAffiches from '#lib/LiensAffiches.svelte';
@@ -23,6 +24,7 @@
 		fichiersDe,
 		deposerJustificatif,
 		supprimerJustificatif,
+		taches,
 		echeanceModifiable,
 		changerEcheance,
 		ouvrirFichier,
@@ -46,6 +48,20 @@
 	const cat = $derived(ficheCatalogue(t.catalogue_id));
 	const duree = $derived(forfait(t));
 	const fichiers = $derived(fichiersDe(t.id));
+	$effect(() => {
+		taches.espaceId;
+		chargerAcces();
+	});
+	const accesTache = $derived(acces.disponible ? accesDeTache(t) : []);
+	/** @type {string | null} */
+	let accesCopie = $state(null);
+	/** @param {any} a */
+	function ouvrirSite(a) {
+		if (ouvrirAcces(a)) {
+			accesCopie = a.id;
+			setTimeout(() => accesCopie === a.id && (accesCopie = null), 2500);
+		}
+	}
 	let echeanceEditee = $state(false);
 	let complementEdite = $state(false);
 	let nouveauComplement = $state('');
@@ -229,6 +245,17 @@
 		</div>
 		<button type="button" class="fermer" aria-label="Fermer" onclick={onfermer}>×</button>
 	</div>
+
+	{#if accesTache.length}
+		<div class="acces">
+			{#each accesTache as a (a.id)}
+				<button type="button" class="bouton-acces" title={a.identifiant ? `Copie ${a.identifiant} et ouvre le site` : 'Ouvre le site'} onclick={() => ouvrirSite(a)}>
+					<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5H5V6h5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" /></svg>
+					{accesCopie === a.id ? 'Identifiant copié' : a.type}
+				</button>
+			{/each}
+		</div>
+	{/if}
 
 	<div class="bloc">
 		<span class="titre">Statut</span>
@@ -704,6 +731,28 @@
 	}
 	.notes-suivi small {
 		color: var(--texte-doux);
+	}
+	.acces {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.4rem;
+	}
+	.bouton-acces {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.35rem;
+		font: inherit;
+		font-size: 0.88rem;
+		font-weight: 600;
+		padding: 0.4rem 0.8rem;
+		border-radius: 999px;
+		border: 0;
+		background: var(--petrole);
+		color: #fff;
+		cursor: pointer;
+	}
+	.bouton-acces:hover {
+		background: color-mix(in srgb, var(--petrole) 85%, var(--citron));
 	}
 	.complement {
 		margin-left: 0.4rem;
