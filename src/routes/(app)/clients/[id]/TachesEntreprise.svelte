@@ -1,0 +1,244 @@
+<script>
+	import { messageErreur } from '#lib/erreurs.js';
+	import { versChampJour } from '#lib/duree.js';
+	import LigneTache from '#lib/LigneTache.svelte';
+	import PanneauTache from '#lib/PanneauTache.svelte';
+	import {
+		taches,
+		tachesDeLEntreprise,
+		assignationsDe,
+		ficheCatalogue,
+		estFaite,
+		rythme,
+		assigner,
+		desassigner
+	} from '#lib/taches.svelte.js';
+
+	/** @type {{ entreprise: any }} */
+	let { entreprise } = $props();
+
+	let erreur = $state('');
+	let saisie = $state({ catalogue: '', premiere: versChampJour(new Date()) });
+	/** @type {string | null} */
+	let ouverte = $state(null);
+	/** @type {Set<string>} assignations dont on montre toutes les occurrences */
+	let deplies = $state(new Set());
+
+	const toutes = $derived(tachesDeLEntreprise(entreprise.id));
+	const tache = $derived(toutes.find((t) => t.id === ouverte) ?? null);
+	const assignations = $derived(assignationsDe(entreprise.id));
+	const catalogueActif = $derived(taches.catalogue.filter((c) => !c.archived_at));
+
+	// À venir : pour une récurrence, seule la prochaine occurrence est montrée, les suivantes sont regroupées
+	const ouvertes = $derived(toutes.filter((t) => !estFaite(t)).sort((a, b) => (a.echeance ?? '9').localeCompare(b.echeance ?? '9')));
+	const visibles = $derived.by(() => {
+		/** @type {Set<string>} */
+		const vus = new Set();
+		const auj = versChampJour(new Date());
+		return ouvertes.filter((t) => {
+			if (!t.assignation_id || deplies.has(t.assignation_id) || (t.echeance ?? '') <= auj) return true;
+			if (vus.has(t.assignation_id)) return false;
+			vus.add(t.assignation_id);
+			return true;
+		});
+	});
+	/** Occurrences masquées par assignation */
+	const masquees = $derived.by(() => {
+		/** @type {Map<string, number>} */
+		const m = new Map();
+		for (const t of ouvertes) if (t.assignation_id && !visibles.includes(t)) m.set(t.assignation_id, (m.get(t.assignation_id) ?? 0) + 1);
+		return [...m.entries()];
+	});
+	const faites = $derived(toutes.filter(estFaite).sort((a, b) => (b.fait_le ?? '').localeCompare(a.fait_le ?? '')));
+
+	/** @param {() => Promise<any>} action */
+	async function agir(action) {
+		erreur = '';
+		try {
+			await action();
+		} catch (e) {
+			erreur = messageErreur(e);
+		}
+	}
+
+	function ajouter() {
+		if (!saisie.catalogue) return;
+		agir(async () => {
+			await assigner(saisie.catalogue, entreprise.id, saisie.premiere);
+			saisie.catalogue = '';
+		});
+	}
+
+	/** @param {any} a */
+	function retirer(a) {
+		const nom = ficheCatalogue(a.catalogue_id)?.nom ?? '';
+		if (!confirm(`Retirer « ${nom} » ? Les échéances à venir sont annulées, les passées restent.`)) return;
+		agir(() => desassigner(a.id));
+	}
+
+	/** @param {string} id */
+	function deplier(id) {
+		deplies = new Set([...deplies, id]);
+	}
+</script>
+
+{#if !taches.disponible}
+	<p class="message erreur">Tâches : la base n'est pas encore à jour (migration 11 à passer dans Supabase).</p>
+{:else}
+	{#if erreur}<p class="message erreur" role="alert">{erreur}</p>{/if}
+	<div class="disposition" class:avec-panneau={!!tache}>
+		<div class="colonne">
+			<form class="assigner" onsubmit={(e) => (e.preventDefault(), ajouter())}>
+				<div>
+					<label for="as-tache">Tâche</label>
+					<select id="as-tache" bind:value={saisie.catalogue}>
+						<option value=""></option>
+						{#each catalogueActif as c (c.id)}<option value={c.id}>{c.nom}</option>{/each}
+					</select>
+				</div>
+				<div>
+					<label for="as-date">{ficheCatalogue(saisie.catalogue)?.recurrente ? 'Première échéance' : 'Échéance'}</label>
+					<input id="as-date" type="date" bind:value={saisie.premiere} />
+				</div>
+				<button class="bouton" type="submit" disabled={!saisie.catalogue}>Assigner</button>
+			</form>
+			{#if !catalogueActif.length}
+				<p class="vide"><a href="/taches?onglet=catalogue">Créer des tâches dans le catalogue</a></p>
+			{/if}
+
+			{#if assignations.length}
+				<section class="carte">
+					<h2>Tâches assignées</h2>
+					<ul class="liste">
+						{#each assignations as a (a.id)}
+							<li class="assignee">
+								<span><strong>{ficheCatalogue(a.catalogue_id)?.nom}</strong> <span class="doux">· {rythme(ficheCatalogue(a.catalogue_id))}</span></span>
+								<button class="icone" aria-label="Retirer {ficheCatalogue(a.catalogue_id)?.nom}" title="Retirer" onclick={() => retirer(a)}>
+									<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+								</button>
+							</li>
+						{/each}
+					</ul>
+				</section>
+			{/if}
+
+			<section class="carte">
+				<h2>En cours et à venir</h2>
+				<ul class="liste">
+					{#each visibles as t (t.id)}
+						<LigneTache {t} avecEntreprise={false} onouvrir={(x) => (ouverte = x.id)} onerreur={(m) => (erreur = m)} />
+					{:else}
+						<li class="vide">Aucune tâche.</li>
+					{/each}
+				</ul>
+				{#each masquees as [id, n] (id)}
+					<button class="lien plus" onclick={() => deplier(id)}>+ {n} {taches.assignations.find((a) => a.id === id) ? ficheCatalogue(taches.assignations.find((a) => a.id === id)?.catalogue_id)?.nom : ''} à venir</button>
+				{/each}
+			</section>
+
+			{#if faites.length}
+				<section class="carte">
+					<h2>Faites</h2>
+					<ul class="liste">
+						{#each faites as t (t.id)}
+							<LigneTache {t} avecEntreprise={false} onouvrir={(x) => (ouverte = x.id)} onerreur={(m) => (erreur = m)} />
+						{/each}
+					</ul>
+				</section>
+			{/if}
+		</div>
+		{#if tache}
+			<div class="cote">
+				<PanneauTache t={tache} onfermer={() => (ouverte = null)} />
+			</div>
+		{/if}
+	</div>
+{/if}
+
+<style>
+	.disposition {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 1rem;
+		align-items: flex-start;
+	}
+	.colonne {
+		flex: 999 1 420px;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 1rem;
+	}
+	.cote {
+		flex: 1 1 340px;
+		max-width: 440px;
+		position: sticky;
+		top: 1rem;
+	}
+	.assigner {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+		gap: 0.6rem;
+		align-items: end;
+		padding: 0.9rem;
+		border: 1px dashed var(--bord);
+		border-radius: var(--rayon);
+		background: var(--carte);
+	}
+	.assigner label {
+		margin-top: 0;
+	}
+	.carte {
+		background: var(--carte);
+		border: 1px solid var(--bord);
+		border-radius: var(--rayon);
+		padding: 1rem 1.25rem;
+	}
+	h2 {
+		margin: 0 0 0.25rem;
+		font-size: 1.05rem;
+	}
+	.liste {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+	}
+	.assignee {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+		padding: 0.4rem 0.25rem;
+		border-bottom: 1px solid var(--bord);
+	}
+	.doux,
+	.vide {
+		color: var(--texte-doux);
+		font-size: 0.9rem;
+	}
+	.vide {
+		padding: 0.5rem 0;
+	}
+	.icone {
+		width: 2.1rem;
+		height: 2.1rem;
+		display: grid;
+		place-items: center;
+		border: 0;
+		border-radius: var(--rayon-champ);
+		background: transparent;
+		color: var(--petrole);
+		cursor: pointer;
+	}
+	.plus {
+		margin-top: 0.6rem;
+		font-size: 0.9rem;
+	}
+	@media (max-width: 800px) {
+		.cote {
+			position: static;
+			max-width: none;
+			order: -1;
+		}
+	}
+</style>

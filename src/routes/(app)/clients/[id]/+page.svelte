@@ -7,6 +7,8 @@
 	import RechercheEntreprise from '#lib/RechercheEntreprise.svelte';
 	import ContactsClient from './ContactsClient.svelte';
 	import TempsClient from './TempsClient.svelte';
+	import TachesEntreprise from './TachesEntreprise.svelte';
+	import ArretPrestation from './ArretPrestation.svelte';
 	import {
 		ref,
 		entreprisesDuClient,
@@ -44,12 +46,16 @@
 	/** @type {{ nom: string, fiche: string, infos: any }} */
 	let nouvelle = $state({ nom: '', fiche: '', infos: null });
 	let annuaire = $state(false);
+	/** @type {'informations' | 'taches'} */
+	let sousOnglet = $state('informations');
+	let arret = $state(false);
 	let renommage = $state('');
 
 	// Ouverture directe d'un onglet (?onglet=…)
 	$effect(() => {
 		const o = page.url.searchParams.get('onglet');
 		if (o) onglet = o;
+		if (page.url.searchParams.get('sous') === 'taches') sousOnglet = 'taches';
 	});
 
 	// Valeurs des champs personnalisés du client et de ses entreprises
@@ -223,6 +229,9 @@
 	const entrepriseActive = $derived(entreprises.find((e) => e.id === onglet) ?? null);
 </script>
 
+{#if client && arret}
+	<ArretPrestation {client} onfermer={() => (arret = false)} />
+{/if}
 {#if !client}
 	<p class="vide">{ref.espaceId ? 'Client introuvable.' : ''}</p>
 	<a href="/clients">← Clients</a>
@@ -319,6 +328,9 @@
 		</div>
 
 		<div class="actions-bas">
+			{#if !client.archived_at}
+				<button class="bouton secondaire arret" onclick={() => (arret = true)}>Arrêter la prestation</button>
+			{/if}
 			{#if client.archived_at}
 				<button class="lien" onclick={() => agir(async () => { await archiver('clients', client.id, false); })}>Désarchiver</button>
 			{:else}
@@ -350,6 +362,13 @@
 		{@const e = entrepriseActive}
 		{@const fiche = typeDeLEntreprise(e)}
 		{@const rubriques = fiche ? rubriquesDe(fiche.id) : []}
+		<div class="sous-onglets" role="tablist" aria-label="Entreprise">
+			<button role="tab" aria-selected={sousOnglet === 'informations'} onclick={() => (sousOnglet = 'informations')}>Informations</button>
+			<button role="tab" aria-selected={sousOnglet === 'taches'} onclick={() => (sousOnglet = 'taches')}>Tâches</button>
+		</div>
+		{#if sousOnglet === 'taches'}
+			{#key e.id}<TachesEntreprise entreprise={e} />{/key}
+		{:else}
 		<div class="barre">
 			{#if renommage}
 				<form class="renommage" onsubmit={(ev) => (ev.preventDefault(), renommer(e))}>
@@ -415,6 +434,7 @@
 			<button class="lien" onclick={() => agir(async () => { await archiver('entreprises', e.id); onglet = 'coordonnees'; })}>Archiver</button>
 			<button class="lien danger" onclick={() => supprimerEntreprise(e)}>Supprimer</button>
 		</div>
+		{/if}
 	{:else if onglet === 'contacts'}
 		<ContactsClient {client} {entreprises} />
 	{:else if onglet === 'temps'}
@@ -516,6 +536,31 @@
 		flex-direction: column;
 		gap: 0.9rem;
 		min-width: 0;
+	}
+	.sous-onglets {
+		display: inline-flex;
+		background: var(--gris-bleute);
+		border-radius: var(--rayon);
+		padding: 0.25rem;
+		margin-bottom: 1rem;
+	}
+	.sous-onglets button {
+		font: inherit;
+		padding: 0.45rem 0.9rem;
+		border: 0;
+		border-radius: var(--rayon-champ);
+		background: transparent;
+		color: var(--texte-doux);
+		cursor: pointer;
+	}
+	.sous-onglets button[aria-selected='true'] {
+		background: var(--carte);
+		color: var(--petrole);
+		font-weight: 600;
+	}
+	.arret {
+		border-color: var(--corail);
+		color: var(--petrole);
 	}
 	.annuaire {
 		margin-bottom: 1rem;

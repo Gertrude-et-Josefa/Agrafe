@@ -6,6 +6,7 @@
 	import { espaces, espaceActif, chargerEspaces, choisirEspace } from '#lib/espace.svelte.js';
 	import { chargerReferentiel } from '#lib/referentiel.svelte.js';
 	import { chargerFiches } from '#lib/fiches.svelte.js';
+	import { chargerTaches } from '#lib/taches.svelte.js';
 	import { chrono, chargerChrono, demarrer, annulerRemplacement, reprendre } from '#lib/chrono.svelte.js';
 	import { goto } from '$app/navigation';
 	import { secondes, hms } from '#lib/duree.js';
@@ -24,7 +25,9 @@
 	let actif = $derived(espaceActif());
 
 	const MENU = [
+		{ href: '/accueil', libelle: 'Accueil' },
 		{ href: '/temps', libelle: 'Gestion des temps' },
+		{ href: '/taches', libelle: 'Tâches' },
 		{ href: '/clients', libelle: 'Clients' },
 		{ href: '/partenaires', libelle: 'Partenaires' },
 		{ href: '/personnalisation', libelle: 'Personnalisation' },
@@ -116,6 +119,7 @@
 		Promise.all([chargerReferentiel(id), chargerChrono(id)]).catch((e) => (erreur = messageErreur(e)));
 		// Module Fiches : chargé à part, pour ne jamais gêner la gestion des temps
 		chargerFiches(id).catch(() => {});
+		chargerTaches(id).catch(() => {});
 	});
 
 	// Au retour sur l'onglet, on relit le chrono (il a pu être arrêté ailleurs)

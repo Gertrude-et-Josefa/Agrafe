@@ -3,9 +3,8 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 
-	// Pas encore de tableau de bord : on ouvre la gestion des temps
-	// (en gardant ?appel=1 des anciens raccourcis).
+	// Page d'accueil ; les anciens raccourcis (?appel=1…) ouvrent toujours la gestion des temps
 	onMount(() => {
-		goto('/temps' + page.url.search, { replaceState: true });
+		goto(page.url.search ? '/temps' + page.url.search : '/accueil', { replaceState: true });
 	});
 </script>

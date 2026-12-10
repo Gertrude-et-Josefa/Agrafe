@@ -2,7 +2,7 @@
 	import { page } from '$app/state';
 	import { messageErreur } from '#lib/erreurs.js';
 	import ChampFiche from '#lib/ChampFiche.svelte';
-	import { ref, clientsActifs, nomClient } from '#lib/referentiel.svelte.js';
+	import { clientsActifs, nomClient, entreprisesDuClient } from '#lib/referentiel.svelte.js';
 	import {
 		fiches,
 		nomContact,
@@ -16,25 +16,46 @@
 		delierClient
 	} from '#lib/fiches.svelte.js';
 
+	/** @type {'contacts' | 'organismes'} */
+	let onglet = $state(page.url.searchParams.get('onglet') === 'organismes' ? 'organismes' : 'contacts');
 	let recherche = $state('');
 	/** @type {string | null} */
 	let choisi = $state(page.url.searchParams.get('contact'));
+	/** @type {string | null} */
+	let organismeChoisi = $state(null);
 	let erreur = $state('');
 	let nouveau = $state(false);
-	let saisie = $state({ prenom: '', nom: '', organisme: '', clients: /** @type {string[]} */ ([]) });
-	let lien = $state({ client: '', contexte: '' });
+	const VIDE = { prenom: '', nom: '', fonction: '', telephone: '', email: '', organisme: '' };
+	let saisie = $state({ ...VIDE, clients: /** @type {string[]} */ ([]) });
+	let rechercheClient = $state('');
+	let lien = $state({ ouvert: false, client: '', contexte: '' });
 	let organismeLibre = $state('');
+	let renommage = $state({ actif: false, prenom: '', nom: '' });
+	let nouvelOrganisme = $state('');
+
+	/** @param {any} c */
+	const sousTitre = (c) => [c.fonction, nomOrganisme(c.organisme_id)].filter(Boolean).join(' · ');
+	/** Client et son entreprise, pour la pastille @param {string} clientId */
+	const libelleClient = (clientId) => {
+		const e = entreprisesDuClient(clientId)[0]?.nom;
+		return [nomClient(clientId), e].filter(Boolean).join(', ');
+	};
 
 	const reseau = $derived(
 		fiches.contacts
 			.filter((c) => c.reseau && !c.archived_at)
 			.filter((c) =>
-				`${nomContact(c)} ${nomOrganisme(c.organisme_id)} ${clientsDuContact(c.id).map((l) => nomClient(l.client_id)).join(' ')}`
+				`${nomContact(c)} ${sousTitre(c)} ${clientsDuContact(c.id).map((l) => nomClient(l.client_id)).join(' ')}`
 					.toLowerCase()
 					.includes(recherche.trim().toLowerCase())
 			)
 	);
 	const contact = $derived(fiches.contacts.find((c) => c.id === choisi) ?? null);
+	const organismes = $derived(
+		fiches.organismes.filter((o) => !o.archived_at && `${o.nom} ${o.type ?? ''}`.toLowerCase().includes(recherche.trim().toLowerCase()))
+	);
+	const organisme = $derived(fiches.organismes.find((o) => o.id === organismeChoisi) ?? null);
+	const clientsProposes = $derived(clientsActifs().filter((c) => c.nom.toLowerCase().includes(rechercheClient.trim().toLowerCase())));
 
 	/** @param {() => Promise<any>} action */
 	async function agir(action) {
@@ -58,9 +79,18 @@
 		if (!saisie.nom.trim()) return;
 		await agir(async () => {
 			const organisme_id = await organismeDe(saisie.organisme);
-			const c = await creerContact({ prenom: saisie.prenom.trim() || null, nom: saisie.nom.trim(), organisme_id, reseau: true });
+			const c = await creerContact({
+				prenom: saisie.prenom.trim() || null,
+				nom: saisie.nom.trim(),
+				fonction: saisie.fonction.trim() || null,
+				telephone: saisie.telephone.trim() || null,
+				email: saisie.email.trim() || null,
+				organisme_id,
+				reseau: true
+			});
 			for (const cl of saisie.clients) await lierClient(c.id, cl);
-			saisie = { prenom: '', nom: '', organisme: '', clients: [] };
+			saisie = { ...VIDE, clients: [] };
+			rechercheClient = '';
 			nouveau = false;
 			choisi = c.id;
 		});
@@ -72,18 +102,24 @@
 		agir(() => modifier('contacts', contact.id, { [colonne]: v === '' ? null : v }));
 	}
 
+	function renommer() {
+		if (!contact || !renommage.nom.trim()) return;
+		agir(async () => {
+			await modifier('contacts', contact.id, { prenom: renommage.prenom.trim() || null, nom: renommage.nom.trim() });
+			renommage.actif = false;
+		});
+	}
+
 	function changerOrganisme() {
 		if (!contact) return;
-		agir(async () => {
-			await modifier('contacts', contact.id, { organisme_id: await organismeDe(organismeLibre) });
-		});
+		agir(async () => modifier('contacts', contact.id, { organisme_id: await organismeDe(organismeLibre) }));
 	}
 
 	async function lier() {
 		if (!contact || !lien.client) return;
 		await agir(async () => {
 			await lierClient(contact.id, lien.client, lien.contexte);
-			lien = { client: '', contexte: '' };
+			lien = { ouvert: false, client: '', contexte: '' };
 		});
 	}
 
@@ -95,111 +131,222 @@
 		});
 	}
 
+	/** @param {string} colonne @param {any} v */
+	function majOrganisme(colonne, v) {
+		if (!organisme || (colonne === 'nom' && !String(v).trim())) return;
+		agir(() => modifier('organismes', organisme.id, { [colonne]: v === '' ? null : v }));
+	}
+
+	function ajouterOrganisme() {
+		if (!nouvelOrganisme.trim()) return;
+		agir(async () => {
+			const o = await creerOrganisme(nouvelOrganisme);
+			nouvelOrganisme = '';
+			organismeChoisi = o.id;
+		});
+	}
+
+	function nouveauContact() {
+		onglet = 'contacts';
+		nouveau = true;
+		choisi = null;
+	}
+
 	$effect(() => {
 		organismeLibre = contact ? nomOrganisme(contact.organisme_id) : '';
+		renommage.actif = false;
+		lien.ouvert = false;
 	});
 </script>
 
 <div class="entete">
 	<h1>Partenaires</h1>
-	<button class="bouton" onclick={() => ((nouveau = true), (choisi = null))}>+ Nouveau contact</button>
+	<button class="bouton" onclick={nouveauContact}>+ Nouveau contact</button>
+</div>
+
+<div class="onglets" role="tablist" aria-label="Partenaires">
+	<button role="tab" aria-selected={onglet === 'contacts'} onclick={() => (onglet = 'contacts')}>Contacts</button>
+	<button role="tab" aria-selected={onglet === 'organismes'} onclick={() => ((onglet = 'organismes'), (nouveau = false))}>Organismes</button>
 </div>
 
 {#if !fiches.disponible}
 	<p class="message erreur">Partenaires : la base n'est pas encore à jour (migration 10 à passer dans Supabase).</p>
 {:else}
 	{#if erreur}<p class="message erreur" role="alert">{erreur}</p>{/if}
-	<div class="deux-colonnes" class:fiche-ouverte={contact || nouveau}>
-		<div class="liste-col">
-			<label for="p-rech" class="visuellement-cache">Rechercher</label>
-			<input id="p-rech" type="search" bind:value={recherche} placeholder="Rechercher" />
-			<ul class="liste">
-				{#each reseau as c (c.id)}
-					<li>
-						<button class:actif={c.id === choisi} onclick={() => ((choisi = c.id), (nouveau = false))}>
-							<strong>{nomContact(c)}</strong>
-							{#if nomOrganisme(c.organisme_id)}<span>{nomOrganisme(c.organisme_id)}</span>{/if}
-						</button>
-					</li>
-				{:else}
-					<li class="vide">Aucun contact.</li>
-				{/each}
-			</ul>
-		</div>
 
-		{#if nouveau}
-			<section class="carte">
-				<h2>Nouveau contact</h2>
-				<form onsubmit={(e) => (e.preventDefault(), creer())}>
-					<div class="deux">
-						<div><label for="n-prenom">Prénom</label><input id="n-prenom" bind:value={saisie.prenom} /></div>
-						<div><label for="n-nom">Nom</label><input id="n-nom" bind:value={saisie.nom} required /></div>
-					</div>
-					<label for="n-org">Organisme</label>
-					<input id="n-org" bind:value={saisie.organisme} list="organismes" />
-					<fieldset>
-						<legend>Clients liés</legend>
-						<div class="cases">
-							{#each clientsActifs() as cl (cl.id)}
-								<label class="case">
-									<input type="checkbox" checked={saisie.clients.includes(cl.id)} onchange={() => (saisie.clients = saisie.clients.includes(cl.id) ? saisie.clients.filter((x) => x !== cl.id) : [...saisie.clients, cl.id])} />
-									{cl.nom}
-								</label>
-							{/each}
-						</div>
-					</fieldset>
-					<div class="actions">
-						<span class="espace"></span>
-						<button type="button" class="bouton secondaire" onclick={() => (nouveau = false)}>Fermer</button>
-						<button type="submit" class="bouton" disabled={!saisie.nom.trim()}>Créer</button>
-					</div>
-				</form>
-			</section>
-		{:else if contact}
-			<section class="carte">
-				<button class="lien retour" onclick={() => (choisi = null)}>← Liste</button>
-				<h2>{nomContact(contact)}</h2>
-				<div class="deux">
-					<ChampFiche champ={{ id: 'prenom', nom: 'Prénom', type: 'texte' }} valeur={contact.prenom} onsave={(v) => maj('prenom', v)} />
-					<ChampFiche champ={{ id: 'nom', nom: 'Nom', type: 'texte' }} valeur={contact.nom} onsave={(v) => v && maj('nom', v)} />
-					<div>
-						<label for="c-org">Organisme</label>
-						<input id="c-org" bind:value={organismeLibre} list="organismes" onchange={changerOrganisme} />
-					</div>
-					<ChampFiche champ={{ id: 'fonction', nom: 'Fonction', type: 'texte' }} valeur={contact.fonction} onsave={(v) => maj('fonction', v)} />
-					<ChampFiche champ={{ id: 'telephone', nom: 'Téléphone', type: 'telephone' }} valeur={contact.telephone} onsave={(v) => maj('telephone', v)} />
-					<ChampFiche champ={{ id: 'email', nom: 'E-mail', type: 'email' }} valeur={contact.email} onsave={(v) => maj('email', v)} />
-				</div>
-				<ChampFiche champ={{ id: 'note', nom: 'Note', type: 'texte_long' }} valeur={contact.note} onsave={(v) => maj('note', v)} />
-
-				<h3>Clients liés</h3>
-				<ul class="liens">
-					{#each clientsDuContact(contact.id) as l (l.client_id)}
+	{#if onglet === 'contacts'}
+		<div class="deux-colonnes" class:fiche-ouverte={contact || nouveau}>
+			<div class="liste-col">
+				<label for="p-rech" class="visuellement-cache">Rechercher</label>
+				<input id="p-rech" type="search" bind:value={recherche} placeholder="Nom, organisme, client" />
+				<ul class="liste">
+					{#each reseau as c (c.id)}
 						<li>
-							<a href="/clients/{l.client_id}">{nomClient(l.client_id)}</a>
-							{#if l.contexte}<span class="doux">{l.contexte}</span>{/if}
-							<button class="lien danger" onclick={() => agir(() => delierClient(contact.id, l.client_id))}>Retirer</button>
+							<button class:actif={c.id === choisi} onclick={() => ((choisi = c.id), (nouveau = false))}>
+								<strong>{nomContact(c)}</strong>
+								{#if sousTitre(c)}<span>{sousTitre(c)}</span>{/if}
+							</button>
 						</li>
+					{:else}
+						<li class="vide">Aucun contact.</li>
 					{/each}
 				</ul>
-				<form class="lier" onsubmit={(e) => (e.preventDefault(), lier())}>
-					<label for="l-cli" class="visuellement-cache">Client</label>
-					<select id="l-cli" bind:value={lien.client}>
-						<option value="">Lier un client</option>
-						{#each clientsActifs().filter((cl) => !clientsDuContact(contact.id).some((l) => l.client_id === cl.id)) as cl (cl.id)}
-							<option value={cl.id}>{cl.nom}</option>
+			</div>
+
+			{#if nouveau}
+				<section class="carte">
+					<button class="lien retour" onclick={() => (nouveau = false)}>← Liste</button>
+					<h2>Nouveau contact</h2>
+					<form onsubmit={(e) => (e.preventDefault(), creer())}>
+						<div class="deux">
+							<div><label for="n-prenom">Prénom</label><input id="n-prenom" bind:value={saisie.prenom} /></div>
+							<div><label for="n-nom">Nom</label><input id="n-nom" bind:value={saisie.nom} required /></div>
+							<div><label for="n-tel">Téléphone</label><input id="n-tel" type="tel" bind:value={saisie.telephone} /></div>
+							<div><label for="n-mail">E-mail</label><input id="n-mail" type="email" bind:value={saisie.email} /></div>
+							<div><label for="n-org">Organisme</label><input id="n-org" bind:value={saisie.organisme} list="organismes" /></div>
+							<div><label for="n-fonction">Fonction</label><input id="n-fonction" bind:value={saisie.fonction} /></div>
+						</div>
+						<fieldset>
+							<legend>Clients liés</legend>
+							{#if saisie.clients.length}
+								<div class="pastilles">
+									{#each saisie.clients as id (id)}
+										<button type="button" class="pastille" onclick={() => (saisie.clients = saisie.clients.filter((x) => x !== id))}>{nomClient(id)} ×</button>
+									{/each}
+								</div>
+							{/if}
+							<label for="n-rech-cli" class="visuellement-cache">Rechercher un client</label>
+							<input id="n-rech-cli" type="search" bind:value={rechercheClient} placeholder="Rechercher un client" />
+							{#if rechercheClient.trim()}
+								<div class="propositions">
+									{#each clientsProposes.filter((c) => !saisie.clients.includes(c.id)).slice(0, 6) as cl (cl.id)}
+										<button type="button" onclick={() => ((saisie.clients = [...saisie.clients, cl.id]), (rechercheClient = ''))}>{cl.nom}</button>
+									{/each}
+								</div>
+							{/if}
+						</fieldset>
+						<div class="actions">
+							<span class="espace"></span>
+							<button type="button" class="bouton secondaire" onclick={() => (nouveau = false)}>Fermer</button>
+							<button type="submit" class="bouton" disabled={!saisie.nom.trim()}>Créer</button>
+						</div>
+					</form>
+				</section>
+			{:else if contact}
+				<section class="carte">
+					<button class="lien retour" onclick={() => (choisi = null)}>← Liste</button>
+					{#if renommage.actif}
+						<form class="renommage" onsubmit={(e) => (e.preventDefault(), renommer())}>
+							<label for="r-prenom" class="visuellement-cache">Prénom</label>
+							<input id="r-prenom" bind:value={renommage.prenom} placeholder="Prénom" />
+							<label for="r-nom" class="visuellement-cache">Nom</label>
+							<input id="r-nom" bind:value={renommage.nom} placeholder="Nom" />
+							<button class="bouton" type="submit">OK</button>
+							<button class="lien" type="button" onclick={() => (renommage.actif = false)}>Annuler</button>
+						</form>
+					{:else}
+						<div class="titre">
+							<h2>{nomContact(contact)}</h2>
+							<button class="icone" aria-label="Renommer" title="Renommer" onclick={() => (renommage = { actif: true, prenom: contact.prenom ?? '', nom: contact.nom })}>
+								<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+							</button>
+						</div>
+					{/if}
+					{#if sousTitre(contact)}<p class="sous">{sousTitre(contact)}</p>{/if}
+
+					<div class="trois">
+						<ChampFiche champ={{ id: 'telephone', nom: 'Téléphone', type: 'telephone' }} valeur={contact.telephone} onsave={(v) => maj('telephone', v)} />
+						<ChampFiche champ={{ id: 'email', nom: 'E-mail', type: 'email' }} valeur={contact.email} onsave={(v) => maj('email', v)} />
+						<div>
+							<label for="c-org" class="lib">Organisme</label>
+							<input id="c-org" bind:value={organismeLibre} list="organismes" onchange={changerOrganisme} />
+						</div>
+						<ChampFiche champ={{ id: 'fonction', nom: 'Fonction', type: 'texte' }} valeur={contact.fonction} onsave={(v) => maj('fonction', v)} />
+					</div>
+
+					<h3>Clients liés</h3>
+					<div class="pastilles">
+						{#each clientsDuContact(contact.id) as l (l.client_id)}
+							<span class="lie">
+								<a href="/clients/{l.client_id}">{libelleClient(l.client_id)}</a>{#if l.contexte}<em> · {l.contexte}</em>{/if}
+								<button type="button" class="retirer" aria-label="Retirer {nomClient(l.client_id)}" onclick={() => agir(() => delierClient(contact.id, l.client_id))}>×</button>
+							</span>
 						{/each}
-					</select>
-					<label for="l-ctx" class="visuellement-cache">Contexte</label>
-					<input id="l-ctx" bind:value={lien.contexte} placeholder="Contexte" />
-					<button class="bouton secondaire" type="submit" disabled={!lien.client}>Lier</button>
+						{#if !lien.ouvert}
+							<button type="button" class="pastille ajout" onclick={() => (lien.ouvert = true)}>+ Lier un client</button>
+						{/if}
+					</div>
+					{#if lien.ouvert}
+						<form class="lier" onsubmit={(e) => (e.preventDefault(), lier())}>
+							<label for="l-cli" class="visuellement-cache">Client</label>
+							<select id="l-cli" bind:value={lien.client}>
+								<option value="">Client</option>
+								{#each clientsActifs().filter((cl) => !clientsDuContact(contact.id).some((l) => l.client_id === cl.id)) as cl (cl.id)}
+									<option value={cl.id}>{cl.nom}</option>
+								{/each}
+							</select>
+							<label for="l-ctx" class="visuellement-cache">Contexte</label>
+							<input id="l-ctx" bind:value={lien.contexte} placeholder="Contexte (audit bio, vendanges 2026…)" />
+							<button class="bouton" type="submit" disabled={!lien.client}>Lier</button>
+							<button class="lien" type="button" onclick={() => (lien.ouvert = false)}>Annuler</button>
+						</form>
+					{/if}
+
+					<ChampFiche champ={{ id: 'note', nom: 'Note', type: 'texte_long' }} valeur={contact.note} onsave={(v) => maj('note', v)} />
+
+					<div class="actions">
+						<button class="lien danger" onclick={retirer}>Supprimer</button>
+					</div>
+				</section>
+			{/if}
+		</div>
+	{:else}
+		<div class="deux-colonnes" class:fiche-ouverte={!!organisme}>
+			<div class="liste-col">
+				<label for="o-rech" class="visuellement-cache">Rechercher</label>
+				<input id="o-rech" type="search" bind:value={recherche} placeholder="Rechercher un organisme" />
+				<form class="ajout-org" onsubmit={(e) => (e.preventDefault(), ajouterOrganisme())}>
+					<label for="o-nouveau" class="visuellement-cache">Nouvel organisme</label>
+					<input id="o-nouveau" bind:value={nouvelOrganisme} placeholder="Nouvel organisme" />
+					<button class="bouton secondaire" type="submit" disabled={!nouvelOrganisme.trim()}>+</button>
 				</form>
-				<div class="actions">
-					<button class="lien danger" onclick={retirer}>Supprimer</button>
-				</div>
-			</section>
-		{/if}
-	</div>
+				<ul class="liste">
+					{#each organismes as o (o.id)}
+						<li>
+							<button class:actif={o.id === organismeChoisi} onclick={() => (organismeChoisi = o.id)}>
+								<strong>{o.nom}</strong>
+								{#if o.type}<span>{o.type}</span>{/if}
+							</button>
+						</li>
+					{:else}
+						<li class="vide">Aucun organisme.</li>
+					{/each}
+				</ul>
+			</div>
+			{#if organisme}
+				<section class="carte">
+					<button class="lien retour" onclick={() => (organismeChoisi = null)}>← Liste</button>
+					<h2>{organisme.nom}</h2>
+					<div class="trois">
+						<ChampFiche champ={{ id: 'o-nom', nom: 'Nom', type: 'texte' }} valeur={organisme.nom} onsave={(v) => majOrganisme('nom', v)} />
+						<ChampFiche champ={{ id: 'o-type', nom: 'Type', type: 'texte' }} valeur={organisme.type} onsave={(v) => majOrganisme('type', v)} />
+						<ChampFiche champ={{ id: 'o-tel', nom: 'Téléphone', type: 'telephone' }} valeur={organisme.telephone} onsave={(v) => majOrganisme('telephone', v)} />
+						<ChampFiche champ={{ id: 'o-mail', nom: 'E-mail', type: 'email' }} valeur={organisme.email} onsave={(v) => majOrganisme('email', v)} />
+						<div class="large"><ChampFiche champ={{ id: 'o-adr', nom: 'Adresse', type: 'adresse' }} valeur={organisme.adresse} onsave={(v) => majOrganisme('adresse', v)} /></div>
+					</div>
+					<ChampFiche champ={{ id: 'o-note', nom: 'Note', type: 'texte_long' }} valeur={organisme.note} onsave={(v) => majOrganisme('note', v)} />
+					<h3>Contacts</h3>
+					<div class="pastilles">
+						{#each fiches.contacts.filter((c) => c.organisme_id === organisme.id && !c.archived_at) as c (c.id)}
+							<button type="button" class="pastille" onclick={() => ((onglet = 'contacts'), (choisi = c.id))}>{nomContact(c)}</button>
+						{:else}
+							<span class="vide">Aucun contact.</span>
+						{/each}
+					</div>
+				</section>
+			{/if}
+		</div>
+	{/if}
 	<datalist id="organismes">
 		{#each fiches.organismes as o (o.id)}<option value={o.nom}></option>{/each}
 	</datalist>
@@ -211,10 +358,30 @@
 		justify-content: space-between;
 		align-items: center;
 		gap: 1rem;
-		margin-bottom: 1rem;
 	}
 	h1 {
 		margin: 0;
+	}
+	.onglets {
+		display: flex;
+		gap: 0.1rem;
+		margin: 1rem 0;
+		border-bottom: 1px solid var(--bord);
+	}
+	.onglets button {
+		font: inherit;
+		background: none;
+		border: 0;
+		border-bottom: 3px solid transparent;
+		margin-bottom: -1px;
+		padding: 0.6rem 0.9rem;
+		color: var(--texte-doux);
+		cursor: pointer;
+	}
+	.onglets button[aria-selected='true'] {
+		color: var(--encre);
+		font-weight: 600;
+		border-bottom-color: var(--citron);
 	}
 	.deux-colonnes {
 		display: flex;
@@ -249,12 +416,17 @@
 	}
 	.liste button.actif {
 		border-color: var(--corail);
+		background: #fff8f5;
 	}
 	.liste span,
-	.doux,
-	.vide {
+	.vide,
+	.sous {
 		color: var(--texte-doux);
 		font-size: 0.9rem;
+	}
+	.sous {
+		margin: -0.6rem 0 0;
+		font-size: 1rem;
 	}
 	.carte {
 		flex: 999 1 420px;
@@ -270,20 +442,34 @@
 	.carte form {
 		display: block;
 	}
+	.titre {
+		display: flex;
+		align-items: center;
+		gap: 0.25rem;
+	}
 	h2 {
 		margin: 0;
+		font-size: 1.6rem;
 	}
 	h3 {
-		margin: 0.5rem 0 0;
+		margin: 0.3rem 0 0;
 		font-size: 1rem;
 	}
 	.deux {
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+		gap: 0 1rem;
+	}
+	.trois {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
 		gap: 0.9rem 1rem;
 	}
-	.deux label {
-		margin-top: 0;
+	.trois .lib {
+		margin: 0 0 0.35rem;
+	}
+	.large {
+		grid-column: 1 / -1;
 	}
 	fieldset {
 		border: 0;
@@ -295,42 +481,96 @@
 		font-size: 0.9rem;
 		margin-bottom: 0.35rem;
 	}
-	.cases {
-		max-height: 14rem;
-		overflow: auto;
-	}
-	.case {
+	.pastilles {
 		display: flex;
+		flex-wrap: wrap;
+		gap: 0.45rem;
 		align-items: center;
-		gap: 0.5rem;
-		font-weight: 400;
-		margin: 0.3rem 0;
+		margin-bottom: 0.4rem;
 	}
-	.liens {
-		list-style: none;
-		padding: 0;
-		margin: 0;
-	}
-	.liens li {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0.6rem;
-		align-items: baseline;
-		padding: 0.3rem 0;
-	}
-	.liens a {
+	.pastille {
+		font: inherit;
+		font-size: 0.95rem;
+		padding: 0.35rem 0.8rem;
+		border-radius: 999px;
+		border: 1px solid var(--bord);
+		background: var(--gris-bleute);
 		color: var(--petrole);
-		font-weight: 600;
+		cursor: pointer;
 	}
-	.lier {
+	.pastille.ajout {
+		background: var(--carte);
+		border-style: dashed;
+	}
+	.lie {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.2rem;
+		padding: 0.35rem 0.4rem 0.35rem 0.8rem;
+		border-radius: 999px;
+		background: var(--gris-bleute);
+	}
+	.lie a {
+		color: var(--petrole);
+		text-decoration: none;
+		font-weight: 500;
+	}
+	.lie em {
+		color: var(--texte-doux);
+	}
+	.retirer {
+		font: inherit;
+		width: 1.6rem;
+		height: 1.6rem;
+		border: 0;
+		border-radius: 999px;
+		background: none;
+		color: var(--texte-doux);
+		cursor: pointer;
+	}
+	.propositions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.4rem;
+		margin-top: 0.5rem;
+	}
+	.propositions button {
+		font: inherit;
+		padding: 0.3rem 0.7rem;
+		border-radius: 999px;
+		border: 1px solid var(--bord);
+		background: var(--carte);
+		color: var(--petrole);
+		cursor: pointer;
+	}
+	.lier,
+	.renommage,
+	.ajout-org {
 		display: flex;
 		flex-wrap: wrap;
 		gap: 0.5rem;
+		align-items: center;
 	}
 	.lier select,
-	.lier input {
+	.lier input,
+	.renommage input {
 		flex: 1 1 10rem;
 		width: auto;
+	}
+	.ajout-org {
+		margin-top: 0.5rem;
+		flex-wrap: nowrap;
+	}
+	.icone {
+		width: 2.1rem;
+		height: 2.1rem;
+		display: grid;
+		place-items: center;
+		border: 0;
+		border-radius: var(--rayon-champ);
+		background: transparent;
+		color: var(--petrole);
+		cursor: pointer;
 	}
 	.actions {
 		display: flex;
@@ -349,7 +589,6 @@
 		display: none;
 		align-self: flex-start;
 	}
-	/* Téléphone : la liste, ou la fiche ouverte */
 	@media (max-width: 700px) {
 		.fiche-ouverte .liste-col {
 			display: none;

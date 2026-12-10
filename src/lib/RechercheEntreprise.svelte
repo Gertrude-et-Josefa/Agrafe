@@ -15,13 +15,9 @@
 	/** @type {ReturnType<typeof setTimeout> | undefined} */
 	let minuteur;
 
-	/** N° de TVA intracommunautaire calculé depuis le SIREN @param {string} siren */
-	function tvaDe(siren) {
-		const n = Number(siren);
-		if (!/^\d{9}$/.test(siren)) return '';
-		const cle = (12 + 3 * (n % 97)) % 97;
-		return `FR${String(cle).padStart(2, '0')}${siren}`;
-	}
+	// L'annuaire masque certaines données (entreprises individuelles) : on ne les reprend pas
+	/** @param {any} v */
+	const diffusible = (v) => (typeof v === 'string' && !/NON.?DIFFUSIBLE/i.test(v) ? v.trim() : '');
 
 	$effect(() => {
 		const q = texte.trim();
@@ -54,11 +50,11 @@
 	function choisir(e) {
 		const siege = e.siege ?? {};
 		onchoix({
-			nom: e.nom_raison_sociale || e.nom_complet || '',
+			nom: diffusible(e.nom_raison_sociale) || diffusible(e.nom_complet),
 			siren: e.siren ?? '',
 			siret: siege.siret ?? '',
-			adresse: siege.geo_adresse || siege.adresse || '',
-			tva: tvaDe(e.siren ?? ''),
+			adresse: diffusible(siege.geo_adresse) || diffusible(siege.adresse),
+			tva: '',
 			pappers: e.siren ? `https://www.pappers.fr/entreprise/${e.siren}` : ''
 		});
 		resultats = [];

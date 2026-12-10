@@ -1,0 +1,251 @@
+import { supabase } from '#lib/supabase.js';
+import { ref } from '#lib/referentiel.svelte.js';
+import { demarrer, modifier as modifierChrono } from '#lib/chrono.svelte.js';
+
+/**
+ * Module Tâches : statuts, catalogue, assignations, tâches (occurrences),
+ * choses à faire et justificatifs, chargés pour l'espace actif.
+ */
+export const taches = $state({
+	/** @type {any[]} */ statuts: [],
+	/** @type {any[]} */ catalogue: [],
+	/** @type {any[]} */ assignations: [],
+	/** @type {any[]} */ liste: [],
+	/** @type {any[]} */ choses: [],
+	/** @type {any[]} */ fichiers: [],
+	disponible: true,
+	pret: false,
+	/** @type {string | null} */ espaceId: null
+});
+
+const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+
+/** @param {string | null} espaceId */
+export async function chargerTaches(espaceId) {
+	if (!espaceId) return;
+	taches.espaceId = espaceId;
+	const gen = await supabase.rpc('generer_taches', { p_espace: espaceId });
+	if (gen.error) {
+		taches.disponible = false;
+		taches.pret = true;
+		return;
+	}
+	const depuis = new Date(Date.now() - 120 * 86400_000).toISOString();
+	const sel = (/** @type {string} */ t) => supabase.from(t).select('*').eq('espace_id', espaceId).is('deleted_at', null);
+	const [s, c, a, t, ch, f] = await Promise.all([
+		sel('statuts_taches').order('ordre'),
+		sel('taches_catalogue').order('nom'),
+		sel('taches_assignees'),
+		sel('taches').or(`fait_le.is.null,fait_le.gt.${depuis}`).order('echeance', { nullsFirst: false }),
+		sel('choses_a_faire').or(`fait_le.is.null,fait_le.gt.${depuis}`).order('echeance', { nullsFirst: false }),
+		sel('fichiers').not('tache_id', 'is', null)
+	]);
+	for (const r of [s, c, a, t, ch, f]) if (r.error) throw r.error;
+	taches.statuts = s.data ?? [];
+	taches.catalogue = c.data ?? [];
+	taches.assignations = a.data ?? [];
+	taches.liste = t.data ?? [];
+	taches.choses = ch.data ?? [];
+	taches.fichiers = f.data ?? [];
+	taches.disponible = true;
+	taches.pret = true;
+}
+
+// ---------------------------------------------------------------- lecture
+
+/** @param {string | null} id */
+export const statut = (id) => taches.statuts.find((s) => s.id === id) ?? null;
+export const statutsActifs = () => taches.statuts.filter((s) => !s.archived_at);
+/** @param {string} cle */
+export const statutCle = (cle) => taches.statuts.find((s) => s.cle === cle && !s.archived_at) ?? null;
+/** @param {string | null} id */
+export const ficheCatalogue = (id) => taches.catalogue.find((c) => c.id === id) ?? null;
+
+const aujourdhui = () => new Date(new Date().toDateString());
+/** @param {string | null} d */
+const date = (d) => (d ? new Date(`${d}T00:00:00`) : null);
+
+/** La tâche est-elle faite ? @param {any} t */
+export const estFaite = (t) => !!t.fait_le;
+/** En retard : échéance passée et pas faite @param {any} t */
+export const enRetard = (t) => !estFaite(t) && !!t.echeance && /** @type {Date} */ (date(t.echeance)) < aujourdhui();
+
+/**
+ * Statut affiché : Demande client, Provisoire, En retard, sinon le statut de la tâche.
+ * @param {any} t @returns {{ libelle: string, ton: string }}
+ */
+export function statutAffiche(t) {
+	if (t.demande_client) return { libelle: 'Demande client', ton: 'demande' };
+	if (t.provisoire) return { libelle: 'Provisoire', ton: 'provisoire' };
+	const s = statut(t.statut_id);
+	if (enRetard(t) && (!s || s.cle === 'a_faire')) return { libelle: 'En retard', ton: 'retard' };
+	return { libelle: s?.nom ?? 'À faire', ton: s?.cle ?? 'autre' };
+}
+
+/** Nom affiché, avec la période si le catalogue le demande (« DRM novembre ») @param {any} t */
+export function libelleTache(t) {
+	const c = ficheCatalogue(t.catalogue_id);
+	const d = date(t.echeance);
+	if (!c || !d || c.periode === 'aucune') return t.nom;
+	const ref = new Date(d);
+	if (c.periode === 'precedente') {
+		if (c.frequence === 'annee') ref.setFullYear(ref.getFullYear() - 1);
+		else ref.setMonth(ref.getMonth() - (c.frequence === 'mois' ? c.intervalle : 0));
+	}
+	if (c.frequence === 'annee') return `${t.nom} ${ref.getFullYear()}`;
+	return `${t.nom} ${MOIS[ref.getMonth()]}`;
+}
+
+/** Durée du forfait (minutes) ou null pour une tâche au temps réel @param {any} t */
+export const forfait = (t) => {
+	const c = ficheCatalogue(t.catalogue_id);
+	return c?.comptage === 'forfait' ? c.duree_forfait_min : null;
+};
+
+/**
+ * Tâches à montrer sur l'Accueil : les ponctuelles dès leur création, les récurrentes
+ * quelques jours avant l'échéance (délai du catalogue) ; jamais les faites.
+ */
+export function tachesAccueil() {
+	const auj = aujourdhui().getTime();
+	return taches.liste
+		.filter((t) => !estFaite(t))
+		.filter((t) => {
+			const c = ficheCatalogue(t.catalogue_id);
+			if (!c?.recurrente || !t.echeance) return true;
+			const d = /** @type {Date} */ (date(t.echeance)).getTime();
+			return d - c.anticipation_jours * 86400_000 <= auj;
+		})
+		.sort((a, b) => Number(b.demande_client) - Number(a.demande_client) || (a.echeance ?? '9').localeCompare(b.echeance ?? '9'));
+}
+
+/** Tâches d'une entreprise @param {string} entrepriseId */
+export const tachesDeLEntreprise = (entrepriseId) => taches.liste.filter((t) => t.entreprise_id === entrepriseId);
+/** Assignations d'une entreprise @param {string} entrepriseId */
+export const assignationsDe = (entrepriseId) => taches.assignations.filter((a) => a.entreprise_id === entrepriseId);
+/** Justificatifs d'une tâche @param {string} tacheId */
+export const fichiersDe = (tacheId) => taches.fichiers.filter((f) => f.tache_id === tacheId);
+
+/** Rythme lisible d'une tâche du catalogue @param {any} c */
+export function rythme(c) {
+	if (!c?.recurrente) return 'à la demande';
+	const un = { jour: 'tous les jours', semaine: 'toutes les semaines', mois: 'tous les mois', annee: 'tous les ans' };
+	const plusieurs = { jour: 'jours', semaine: 'semaines', mois: 'mois', annee: 'ans' };
+	const f = /** @type {'mois'} */ (c.frequence);
+	return c.intervalle > 1 ? `tous les ${c.intervalle} ${plusieurs[f]}` : un[f];
+}
+
+// ---------------------------------------------------------------- écriture
+
+/** @param {string} table @param {Record<string, any>} valeurs */
+async function inserer(table, valeurs) {
+	const { data, error } = await supabase
+		.from(table)
+		.insert({ ...valeurs, espace_id: taches.espaceId })
+		.select()
+		.single();
+	if (error) throw error;
+	return data;
+}
+
+/** @param {'statuts_taches' | 'taches_catalogue' | 'taches' | 'choses_a_faire'} table @param {string} id @param {Record<string, any>} valeurs */
+export async function modifierTache(table, id, valeurs) {
+	const { error } = await supabase.from(table).update(valeurs).eq('id', id);
+	if (error) throw error;
+	const cle = { statuts_taches: 'statuts', taches_catalogue: 'catalogue', taches: 'liste', choses_a_faire: 'choses' }[table];
+	const x = /** @type {any[]} */ (taches[/** @type {'liste'} */ (cle)]).find((y) => y.id === id);
+	if (x) Object.assign(x, valeurs);
+}
+
+/** @param {Record<string, any>} valeurs */
+export async function creerCatalogue(valeurs) {
+	const data = await inserer('taches_catalogue', valeurs);
+	taches.catalogue = [...taches.catalogue, data].sort((a, b) => a.nom.localeCompare(b.nom));
+	return data;
+}
+
+/** @param {string} nom */
+export async function creerStatut(nom) {
+	const data = await inserer('statuts_taches', { nom: nom.trim(), ordre: taches.statuts.length + 1 });
+	taches.statuts = [...taches.statuts, data];
+	return data;
+}
+
+/** @param {string} catalogueId @param {string} entrepriseId @param {string} premiere */
+export async function assigner(catalogueId, entrepriseId, premiere) {
+	const { error } = await supabase.rpc('assigner_tache', { p_catalogue: catalogueId, p_entreprise: entrepriseId, p_premiere: premiere || null });
+	if (error) throw error;
+	await chargerTaches(taches.espaceId);
+}
+
+/** @param {string} assignationId */
+export async function desassigner(assignationId) {
+	const { error } = await supabase.rpc('desassigner_tache', { p_assignation: assignationId });
+	if (error) throw error;
+	await chargerTaches(taches.espaceId);
+}
+
+/** Tâche ponctuelle hors assignation (ex. un DAE à la demande) @param {Record<string, any>} valeurs */
+export async function creerTache(valeurs) {
+	const data = await inserer('taches', { statut_id: statutCle('a_faire')?.id ?? null, ...valeurs });
+	taches.liste = [...taches.liste, data];
+	return data;
+}
+
+/**
+ * Change le statut ; « Faite » crée le temps d'une tâche au forfait.
+ * @param {any} t @param {string} statutId @returns {Promise<boolean>} provisoire ?
+ */
+export async function changerStatut(t, statutId) {
+	const { data, error } = await supabase.rpc('changer_statut_tache', { p_tache: t.id, p_statut: statutId });
+	if (error) throw error;
+	const { data: maj, error: e2 } = await supabase.from('taches').select('*').eq('id', t.id).single();
+	if (e2) throw e2;
+	Object.assign(t, maj);
+	return !!data;
+}
+
+/** Démarre le chrono sur une tâche au temps réel @param {any} t */
+export async function chronoSurTache(t) {
+	const clientId = t.client_id ?? ref.entreprises.find((e) => e.id === t.entreprise_id)?.client_id ?? null;
+	await demarrer(taches.espaceId ?? '', { client_id: clientId, note: libelleTache(t) });
+	/** @type {Record<string, any>} */
+	const champs = { tache_id: t.id };
+	if (t.entreprise_id) champs.entreprise_id = t.entreprise_id;
+	await modifierChrono(champs);
+	const enCours = statutCle('en_cours');
+	if (enCours && !estFaite(t) && t.statut_id !== enCours.id) await changerStatut(t, enCours.id);
+}
+
+/** Dépose un justificatif sur une tâche @param {any} t @param {File} fichier */
+export async function deposerJustificatif(t, fichier) {
+	const id = crypto.randomUUID();
+	const propre = fichier.name.replace(/[^\w.\-]+/g, '_');
+	const chemin = `${taches.espaceId}/${id}/${propre}`;
+	const { error } = await supabase.storage.from('fichiers').upload(chemin, fichier, { contentType: fichier.type || undefined });
+	if (error) throw error;
+	const data = await inserer('fichiers', { chemin, nom: fichier.name, taille: fichier.size, type: fichier.type || null, tache_id: t.id });
+	taches.fichiers = [...taches.fichiers, data];
+	t.provisoire = false;
+}
+
+/** Ouvre un fichier (lien temporaire) @param {any} f */
+export async function ouvrirFichier(f) {
+	const { data, error } = await supabase.storage.from('fichiers').createSignedUrl(f.chemin, 300);
+	if (error) throw error;
+	window.open(data.signedUrl, '_blank', 'noopener');
+}
+
+/** @param {Record<string, any>} valeurs */
+export async function creerChose(valeurs) {
+	const data = await inserer('choses_a_faire', valeurs);
+	taches.choses = [...taches.choses, data];
+	return data;
+}
+
+/** @param {string} clientId @param {string[]} garder */
+export async function arreterPrestation(clientId, garder) {
+	const { error } = await supabase.rpc('arreter_prestation', { p_client: clientId, p_garder: garder });
+	if (error) throw error;
+	await chargerTaches(taches.espaceId);
+}
