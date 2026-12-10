@@ -74,7 +74,7 @@
 	{/if}
 	<span class="corps">
 		<button type="button" class="titre" onclick={() => onouvrir(t)}>
-			<strong>{libelleTache(t)}{#if recurrente}<span class="rec" title="Récurrente"> ↻</span>{/if}{#if t.complement}<small class="complement"> {t.complement}</small>{/if}</strong>
+			<strong>{libelleTache(t)}{#if recurrente}<span class="rec" title="Récurrente"> ↻</span>{/if}{#if t.complement}<small class="complement">{t.complement}</small>{/if}</strong>
 		</button>
 		<span class="sous">
 			{#if avecEntreprise && t.entreprise_id}
@@ -295,6 +295,7 @@
 		}
 	}
 	.complement {
+		margin-left: 0.35em;
 		font-weight: 500;
 		font-size: 0.8em;
 		color: var(--texte-doux);

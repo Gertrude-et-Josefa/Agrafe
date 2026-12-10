@@ -83,7 +83,7 @@
 			{#if e.faite}<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" /></svg>{/if}
 		</span>
 		{#if lienFiche(e)}
-			<a class="client" href={lienFiche(e)}>{nomEntreprise(e.o.entreprise_id) || nomClient(e.o.client_id)}{#if e.o.complement}<small class="complement"> {e.o.complement}</small>{/if}</a>
+			<a class="client" href={lienFiche(e)}>{nomEntreprise(e.o.entreprise_id) || nomClient(e.o.client_id)}{#if e.o.complement}<small class="complement">{e.o.complement}</small>{/if}</a>
 		{:else}
 			<span class="client">{e.genre === 'chose' ? 'Sans client' : 'Sans entreprise'}</span>
 		{/if}
@@ -355,6 +355,7 @@
 		color: var(--texte-doux);
 	}
 	.complement {
+		margin-left: 0.35em;
 		color: var(--texte-doux);
 		font-size: 0.9em;
 	}

@@ -47,7 +47,7 @@
 							<span class="jour-nom">{quand(t).toLocaleDateString('fr-FR', { weekday: 'short' })}</span>
 						</span>
 						<span class="texte">
-							<span class="nom">{libelleTache(t)}{#if t.complement}<small class="complement"> {t.complement}</small>{/if}</span>
+							<span class="nom">{libelleTache(t)}{#if t.complement}<small class="complement">{t.complement}</small>{/if}</span>
 							<span class="ent">{nomEntreprise(t.entreprise_id) || 'Sans entreprise'}</span>
 						</span>
 						<span class="coche" aria-hidden="true">✓</span>
@@ -169,6 +169,7 @@
 		color: var(--texte-doux);
 	}
 	.complement {
+		margin-left: 0.35em;
 		font-weight: 500;
 		font-size: 0.8em;
 		color: var(--texte-doux);
