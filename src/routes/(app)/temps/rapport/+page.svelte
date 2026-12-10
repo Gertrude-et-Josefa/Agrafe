@@ -24,10 +24,25 @@
 	let projetId = $state('');
 	let entrepriseId = $state('');
 	let etiquetteId = $state('');
-	/** @type {'tous' | 'a_facturer' | 'facture' | 'non_paye' | 'paye' | 'non_facturable'} */
-	let statut = $state('tous');
+	// Statuts précis cochés (aucun coché : tous les statuts)
+	const STATUTS = [
+		['a_facturer', 'À facturer'],
+		['facture_non_paye', 'Facturé, non payé'],
+		['facture_paye', 'Facturé, payé'],
+		['paye_non_facture', 'Payé, non facturé'],
+		['non_facturable', 'Non facturable']
+	];
+	/** @param {any} t */
+	const cleStatut = (t) =>
+		!t.facturable ? 'non_facturable' : t.facture && t.paye ? 'facture_paye' : t.facture ? 'facture_non_paye' : t.paye ? 'paye_non_facture' : 'a_facturer';
+	/** @type {string[]} */
+	let statuts = $state([]);
+	let menuStatuts = $state(false);
+	const libelleStatuts = $derived(
+		!statuts.length ? 'Tous' : statuts.length === 1 ? (STATUTS.find(([c]) => c === statuts[0])?.[1] ?? '') : `${statuts.length} statuts`
+	);
 	let filtresOuverts = $state(false);
-	let nbFiltres = $derived([clientId, entrepriseId, projetId, etiquetteId].filter(Boolean).length + (statut !== 'tous' ? 1 : 0));
+	let nbFiltres = $derived([clientId, entrepriseId, projetId, etiquetteId].filter(Boolean).length + (statuts.length ? 1 : 0));
 
 	/** @type {any[]} */
 	let temps = $state([]);
@@ -65,7 +80,7 @@
 		entrepriseId = '';
 		projetId = '';
 		etiquetteId = '';
-		statut = 'tous';
+		statuts = [];
 	}
 
 	/**
@@ -138,11 +153,6 @@
 		if (clientId) requete = requete.eq('client_id', clientId);
 		if (projetId) requete = requete.eq('projet_id', projetId);
 		if (entrepriseId) requete = requete.eq('entreprise_id', entrepriseId);
-		if (statut === 'a_facturer') requete = requete.eq('facturable', true).eq('facture', false);
-		if (statut === 'facture') requete = requete.eq('facture', true);
-		if (statut === 'non_paye') requete = requete.eq('facturable', true).eq('paye', false);
-		if (statut === 'paye') requete = requete.eq('paye', true);
-		if (statut === 'non_facturable') requete = requete.eq('facturable', false);
 		const { data, error } = await requete;
 		chargement = false;
 		if (error) {
@@ -150,7 +160,9 @@
 			return;
 		}
 		temps = (data ?? []).filter(
-			(t) => !etiquetteId || (t.temps_etiquettes ?? []).some((x) => x.etiquette_id === etiquetteId)
+			(t) =>
+				(!etiquetteId || (t.temps_etiquettes ?? []).some((x) => x.etiquette_id === etiquetteId)) &&
+				(!statuts.length || statuts.includes(cleStatut(t)))
 		);
 		// Tous les temps du filtre sont cochés par défaut
 		selection = new Set(temps.map((t) => t.id));
@@ -164,7 +176,7 @@
 		projetId;
 		entrepriseId;
 		etiquetteId;
-		statut;
+		statuts.length;
 		charger();
 	});
 
@@ -505,14 +517,27 @@
 	</div>
 	<div>
 		<label for="f-statut">Statut</label>
-		<select id="f-statut" bind:value={statut}>
-			<option value="tous">Tous</option>
-			<option value="a_facturer">À facturer</option>
-			<option value="facture">Facturé</option>
-			<option value="non_paye">Non payé</option>
-			<option value="paye">Payé</option>
-			<option value="non_facturable">Non facturable</option>
-		</select>
+		<div class="multi">
+			<button type="button" id="f-statut" class="multi-bouton" aria-expanded={menuStatuts} onclick={() => (menuStatuts = !menuStatuts)}>
+				<span>{libelleStatuts}</span><span aria-hidden="true">▾</span>
+			</button>
+			{#if menuStatuts}
+				<div class="voile" role="presentation" onclick={() => (menuStatuts = false)}></div>
+				<div class="multi-liste" role="group" aria-label="Statuts">
+					{#each STATUTS as [cle, libelle] (cle)}
+						<label class="multi-choix">
+							<input
+								type="checkbox"
+								checked={statuts.includes(cle)}
+								onchange={(e) => (statuts = e.currentTarget.checked ? [...statuts, cle] : statuts.filter((x) => x !== cle))}
+							/>
+							{libelle}
+						</label>
+					{/each}
+					{#if statuts.length}<button type="button" class="lien" onclick={() => (statuts = [])}>Tous</button>{/if}
+				</div>
+			{/if}
+		</div>
 	</div>
 	</div>
 	</div>
@@ -1018,6 +1043,53 @@
 	.compte {
 		margin: 0;
 		font-weight: 600;
+	}
+	.multi {
+		position: relative;
+	}
+	.multi-bouton {
+		width: 100%;
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: 0.5rem;
+		font: inherit;
+		text-align: left;
+		padding: 0.65rem 0.9rem;
+		border: 1px solid var(--bord);
+		border-radius: var(--rayon-champ);
+		background: var(--carte);
+		color: var(--encre);
+		cursor: pointer;
+	}
+	.multi-liste {
+		position: absolute;
+		z-index: 30;
+		right: 0;
+		top: calc(100% + 0.25rem);
+		min-width: 100%;
+		display: flex;
+		flex-direction: column;
+		gap: 0.2rem;
+		padding: 0.5rem;
+		background: var(--carte);
+		border: 1px solid var(--bord);
+		border-radius: var(--rayon);
+		box-shadow: var(--ombre);
+	}
+	.multi-choix {
+		display: flex;
+		align-items: center;
+		gap: 0.55rem;
+		padding: 0.4rem 0.5rem;
+		font-weight: 400;
+		white-space: nowrap;
+		margin: 0;
+		cursor: pointer;
+	}
+	.multi-choix input {
+		width: 1.1rem;
+		height: 1.1rem;
 	}
 	.menu-statut {
 		position: relative;
