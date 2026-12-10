@@ -211,7 +211,7 @@ create trigger journal_corbeille after update of deleted_at on public.bases_lign
   for each row execute function public.journal_base_ligne();
 
 -- ---------------------------------------------------------------------
--- 5. Pack viticole : base de départ (onglets, colonnes, cépages)
+-- 5. Pack viticole : base de départ (onglets et colonnes, sans données)
 -- ---------------------------------------------------------------------
 create or replace function public._installer_base_viticole(p_espace uuid)
 returns void
@@ -221,8 +221,6 @@ set search_path = public
 as $$
 declare
   v_app uuid; v_cep uuid; v_dae uuid; v_rec uuid;
-  v_nom uuid; v_coul uuid;
-  c record;
 begin
   -- Déjà installée (éventuellement archivée) : on la ressort telle quelle
   if exists (select 1 from bases_onglets where espace_id = p_espace and origine is not null and deleted_at is null) then
@@ -238,8 +236,8 @@ begin
   insert into bases_colonnes (espace_id, onglet_id, nom, type, cle, ordre) values (p_espace, v_app, 'Appellation', 'texte', 'nom', 1);
   insert into bases_colonnes (espace_id, onglet_id, nom, type, cle, options, ordre) values (p_espace, v_app, 'SIQO', 'liste', 'siqo', array['AOP', 'IGP', 'VSIG'], 2);
 
-  insert into bases_colonnes (espace_id, onglet_id, nom, type, cle, ordre) values (p_espace, v_cep, 'Cépage', 'texte', 'nom', 1) returning id into v_nom;
-  insert into bases_colonnes (espace_id, onglet_id, nom, type, cle, options, ordre) values (p_espace, v_cep, 'Couleur', 'liste', 'couleur', array['Noir', 'Blanc', 'Gris', 'Rose'], 2) returning id into v_coul;
+  insert into bases_colonnes (espace_id, onglet_id, nom, type, cle, ordre) values (p_espace, v_cep, 'Cépage', 'texte', 'nom', 1);
+  insert into bases_colonnes (espace_id, onglet_id, nom, type, cle, options, ordre) values (p_espace, v_cep, 'Couleur', 'liste', 'couleur', array['Noir', 'Blanc', 'Gris', 'Rose'], 2);
 
   insert into bases_colonnes (espace_id, onglet_id, nom, type, cle, onglet_lie_id, ordre) values (p_espace, v_dae, 'Appellation', 'lien', 'appellation', v_app, 1);
   insert into bases_colonnes (espace_id, onglet_id, nom, type, cle, options, ordre) values (p_espace, v_dae, 'Couleur', 'liste', 'couleur', array['Blanc', 'Rouge', 'Rosé', 'Ambré', 'Tuilé'], 2);
@@ -254,24 +252,6 @@ begin
   insert into bases_colonnes (espace_id, onglet_id, nom, type, cle, onglet_lie_id, ordre) values (p_espace, v_rec, 'Cépage', 'lien', 'cepage', v_cep, 4);
   insert into bases_colonnes (espace_id, onglet_id, nom, type, cle, ordre) values (p_espace, v_rec, 'Code INAO', 'code', 'code_inao', 5);
 
-  -- Cépages courants (la liste se complète ou se remplace par un import)
-  for c in select * from (values
-    ('Grenache noir','Noir'),('Syrah','Noir'),('Mourvèdre','Noir'),('Carignan noir','Noir'),('Cinsault','Noir'),
-    ('Lladoner pelut','Noir'),('Merlot','Noir'),('Cabernet sauvignon','Noir'),('Cabernet franc','Noir'),('Pinot noir','Noir'),
-    ('Gamay','Noir'),('Malbec','Noir'),('Marselan','Noir'),('Tannat','Noir'),('Petit verdot','Noir'),
-    ('Alicante Henri Bouschet','Noir'),('Caladoc','Noir'),('Muscat de Hambourg','Noir'),('Négrette','Noir'),('Fer servadou','Noir'),
-    ('Mondeuse','Noir'),('Poulsard','Noir'),('Trousseau','Noir'),('Nielluccio','Noir'),('Sciaccarellu','Noir'),
-    ('Chardonnay','Blanc'),('Sauvignon blanc','Blanc'),('Chenin blanc','Blanc'),('Viognier','Blanc'),('Roussanne','Blanc'),
-    ('Marsanne','Blanc'),('Grenache blanc','Blanc'),('Macabeu','Blanc'),('Muscat à petits grains blancs','Blanc'),('Muscat d''Alexandrie','Blanc'),
-    ('Vermentino','Blanc'),('Clairette','Blanc'),('Bourboulenc','Blanc'),('Piquepoul blanc','Blanc'),('Ugni blanc','Blanc'),
-    ('Colombard','Blanc'),('Sémillon','Blanc'),('Muscadelle','Blanc'),('Riesling','Blanc'),('Gewurztraminer','Rose'),
-    ('Pinot blanc','Blanc'),('Melon','Blanc'),('Aligoté','Blanc'),('Gros manseng','Blanc'),('Petit manseng','Blanc'),
-    ('Savagnin','Blanc'),('Mauzac','Blanc'),('Tourbat','Blanc'),('Grenache gris','Gris'),('Pinot gris','Gris'),
-    ('Sauvignon gris','Gris'),('Carignan blanc','Blanc'),('Carignan gris','Gris'),('Muscat à petits grains rouges','Rose')
-  ) as v(nom, couleur) loop
-    insert into bases_lignes (espace_id, onglet_id, valeurs)
-    values (p_espace, v_cep, jsonb_build_object(v_nom::text, c.nom, v_coul::text, c.couleur));
-  end loop;
 end;
 $$;
 revoke all on function public._installer_base_viticole(uuid) from public, anon, authenticated;

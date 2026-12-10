@@ -5,9 +5,9 @@ set request.jwt.claim.sub = 'abababab-0000-0000-0000-00000000000a';
 select creer_espace('prestataire','Cabinet B') as esp \gset
 select 'B1 neutre : aucun onglet (attendu 0)' t, count(*) from bases_onglets;
 select activer_pack(:'esp', 'viticole', true);
-select 'B2 pack : 4 onglets, 15 colonnes, cépages (attendu 4, 15, >50)' t, (select count(*) from bases_onglets), (select count(*) from bases_colonnes), (select count(*) from bases_lignes);
+select 'B2 pack : 4 onglets, 15 colonnes, aucune ligne (attendu 4, 15, 0)' t, (select count(*) from bases_onglets), (select count(*) from bases_colonnes), (select count(*) from bases_lignes);
 select activer_pack(:'esp', 'viticole', false);
-select 'B3 désactivé : archivés, rien supprimé (attendu 4, >50)' t, (select count(*) from bases_onglets where archived_at is not null), (select count(*) from bases_lignes where deleted_at is null);
+select 'B3 désactivé : archivés, rien supprimé (attendu 4, 0)' t, (select count(*) from bases_onglets where archived_at is not null), (select count(*) from bases_lignes where deleted_at is null);
 select activer_pack(:'esp', 'viticole', true);
 select 'B4 réactivé : pas de doublon (attendu 4, 0 archivé)' t, (select count(*) from bases_onglets), (select count(*) from bases_onglets where archived_at is not null);
 select id as dae from bases_onglets where origine = 'codes_dae' \gset

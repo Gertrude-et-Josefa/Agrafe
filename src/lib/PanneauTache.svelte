@@ -5,6 +5,9 @@
 	import { hm, secondes } from '#lib/duree.js';
 	import StatutTemps from '#lib/StatutTemps.svelte';
 	import { suivi, chargerParTache, cocher } from '#lib/suivi.svelte.js';
+	import AjoutLien from '#lib/AjoutLien.svelte';
+	import LiensAffiches from '#lib/LiensAffiches.svelte';
+	import { chargerLiens, liensDeLaTache, ajouterLien, retirerLien } from '#lib/liens.svelte.js';
 	import { ref } from '#lib/referentiel.svelte.js';
 	import {
 		libelleTache,
@@ -49,7 +52,10 @@
 	});
 	$effect(() => {
 		chargerParTache(t.id);
+		chargerLiens('tache_id', [t.id]);
 	});
+	let ajoutLien = $state(false);
+	const liensTache = $derived(liensDeLaTache(t.id));
 	const aCocher = $derived(suivi.parTache[t.id] ?? []);
 	const clientId = $derived(t.client_id ?? ref.entreprises.find((e) => e.id === t.entreprise_id)?.client_id ?? null);
 	const total = $derived(temps.reduce((s, x) => s + (x.fin ? secondes(x.debut, x.fin) : 0), 0) / 60);
@@ -151,6 +157,24 @@
 		<textarea id="note-tache" rows="2" value={t.note ?? ''} onchange={(e) => agir(() => modifierTache('taches', t.id, { note: e.currentTarget.value.trim() || null }))}></textarea>
 	</div>
 
+	<div class="bloc">
+		<span class="titre">Liens</span>
+		{#if liensTache.length}
+			<div><LiensAffiches liste={liensTache} onretirer={(l) => confirm(`Retirer le lien « ${l.nom} » ?`) && agir(() => retirerLien(l))} /></div>
+		{/if}
+		{#if ajoutLien}
+			<AjoutLien
+				onajout={async (l) => {
+					for (const x of l) await ajouterLien(t.espace_id, { ...x, tache_id: t.id });
+					ajoutLien = false;
+				}}
+				onannuler={() => (ajoutLien = false)}
+			/>
+		{:else}
+			<button type="button" class="lien ajout-lien" onclick={() => (ajoutLien = true)}>+ Lien</button>
+		{/if}
+	</div>
+
 	{#if clientId && t.entreprise_id}
 		<a class="lien-suivi" href="/clients/{clientId}?onglet={t.entreprise_id}&sous=suivi">Notes et messages</a>
 	{/if}
@@ -184,6 +208,10 @@
 	}
 	.cases small {
 		color: var(--texte-doux);
+	}
+	.ajout-lien {
+		align-self: flex-start;
+		font-size: 0.9rem;
 	}
 	.lien-suivi {
 		font-size: 0.9rem;

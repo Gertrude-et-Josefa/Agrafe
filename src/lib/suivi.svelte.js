@@ -2,6 +2,7 @@ import { supabase } from '#lib/supabase.js';
 import { ref, nomClient } from '#lib/referentiel.svelte.js';
 import { taches, creerTache, creerChose } from '#lib/taches.svelte.js';
 import { auth } from '#lib/session.svelte.js';
+import { ajouterLien, chargerLiens } from '#lib/liens.svelte.js';
 
 /**
  * Module Suivi : notes privées et messages au client, par entreprise.
@@ -51,6 +52,7 @@ export async function chargerEntreprise(entrepriseId) {
 	suivi.parEntreprise[entrepriseId] = data ?? [];
 	const ids = (data ?? []).map((x) => x.id);
 	if (ids.length) {
+		await chargerLiens('suivi_id', ids);
 		const f = await supabase.from('fichiers').select('*').in('suivi_id', ids).is('deleted_at', null);
 		if (!f.error) suivi.fichiers = [...suivi.fichiers.filter((x) => !ids.includes(x.suivi_id)), ...(f.data ?? [])];
 	}
@@ -127,7 +129,7 @@ export function ouvrirWhatsApp(entrepriseId, texte) {
 
 /**
  * Dépose une note ou un message.
- * @param {{ entrepriseId: string, type: 'note' | 'message', texte: string, date?: string, tache?: { id?: string, nouvelle?: string } | null, fichiers?: File[], whatsapp?: boolean }} p
+ * @param {{ entrepriseId: string, type: 'note' | 'message', texte: string, date?: string, tache?: { id?: string, nouvelle?: string } | null, fichiers?: File[], liens?: { nom: string, url: string, source: string, dossier: boolean }[], whatsapp?: boolean }} p
  */
 export async function deposer(p) {
 	const espace = suivi.espaceId ?? taches.espaceId;
@@ -166,19 +168,21 @@ export async function deposer(p) {
 	};
 
 	let principale = null;
-	if (note || p.fichiers?.length || tacheId) principale = await inserer({ texte: note, tache_id: tacheId });
+	if (note || p.fichiers?.length || p.liens?.length || tacheId) principale = await inserer({ texte: note, tache_id: tacheId });
 	for (const titre of choses) {
 		const c = await creerChose({ titre, entreprise_id: p.entrepriseId, client_id: clientId });
 		await inserer({ texte: titre, chose_id: c.id, type: 'note', lu_le: new Date().toISOString(), whatsapp: false });
 	}
 	if (principale && p.fichiers?.length) for (const f of p.fichiers) await joindre(principale, f);
+	if (principale && p.liens?.length) for (const l of p.liens) await ajouterLien(principale.espace_id, { ...l, suivi_id: principale.id });
 
 	suivi.parEntreprise[p.entrepriseId] = [...crees, ...(suivi.parEntreprise[p.entrepriseId] ?? [])].sort(
 		(a, b) => b.date_suivi.localeCompare(a.date_suivi) || b.created_at.localeCompare(a.created_at)
 	);
 	suivi.nonLus = [...crees.filter((x) => !x.lu_le), ...suivi.nonLus];
 	if (tacheId) suivi.parTache[tacheId] = [...(suivi.parTache[tacheId] ?? []), ...crees.filter((x) => x.tache_id === tacheId)];
-	if (p.whatsapp && p.type === 'message' && note) ouvrirWhatsApp(p.entrepriseId, note);
+	if (p.whatsapp && p.type === 'message' && (note || p.liens?.length))
+		ouvrirWhatsApp(p.entrepriseId, [note, ...(p.liens ?? []).map((l) => `${l.nom} : ${l.url}`)].filter(Boolean).join('\n'));
 	return { principale, note, choses };
 }
 

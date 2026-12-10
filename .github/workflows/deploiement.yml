@@ -33,6 +33,10 @@ jobs:
         env:
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          # Sélecteur Google Drive (facultatif) : identifiants publics, limités au domaine du site
+          VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
+          VITE_GOOGLE_CLE_API: ${{ vars.VITE_GOOGLE_CLE_API }}
+          VITE_GOOGLE_NUMERO_PROJET: ${{ vars.VITE_GOOGLE_NUMERO_PROJET }}
 
       - name: Envoi chez o2switch
         # lftp en FTPS (chiffré), qui gère la reprise de session TLS exigée par le serveur.

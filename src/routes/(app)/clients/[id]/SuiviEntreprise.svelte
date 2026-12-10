@@ -1,6 +1,8 @@
 <script>
 	import { messageErreur } from '#lib/erreurs.js';
 	import Composeur from '#lib/Composeur.svelte';
+	import LiensAffiches from '#lib/LiensAffiches.svelte';
+	import { liensDuSuivi, retirerLien } from '#lib/liens.svelte.js';
 	import { taches, libelleTache, statutAffiche } from '#lib/taches.svelte.js';
 	import { suivi, chargerEntreprise, fichiersDuSuivi, auteur, modifierSuivi, cocher, ouvrirWhatsApp, ouvrirPieceJointe } from '#lib/suivi.svelte.js';
 
@@ -77,6 +79,7 @@
 {/snippet}
 
 {#snippet pj(/** @type {any} */ e)}
+	<LiensAffiches liste={liensDuSuivi(e.id)} onretirer={(l) => confirm(`Retirer le lien « ${l.nom} » ?`) && agir(() => retirerLien(l))} />
 	{#each fichiersDuSuivi(e.id) as f (f.id)}
 		<button type="button" class="pj" onclick={() => agir(() => ouvrirPieceJointe(f))}>
 			<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M20 11.5l-8.2 8.2a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.4 8.4a1.7 1.7 0 0 1-2.4-2.4l7.7-7.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>

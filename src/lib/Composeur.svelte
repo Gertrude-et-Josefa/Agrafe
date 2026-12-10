@@ -4,6 +4,8 @@
 	import { ref, nomClient, clientsActifs } from '#lib/referentiel.svelte.js';
 	import { taches, libelleTache, estFaite } from '#lib/taches.svelte.js';
 	import { deposer, dureeMentionnee, ajouterTempsDepuisNote } from '#lib/suivi.svelte.js';
+	import AjoutLien from '#lib/AjoutLien.svelte';
+	import LiensAffiches from '#lib/LiensAffiches.svelte';
 
 	/**
 	 * Saisie d'une note privée ou d'un message au client.
@@ -19,6 +21,9 @@
 	let whatsapp = $state(false);
 	/** @type {File[]} */
 	let fichiers = $state([]);
+	/** @type {{ nom: string, url: string, source: string, dossier: boolean }[]} */
+	let liensJoints = $state([]);
+	let ajoutLien = $state(false);
 	/** @type {{ id?: string, nouvelle?: string, libelle: string } | null} */
 	let tache = $state(null);
 	// svelte-ignore state_referenced_locally
@@ -107,15 +112,17 @@
 	// ------------------------------------------------ envoi
 	async function envoyer() {
 		if (!ent || envoi) return;
-		if (!texte.trim() && !fichiers.length && !tache) return;
+		if (!texte.trim() && !fichiers.length && !liensJoints.length && !tache) return;
 		envoi = true;
 		erreur = '';
 		try {
-			const { principale, note } = await deposer({ entrepriseId: ent, type: mode, texte, date, tache, fichiers, whatsapp: mode === 'message' && whatsapp });
+			const { principale, note } = await deposer({ entrepriseId: ent, type: mode, texte, date, tache, fichiers, liens: liensJoints, whatsapp: mode === 'message' && whatsapp });
 			const minutes = principale && note ? dureeMentionnee(note) : null;
 			propositionTemps = minutes ? { e: principale, minutes } : null;
 			texte = '';
 			fichiers = [];
+			liensJoints = [];
+			ajoutLien = false;
 			tache = null;
 			whatsapp = false;
 			ondepose();
@@ -181,6 +188,13 @@
 		{/if}
 	</div>
 
+	{#if ajoutLien}
+		<AjoutLien onajout={(l) => { liensJoints = [...liensJoints, ...l]; ajoutLien = false; }} onannuler={() => (ajoutLien = false)} />
+	{/if}
+	{#if liensJoints.length}
+		<div><LiensAffiches liste={liensJoints} onretirer={(l) => (liensJoints = liensJoints.filter((x) => x !== l))} /></div>
+	{/if}
+
 	{#if tache || fichiers.length}
 		<div class="pastilles">
 			{#if tache}<span class="pastille">{tache.libelle}<button type="button" aria-label="Retirer la tâche" onclick={() => (tache = null)}>×</button></span>{/if}
@@ -196,6 +210,9 @@
 			<button type="button" class="icone" aria-label="Joindre un fichier" title="Joindre un fichier" onclick={() => champFichier?.click()}>
 				<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M20 11.5l-8.2 8.2a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.4 8.4a1.7 1.7 0 0 1-2.4-2.4l7.7-7.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
 			</button>
+			<button type="button" class="icone" aria-label="Joindre un lien" title="Joindre un lien (Drive, Excel…)" aria-expanded={ajoutLien} onclick={() => (ajoutLien = !ajoutLien)}>
+				<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+			</button>
 			{#if !compact}
 				<label for="{uid}-date" class="visuellement-cache">Date</label>
 				<input id="{uid}-date" class="date" type="date" bind:value={date} />
@@ -205,7 +222,7 @@
 			{#if mode === 'message'}
 				<label class="case"><input type="checkbox" bind:checked={whatsapp} /> Aussi par WhatsApp</label>
 			{/if}
-			<button type="submit" class="bouton" disabled={envoi || !ent || (!texte.trim() && !fichiers.length && !tache)}>{mode === 'message' ? 'Envoyer' : 'Déposer'}</button>
+			<button type="submit" class="bouton" disabled={envoi || !ent || (!texte.trim() && !fichiers.length && !liensJoints.length && !tache)}>{mode === 'message' ? 'Envoyer' : 'Déposer'}</button>
 		</div>
 	</div>
 
