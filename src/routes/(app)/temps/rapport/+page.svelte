@@ -9,7 +9,6 @@
 	import { espaces, espaceActif } from '#lib/espace.svelte.js';
 	import { ref, nomClient, nomProjet, projetsDuClient, nomEntreprise, nomAffiche } from '#lib/referentiel.svelte.js';
 	import { fabriquerPdf, remettre, sansImpression } from '#lib/pdfRapport.js';
-	import { libelleStatut } from '#lib/statut.js';
 	import { secondes, minutesArrondies, hm, hms, heure, jour, decimales, versChampJour } from '#lib/duree.js';
 	import { messageErreur } from '#lib/erreurs.js';
 	import { page } from '$app/state';
@@ -235,6 +234,10 @@
 
 	/** Sur le PDF, la colonne Statut n'apparaît que si les temps n'ont pas tous le même statut */
 	let statutsVaries = $derived(new Set(temps.map((t) => `${t.facturable}${t.facture}${t.paye}`)).size > 1);
+	// Sur le relevé remis au client : seuls les temps non facturables sont signalés, comme « Offert »
+	let avecOffert = $derived(temps.some((t) => !t.facturable));
+	// Remise à appliquer sur la facture : part du temps réalisé qui n'est pas facturée
+	let remise = $derived(totalMinutes > 0 && totalFacturable < totalMinutes ? ((totalMinutes - totalFacturable) / totalMinutes) * 100 : 0);
 
 	let avecDeplacements = $derived(parClient.some((l) => l.deplacements > 0));
 
@@ -384,8 +387,7 @@
 
 	// Nom proposé à l'enregistrement : Suivi des temps « client » au date d'extraction
 	const nomExport = $derived.by(() => {
-		const e = entrepriseId ? ref.entreprises.find((x) => x.id === entrepriseId) : null;
-		const client = clientId ? nomClient(clientId) : e ? nomClient(e.client_id) : titreClient;
+		const client = titreClient;
 		const auj = new Date().toLocaleDateString('fr-FR').replaceAll('/', '-');
 		return `Suivi des temps ${client || 'tous les clients'} au ${auj}`.replace(/[\\/:*?"<>|]+/g, '-');
 	});
@@ -406,7 +408,7 @@
 		try {
 			const avecHeuresClient = parClient.length > 1 || (!clientId && !entrepriseId);
 			const dateFr = (/** @type {string} */ d) => new Date(`${d}T00:00:00`).toLocaleDateString('fr-FR');
-			const entetes = ['Date', 'Horaires', ...(libellesVaries ? ['Client'] : []), 'Projet', 'Description', 'Durée', ...(statutsVaries ? ['Statut'] : [])];
+			const entetes = ['Date', 'Horaires', ...(libellesVaries ? ['Client'] : []), 'Projet', 'Description', 'Durée', ...(avecOffert ? [''] : [])];
 			const fichier = await fabriquerPdf({
 				emetteur: espaceActif()?.nom ?? '',
 				titre: 'Relevé de temps',
@@ -435,7 +437,7 @@
 							nomProjet(t.projet_id) ? `#${nomProjet(t.projet_id)}` : '',
 							{ note: t.note ?? '', etiquettes: etiq },
 							hms(duree(t)),
-							...(statutsVaries ? [libelleStatut(t)] : [])
+							...(avecOffert ? [t.facturable ? '' : 'Offert'] : [])
 						];
 					})
 				},
@@ -449,18 +451,14 @@
 		}
 	}
 
+	// Titre du relevé : le nom de l'entreprise (le client seulement s'il n'y a pas d'entreprise)
 	let titreClient = $derived.by(() => {
-		const libelles = [...new Set(temps.map(libelleClient))];
-		if (libelles.length === 1) return libelles[0];
-		if (entrepriseId) {
-			const e = ref.entreprises.find((x) => x.id === entrepriseId);
-			return e ? `${e.nom} - ${nomClient(e.client_id)}` : '';
-		}
-		if (clientId) {
-			const ents = [...new Set(temps.map((t) => nomEntreprise(t.entreprise_id)).filter(Boolean))];
-			return ents.length ? `${ents.join(', ')} - ${nomClient(clientId)}` : nomClient(clientId);
-		}
-		return 'Tous les clients';
+		if (entrepriseId) return nomEntreprise(entrepriseId) || '';
+		const ents = [...new Set(temps.map((t) => nomEntreprise(t.entreprise_id)).filter(Boolean))];
+		if (ents.length) return ents.join(', ');
+		if (clientId) return nomClient(clientId);
+		const clis = [...new Set(temps.map((t) => nomClient(t.client_id)).filter(Boolean))];
+		return clis.length === 1 ? clis[0] : 'Tous les clients';
 	});
 </script>
 
@@ -570,7 +568,7 @@
 		<p class="titre">Heures</p>
 		<dl>
 			<div><dt>Réalisé</dt><dd>{hm(totalMinutes)} <span class="decimal">{decimales(totalMinutes)} h</span></dd></div>
-			<div><dt>Facturable</dt><dd>{hm(totalFacturable)} <span class="decimal">{decimales(totalFacturable)} h</span></dd></div>
+			<div><dt>Facturable</dt><dd>{#if remise}<span class="remise no-print">-{remise.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} %</span>{/if}{hm(totalFacturable)} <span class="decimal">{decimales(totalFacturable)} h</span></dd></div>
 			<div class="no-print"><dt>Déjà facturé</dt><dd>{hm(totalFacture)} <span class="decimal">{decimales(totalFacture)} h</span></dd></div>
 		</dl>
 	</div>
@@ -656,7 +654,7 @@
 				<th scope="col">Description</th>
 				<th scope="col">Durée</th>
 				<th scope="col" class="no-print">Statut</th>
-				{#if statutsVaries}<th scope="col" class="seulement-impression">Statut</th>{/if}
+				{#if avecOffert}<th scope="col" class="seulement-impression"><span class="visuellement-cache">Offert</span></th>{/if}
 				<th scope="col" class="no-print"><span class="visuellement-cache">Modifier</span></th>
 			</tr>
 		</thead>
@@ -674,7 +672,7 @@
 					</td>
 					<td class="nombre">{hms(duree(t))}</td>
 					<td class="no-print"><StatutTemps {t} onchange={(champs) => changerStatut(t, champs)} /></td>
-					{#if statutsVaries}<td class="seulement-impression"><StatutTemps {t} /></td>{/if}
+					{#if avecOffert}<td class="seulement-impression offert">{t.facturable ? '' : 'Offert'}</td>{/if}
 					<td class="no-print">
 						<button
 							type="button"
@@ -694,7 +692,7 @@
 				<td class="no-print"></td>
 				<th scope="row" colspan={libellesVaries ? 5 : 4}>Total</th>
 				<td class="nombre">{hm(totalMinutes)} <span class="decimal">{decimales(totalMinutes)} h</span></td>
-				{#if statutsVaries}<td class="seulement-impression"></td>{/if}
+				{#if avecOffert}<td class="seulement-impression"></td>{/if}
 				<td class="no-print"></td>
 				<td class="no-print"></td>
 			</tr>
@@ -1157,6 +1155,15 @@
 	}
 	.mention-editeur {
 		display: none;
+	}
+	.remise {
+		margin-right: 0.6rem;
+		font-size: 0.8em;
+		font-weight: 600;
+		color: var(--erreur);
+	}
+	.offert {
+		font-style: italic;
 	}
 	.decimal {
 		font-size: 0.75em;
