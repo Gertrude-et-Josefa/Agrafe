@@ -73,11 +73,34 @@ export async function supprimerAcces(a) {
  * @param {any} a @returns {boolean} identifiant copié ?
  */
 export function ouvrirAcces(a) {
-	let copie = false;
-	if (a.identifiant && navigator.clipboard) {
-		navigator.clipboard.writeText(a.identifiant).catch(() => {});
-		copie = true;
-	}
+	const copie = a.identifiant ? copierTout(a.identifiant) : false;
 	window.open(a.url, '_blank', 'noopener');
 	return copie;
+}
+
+/**
+ * Copie immédiate, avant que la nouvelle fenêtre ne prenne la main
+ * (la copie différée échoue dès que la page perd le focus).
+ * @param {string} texte
+ */
+function copierTout(texte) {
+	let ok = false;
+	try {
+		const zone = document.createElement('textarea');
+		zone.value = texte;
+		zone.setAttribute('readonly', '');
+		zone.style.position = 'fixed';
+		zone.style.opacity = '0';
+		document.body.appendChild(zone);
+		zone.select();
+		ok = document.execCommand('copy');
+		zone.remove();
+	} catch {
+		ok = false;
+	}
+	if (!ok && navigator.clipboard) {
+		navigator.clipboard.writeText(texte).catch(() => {});
+		ok = true;
+	}
+	return ok;
 }
