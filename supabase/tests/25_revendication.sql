@@ -38,3 +38,11 @@ set request.jwt.claim.sub = '32323232-0000-0000-0000-000000000032';
 update taches set deleted_at = now() where assignation_speciale = :'a' and millesime = 2025;
 select generer_taches(:'esp');
 select 'V7 échéance supprimée non recréée, les autres restent (attendu 2 actives, 3 en tout)' x, count(*) filter (where deleted_at is null), count(*) from taches where assignation_speciale = :'a';
+-- Mois exclus
+insert into taches_catalogue (espace_id, nom, recurrente, frequence, intervalle, jour_mois) values (:'esp', 'DRM', true, 'mois', 1, 10) returning id as drm \gset
+select assigner_tache(:'drm', :'ent', date_trunc('month', current_date)::date + 9) as ad \gset
+select 'V8 avant exclusion (attendu 13 ou 12)' x, count(*) from taches where assignation_id = :'ad' and deleted_at is null;
+update taches_catalogue set mois_exclus = '{8,9}' where id = :'drm';
+select generer_taches(:'esp');
+select 'V9 août et septembre exclus (attendu 0)' x, count(*) from taches where assignation_id = :'ad' and deleted_at is null and extract(month from echeance) in (8,9);
+select 'V10 les autres mois restent (attendu 10 ou 11)' x, count(*) from taches where assignation_id = :'ad' and deleted_at is null;

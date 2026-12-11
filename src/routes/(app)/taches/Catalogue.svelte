@@ -60,6 +60,13 @@
 		}
 	}
 
+	/** @param {number} m */
+	function basculerMois(m) {
+		if (!edition) return;
+		const l = edition.mois_exclus ?? [];
+		edition.mois_exclus = l.includes(m) ? l.filter((/** @type {number} */ x) => x !== m) : [...l, m].sort((a, b) => a - b);
+	}
+	const MOIS_COURTS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 	const MOIS_LONGS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 
 	// Nom des tâches : exemples concrets avec la prochaine échéance
@@ -89,7 +96,9 @@
 		if (!edition?.id) return;
 		const { id, created_at, updated_at, deleted_at, archived_at, espace_id, duree, points, nouveauPoint, sites, ...reste } = edition;
 		try {
-			const c = await creerCatalogue({ ...reste, nom: `${edition.nom} (copie)` });
+			// champs vides du formulaire ('') : null pour la base
+			const propre = Object.fromEntries(Object.entries(reste).map(([k, v]) => [k, v === '' ? null : v]));
+			const c = await creerCatalogue({ ...propre, nom: `${edition.nom} (copie)` });
 			if (taches.verification && points?.length) await enregistrerPoints(c.id, points.map((/** @type {any} */ p) => ({ libelle: p.libelle })));
 			if (sites?.length) await enregistrerSites(c.id, sites);
 			ouvrir(c);
@@ -150,6 +159,7 @@
 		const valeurs = {
 			nom: e.nom.trim(),
 			...(e.special !== undefined ? { special: e.special || null } : {}),
+			...(e.mois_exclus !== undefined ? { mois_exclus: e.recurrente && e.frequence === 'mois' ? e.mois_exclus : [] } : {}),
 			recurrente: e.special ? false : e.recurrente,
 			frequence: e.frequence,
 			intervalle: Math.max(1, Number(e.intervalle) || 1),
@@ -305,6 +315,15 @@
 								{:else}
 									<span>du mois</span>
 								{/if}
+							</div>
+						{/if}
+
+						{#if edition.frequence === 'mois'}
+							<span class="nom-regle">Sauf</span>
+							<div class="choix-nom mois-exclus" role="group" aria-label="Sauf">
+								{#each MOIS_LONGS as m, i (m)}
+									<button type="button" role="checkbox" aria-checked={(edition.mois_exclus ?? []).includes(i + 1)} onclick={() => basculerMois(i + 1)}>{MOIS_COURTS[i]}</button>
+								{/each}
 							</div>
 						{/if}
 
@@ -600,6 +619,10 @@
 		background: var(--carte);
 		color: var(--petrole);
 		cursor: pointer;
+	}
+	.mois-exclus button {
+		padding: 0.35rem 0.6rem;
+		min-width: 3.2rem;
 	}
 	.choix-nom button[aria-checked='true'] {
 		border-color: var(--citron);

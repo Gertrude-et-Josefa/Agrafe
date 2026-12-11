@@ -121,6 +121,9 @@ $$;
 revoke all on function public.generer_speciales(uuid) from public, anon;
 grant execute on function public.generer_speciales(uuid) to authenticated;
 
+-- Tâches au mois : mois sans échéance (« sauf août »)
+alter table public.taches_catalogue add column if not exists mois_exclus smallint[] not null default '{}';
+
 create or replace function public.generer_taches(p_espace uuid)
 returns integer
 language plpgsql
@@ -145,7 +148,7 @@ begin
   select id into v_statut from statuts_taches where espace_id = p_espace and cle = 'a_faire' and deleted_at is null;
 
   for a in
-    select ta.*, c.nom, c.recurrente, c.frequence, c.intervalle, c.fin_type, c.fin_date, c.fin_nombre, c.jour_mois, c.mois_annee
+    select ta.*, c.nom, c.recurrente, c.frequence, c.intervalle, c.fin_type, c.fin_date, c.fin_nombre, c.jour_mois, c.mois_annee, c.mois_exclus
       from taches_assignees ta
       join taches_catalogue c on c.id = ta.catalogue_id
      where ta.espace_id = p_espace and ta.deleted_at is null
@@ -185,6 +188,14 @@ begin
       exit when a.fin_type = 'date' and a.fin_date is not null and v_date > a.fin_date;
       exit when a.fin_le is not null and v_date > a.fin_le;   -- fin propre à cette entreprise
       exit when a.fin_type = 'nombre' and a.fin_nombre is not null and v_compte >= a.fin_nombre;
+      if a.frequence = 'mois' and extract(month from v_date)::smallint = any (a.mois_exclus) then
+        -- mois exclu : l'échéance déjà prévue et pas commencée part à la corbeille
+        update taches set deleted_at = now()
+         where assignation_id = a.id and echeance = v_date and deleted_at is null
+           and fait_le is null and statut_id is not distinct from v_statut
+           and not exists (select 1 from temps where temps.tache_id = taches.id and temps.deleted_at is null);
+        continue;
+      end if;
       v_compte := v_compte + 1;
       insert into taches (espace_id, catalogue_id, assignation_id, client_id, entreprise_id, nom, echeance, statut_id)
       values (p_espace, a.catalogue_id, a.id, a.client_id, a.entreprise_id, a.nom, v_date, v_statut)
