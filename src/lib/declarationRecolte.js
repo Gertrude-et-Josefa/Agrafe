@@ -278,12 +278,17 @@ export function analyserCsv(texte) {
 	return { millesime, cvi: '', siret: '', raison: '', numero: '', produits: [...produits.values()] };
 }
 
-/** Morceaux de texte d'un PDF (texte réel du document douane) @param {File} fichier */
-export async function motsPdf(fichier) {
+/** Ouvre un PDF avec pdf.js (lecture du texte, aperçu) @param {ArrayBuffer} octets */
+export async function ouvrirPdf(octets) {
 	const pdfjs = await import('pdfjs-dist');
 	const worker = await import('pdfjs-dist/build/pdf.worker.min.mjs?url');
 	pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
-	const doc = await pdfjs.getDocument({ data: new Uint8Array(await fichier.arrayBuffer()) }).promise;
+	return pdfjs.getDocument({ data: new Uint8Array(octets.slice(0)) }).promise;
+}
+
+/** Morceaux de texte d'un PDF (texte réel du document douane) @param {File} fichier */
+export async function motsPdf(fichier) {
+	const doc = await ouvrirPdf(await fichier.arrayBuffer());
 	/** @type {Mot[][]} */
 	const pages = [];
 	for (let i = 1; i <= doc.numPages; i++) {

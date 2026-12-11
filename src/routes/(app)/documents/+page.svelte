@@ -10,6 +10,7 @@
 	import ImportNotion from './ImportNotion.svelte';
 	import Sites from './Sites.svelte';
 	import Labels from './Labels.svelte';
+	import Trames from './Trames.svelte';
 	import CahiersCharges from './CahiersCharges.svelte';
 	import ReferentielVue from './ReferentielVue.svelte';
 	let admin = $state(false);
@@ -18,7 +19,7 @@
 		supabase.rpc('est_administrateur').then(({ data }) => (admin = !!data));
 	});
 
-	let onglet = $state(/** @type {'documents' | 'cdc' | 'sites' | 'labels'} */ (['sites', 'labels'].includes(page.url.searchParams.get('onglet') ?? '') ? page.url.searchParams.get('onglet') : 'documents'));
+	let onglet = $state(/** @type {'documents' | 'cdc' | 'sites' | 'labels' | 'trames'} */ (['sites', 'labels', 'trames'].includes(page.url.searchParams.get('onglet') ?? '') ? page.url.searchParams.get('onglet') : 'documents'));
 	let erreur = $state('');
 	/** @type {any[]} */
 	let dossiers = $state([]);
@@ -190,7 +191,7 @@
 	<h1>Référentiel</h1>
 	<div class="actions">
 		{#if onglet === 'documents'}<button class="bouton secondaire" onclick={() => (importer = true)}>Importer</button>{/if}
-		{#if onglet !== 'sites' && onglet !== 'labels'}<button class="bouton" onclick={nouveau}>{onglet === 'cdc' ? '+ Cahier des charges' : '+ Nouveau document'}</button>{/if}
+		{#if onglet !== 'sites' && onglet !== 'labels' && onglet !== 'trames'}<button class="bouton" onclick={nouveau}>{onglet === 'cdc' ? '+ Cahier des charges' : '+ Nouveau document'}</button>{/if}
 	</div>
 </div>
 
@@ -199,6 +200,7 @@
 	{#if viti}<button role="tab" aria-selected={onglet === 'cdc'} onclick={() => (onglet = 'cdc')}>Cahiers des charges</button>{/if}
 	<button role="tab" aria-selected={onglet === 'sites'} onclick={() => (onglet = 'sites')}>Sites</button>
 	{#if viti}<button role="tab" aria-selected={onglet === 'labels'} onclick={() => (onglet = 'labels')}>Labels</button>{/if}
+	{#if viti}<button role="tab" aria-selected={onglet === 'trames'} onclick={() => (onglet = 'trames')}>Trames</button>{/if}
 </div>
 
 {#if erreur}<p class="message erreur" role="alert">{erreur}</p>{/if}
@@ -209,6 +211,8 @@
 	<Sites />
 {:else if onglet === 'labels' && viti}
 	<Labels />
+{:else if onglet === 'trames' && viti}
+	<Trames />
 {:else if onglet === 'cdc' && viti}
 	<CahiersCharges nouveau={nouveauCdc} />
 {:else if pret}
@@ -324,6 +328,7 @@
 	.onglets {
 		display: flex;
 		gap: 0.1rem;
+		overflow-x: auto;
 		margin-bottom: 1rem;
 		border-bottom: 1px solid var(--bord);
 	}
@@ -336,6 +341,7 @@
 		padding: 0.6rem 0.9rem;
 		color: var(--texte-doux);
 		cursor: pointer;
+		white-space: nowrap;
 	}
 	.onglets button[aria-selected='true'] {
 		color: var(--encre);

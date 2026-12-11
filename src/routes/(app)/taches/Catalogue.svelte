@@ -7,6 +7,7 @@
 	import { taches, rythme, creerCatalogue, modifierTache, assigner, chargerTaches, pointsDe, enregistrerPoints, prochaineEcheance } from '#lib/taches.svelte.js';
 	import Interrupteur from '#lib/Interrupteur.svelte';
 	import { espaceActif } from '#lib/espace.svelte.js';
+	import { DECLARATIONS } from '#lib/trames.js';
 	import { acces, chargerAcces, modifierSite } from '#lib/acces.svelte.js';
 	import { ref as referentiel, clientsActifs } from '#lib/referentiel.svelte.js';
 	import { versChampJour } from '#lib/duree.js';
@@ -254,7 +255,7 @@
 				<li class="element">
 					<button class:actif={c.id === choisie} onclick={() => ouvrir(c)}>
 						<strong>{c.nom}</strong>
-						<span>{c.special === 'revendication' ? 'Revendication' : c.recurrente ? 'Récurrente' : 'Ponctuelle'} · {c.comptage === 'forfait' ? `forfait ${ecrireDuree(c.duree_forfait_min ?? 0)}` : 'temps réel'}</span>
+						<span>{c.special ? (DECLARATIONS.find(([k]) => k === c.special)?.[1] ?? 'Déclaration') : c.recurrente ? 'Récurrente' : 'Ponctuelle'} · {c.comptage === 'forfait' ? `forfait ${ecrireDuree(c.duree_forfait_min ?? 0)}` : 'temps réel'}</span>
 					</button>
 					<button type="button" class="dupliquer" aria-label="Dupliquer {c.nom}" title="Dupliquer" onclick={() => dupliquerDepuisListe(c)}>
 						<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 9h10v10H9zM5 15V5h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
@@ -276,8 +277,8 @@
 				<div class="segments" role="radiogroup" aria-label="Type">
 					<button type="button" role="radio" aria-checked={!edition.recurrente && !edition.special} onclick={() => ((edition.recurrente = false), (edition.special = null))}>Ponctuelle</button>
 					<button type="button" role="radio" aria-checked={edition.recurrente && !edition.special} onclick={() => ((edition.recurrente = true), (edition.special = null))}>Récurrente</button>
-					{#if viti || edition.special === 'revendication'}
-						<button type="button" role="radio" aria-checked={edition.special === 'revendication'} onclick={() => ((edition.recurrente = false), (edition.special = 'revendication'))}>Revendication</button>
+					{#if viti || edition.special}
+						<button type="button" role="radio" aria-checked={!!edition.special} onclick={() => ((edition.recurrente = false), (edition.special ||= 'revendication'))}>Déclaration</button>
 					{/if}
 				</div>
 
@@ -358,8 +359,14 @@
 							<span>jours avant l'échéance</span>
 						</div>
 					</div>
-				{:else if edition.special === 'revendication'}
+				{:else if edition.special}
 					<div class="regle">
+						<label class="nom-regle" for="ca-dec">Déclaration</label>
+						<div class="ligne">
+							<select id="ca-dec" class="auto" bind:value={edition.special}>
+								{#each DECLARATIONS as [k, n] (k)}<option value={k}>{n}</option>{/each}
+							</select>
+						</div>
 						<span class="nom-regle">Sur l'Accueil</span>
 						<div class="ligne">
 							<label for="ca-ant-r" class="visuellement-cache">Jours avant l'échéance</label>

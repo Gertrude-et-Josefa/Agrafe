@@ -1,6 +1,6 @@
 {
 	"name": "agrafe",
-	"version": "0.16.0",
+	"version": "0.17.0",
 	"private": true,
 	"type": "module",
 	"imports": {
@@ -33,6 +33,7 @@
 		"jspdf-autotable": "^5.0.9",
 		"jszip": "^3.10.2",
 		"mammoth": "^1.13.1",
+		"pdf-lib": "^1.17.1",
 		"pdfjs-dist": "^6.5.438",
 		"tesseract.js": "^7.0.0"
 	}
