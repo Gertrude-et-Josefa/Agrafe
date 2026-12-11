@@ -12,7 +12,7 @@
 	import TachesEntreprise from './TachesEntreprise.svelte';
 	import ArretPrestation from './ArretPrestation.svelte';
 	import SuiviEntreprise from './SuiviEntreprise.svelte';
-	import CuveesEntreprise from './CuveesEntreprise.svelte';
+	import ProduitsEntreprise from './ProduitsEntreprise.svelte';
 	import { espaceActif } from '#lib/espace.svelte.js';
 	import {
 		ref,
@@ -375,13 +375,13 @@
 			<button role="tab" aria-selected={sousOnglet === 'suivi'} onclick={() => (sousOnglet = 'suivi')}>Suivi</button>
 			<button role="tab" aria-selected={sousOnglet === 'taches'} onclick={() => (sousOnglet = 'taches')}>Tâches</button>
 			{#if espaceActif()?.pack === 'viticole'}
-				<button role="tab" aria-selected={sousOnglet === 'cuvees'} onclick={() => (sousOnglet = 'cuvees')}>Cuvées</button>
+				<button role="tab" aria-selected={sousOnglet === 'cuvees'} onclick={() => (sousOnglet = 'cuvees')}>Produits</button>
 			{/if}
 		</div>
 		{#if sousOnglet === 'taches'}
 			{#key e.id}<TachesEntreprise entreprise={e} />{/key}
 		{:else if sousOnglet === 'cuvees' && espaceActif()?.pack === 'viticole'}
-			{#key e.id}<CuveesEntreprise entreprise={e} />{/key}
+			{#key e.id}<ProduitsEntreprise entreprise={e} />{/key}
 		{:else if sousOnglet === 'suivi'}
 			{#key e.id}<SuiviEntreprise entrepriseId={e.id} />{/key}
 		{:else}
