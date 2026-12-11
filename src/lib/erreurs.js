@@ -24,7 +24,7 @@ export function messageErreur(erreur) {
 		return "Vérification : la base n'est pas encore à jour (migration 24 à passer dans Supabase).";
 	if (/public\.liens|'liens'|"liens"|relation "liens"/.test(texte))
 		return "Liens : la base n'est pas encore à jour (migration 15 à passer dans Supabase).";
-	if (/statut_id/.test(texte) && /choses_a_faire/.test(texte))
+	if (/statut_id/.test(texte) && /choses_a_faire/.test(texte) && /column|colonne|schema cache/.test(texte))
 		return "Choses à faire : la base n'est pas encore à jour (migration 23 à passer dans Supabase).";
 	if (/fichiers\.chose_id|choses_a_faire\.note|column "note" of relation "choses_a_faire"|'note' column of 'choses_a_faire'/.test(texte))
 		return "Choses à faire : la base n'est pas encore à jour (migration 21 à passer dans Supabase).";
