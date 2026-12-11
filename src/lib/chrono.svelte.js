@@ -97,6 +97,7 @@ function infosDe(t, etiquettes) {
 		...('entreprise_id' in t ? { entreprise_id: t.entreprise_id ?? null } : {}),
 		...(t.tache_id ? { tache_id: t.tache_id } : {}),
 		...(t.chose_id ? { chose_id: t.chose_id } : {}),
+		...(t.facturable === false ? { facturable: false } : {}),
 		note: t.note ?? null,
 		etiquettes
 	};
@@ -224,6 +225,7 @@ export async function reprendre() {
 	if (r.entreprise_id) await modifier({ entreprise_id: r.entreprise_id });
 	if (r.tache_id) await modifier({ tache_id: r.tache_id });
 	if (r.chose_id) await modifier({ chose_id: r.chose_id });
+	if (r.facturable === false) await modifier({ facturable: false });
 	for (const e of r.etiquettes ?? []) if (!chrono.etiquettes.includes(e)) await basculerEtiquette(e);
 }
 

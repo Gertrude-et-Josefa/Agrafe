@@ -204,6 +204,18 @@
 					<span class="glissiere"><span class="bouton-rond"></span></span>
 				</button>
 			{/each}
+			<button
+				type="button"
+				class="interrupteur facturable"
+				role="switch"
+				aria-checked={chrono.enCours.facturable !== false}
+				aria-label="Facturable"
+				title="Facturable"
+				onclick={() => agir(() => modifier({ facturable: chrono.enCours?.facturable === false }))}
+			>
+				<span class="icone" aria-hidden="true">€</span>
+				<span class="glissiere"><span class="bouton-rond"></span></span>
+			</button>
 			<button class="bouton secondaire pause" disabled={occupe} onclick={() => agir(pauser)}>⏸ Pause</button>
 			<button class="bouton arreter" disabled={occupe} onclick={() => agir(() => arreterAvecTache())}>■ Arrêter</button>
 		</div>
@@ -512,6 +524,14 @@
 	.interrupteur[aria-checked='true'] .glissiere {
 		background: var(--corail);
 		border-color: var(--corail);
+	}
+	.facturable[aria-checked='true'] .glissiere {
+		background: var(--citron);
+		border-color: var(--citron);
+	}
+	.facturable .icone {
+		font-weight: 700;
+		color: var(--petrole);
 	}
 	.interrupteur[aria-checked='true'] .bouton-rond {
 		transform: translateX(1.1rem);
