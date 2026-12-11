@@ -105,7 +105,9 @@
 		const app = p?.appellation_id ?? c.appellation_id;
 		const cont = tranche(c.contenance_cl) ?? c.contenant;
 		const nc8 = CONTENANTS.find(([nom]) => nom === cont)?.[1];
-		return { nc8: nc8 ? valeur(app, nc8) : '', interpro: valeur(app, 'code_interpro'), drm: valeur(app, 'code_drm') };
+		// code interpro du contenant (migration 35), sinon le code saisi pour l'appellation
+		const interpro = nc8 ? valeur(app, nc8.replace('nc8_', 'interpro_')) : '';
+		return { nc8: nc8 ? valeur(app, nc8) : '', interpro: interpro || valeur(app, 'code_interpro'), drm: valeur(app, 'code_drm') };
 	}
 
 	/** @param {number | null} v */

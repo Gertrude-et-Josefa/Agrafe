@@ -44,7 +44,10 @@
 		['code_negociant', 'Code négociant'],
 		['nc8_moins_2l', 'NC8 moins de 2 L'],
 		['nc8_2_10l', 'NC8 2 à 10 L'],
-		['nc8_plus_10l', 'NC8 plus de 10 L']
+		['nc8_plus_10l', 'NC8 plus de 10 L'],
+		['interpro_moins_2l', 'Interpro moins de 2 L'],
+		['interpro_2_10l', 'Interpro 2 à 10 L'],
+		['interpro_plus_10l', 'Interpro plus de 10 L']
 	];
 </script>
 

@@ -1,0 +1,39 @@
+Type;Produit;Code NC;Condition
+M001;Raisin frais;08061090;Raisin de cuve frais
+M002;Jus de raisin;20096110;valeur Brix ≤ 30 et valeur > 18€/100kg poids net,TAV acquis < 1,2 %
+M002;Jus de raisin;20096190;valeur Brix ≤ 30 et valeur ≤ 18€/100kg poids net, TAV acquis < 1,2 %
+M002;Jus de raisin;20096911;valeur Brix > 67 et valeur ≤ 22 €/100kg poids net, TAV acquis < 1,2 %
+M002;Jus de raisin;20096919;valeur Brix > 67 et valeur > 22 €/100kg poids net, TAV acquis < 1,2 %
+M002;Jus de raisin;20096959;valeur Brix > 30 et ≤ 67 et valeur > 18€/100kg poids net, TAV acquis < 1,2 %
+M002;Jus de raisin;20096990;valeur Brix > 30 et ≤ 67 et valeur ≤ 18€/100kg poids net, d’une teneur en sucres d’addition ≤ 30 % en poids, TAV acquis < 1,2 %
+M003;Moût de raisin;20096110;valeur Brix ≤ 30 et valeur > 18€/100kg poids net, TAV acquis <1,2 %
+M003;Moût de raisin;20096190;valeur Brix ≤ 30 et valeur ≤ 18€/100kg poids net, TAV acquis <1,2 %
+M003;Moût de raisin;20096911;valeur Brix > 67 et valeur ≤ 22 €/100kg poids net, TAV acquis <1,2 %
+M003;Moût de raisin;20096919;valeur Brix > 67 et valeur > 22 €/100kg poids net, TAV acquis <1,2 %
+M003;Moût de raisin;20096959;valeur Brix > 30 et ≤ 67 et valeur >18€/100kg poids net, TAV acquis < 1,2 %
+M003;Moût de raisin;20096990;valeur Brix > 30 et ≤ 67 et valeur ≤18€/100kg poids net, d’une teneur en sucres d’addition ≤ 30 % en poids, TAV acquis < 1,2 %
+M003;Moût de raisin;22043010;partiellement fermentés, même mutés autrement qu’à l’alcool, TAV < 1,2 %
+M003;Moût de raisin;22043094;d’une masse volumique ≤ 1,33g/cm3 à 20° et ayant un TAV acquis ≤ 1%
+M003;Moût de raisin;22043098;d’une masse volumique > 1,33g/cm3 à 20° et ayant un TAV acquis > 1 % et < 1,2 %
+M004;Moût concentré;20096110;valeur Brix ≤ 30 et valeur > 18€/100kg poids net,TAV acquis < 1,2 %
+M004;Moût concentré;20096190;valeur Brix ≤ 30 et valeur ≤ 18€/100kg poids net, TAV acquis < 1,2 %
+M004;Moût concentré;20096911;valeur Brix > 67 et valeur ≤ 22 €/100kg poids net, TAV acquis < 1,2 %
+M004;Moût concentré;20096919;valeur Brix > 67 et valeur > 22 €/100kg poids net, TAV acquis < 1,2 %
+M004;Moût concentré;20096951;valeur Brix > 30 et ≤ 67 et valeur > 18€/100kg poids net, TAV acquis < 1,2 %
+M004;Moût concentré;20096990;valeur Brix > 30 et ≤ 67 et valeur ≤ 18€/100kg poids net, d’une teneur en sucres d’addition ≤ 30 % en poids, TAV acquis < 1,2 %
+M004;Moût concentré;22043092;d’une masse volumique ≤ 1,33g/cm3 à 20° et ayant un TAV acquis ≤ 1%
+M004;Moût concentré;22043096;d’une masse volumique > 1,33g/cm3 à 20° et ayant un TAV acquis > 1 % et < 1,2 %
+M005;Moût concentré rectifié;20096110;valeur Brix ≤ 30 et valeur > 18€/100kg poids net, TAV acquis < 1,2 %
+M005;Moût concentré rectifié;20096190;valeur Brix ≤ 30 et valeur ≤ 18€/100kg poids net, TAV acquis < 1,2 %
+M005;Moût concentré rectifié;20096911;valeur Brix > 67 et valeur ≤ 22 €/100kg poids net, TAV acquis < 1,2 %
+M005;Moût concentré rectifié;20096919;valeur Brix > 67 et valeur > 22 €/100kg poids net, TAV acquis < 1,2 %
+M005;Moût concentré rectifié;20096951;valeur Brix > 30 et ≤ 67 et valeur > 18€/100kg poids net, TAV acquis < 1,2 %
+M005;Moût concentré rectifié;20096990;valeur Brix > 30 et ≤ 67 et valeur ≤ 18€/100kg poids net, d’une teneur en sucres d’addition ≤ 30 % en poids, TAV acquis < 1,2 %
+M005;Moût concentré rectifié;22043092;d’une masse volumique ≤ 1,33g/cm3 à 20° et ayant un TAV acquis ≤ 1%
+M005;Moût concentré rectifié;22043096;d’une masse volumique > 1,33g/cm3 à 20° et ayant un TAV acquis > 1 % et < 1,2 %
+M006;Marcs;23080011;titre alcoométrique total ≤ à 4,3 % mas et une teneur en matière sèche ≥ à 40 % en poids
+M006;Marcs;23080019;autres
+M007;Lies de vin;23070011;titre alcoométrique total ≤ à 7,9 % mas et d'une teneur en matière sèche ≥ à 25 % en poids
+M007;Lies de vin;23070019;autre qu’au 23070011
+M008;Vins désalcoolisés dont le TAV est ≤ 0,5 %;22029919;
+M009;Vins désalcoolisés dont le TAV est > 0,5 % et ≤ 1,2 %;2204;toutes les NC vins
