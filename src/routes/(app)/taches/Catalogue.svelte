@@ -75,6 +75,12 @@
 	});
 
 	/** Copie d'une tâche du catalogue */
+	/** Duplique depuis la liste : on ouvre la tâche puis on la copie @param {any} c */
+	async function dupliquerDepuisListe(c) {
+		ouvrir(c);
+		await dupliquer();
+	}
+
 	async function dupliquer() {
 		if (!edition?.id) return;
 		const { id, created_at, updated_at, deleted_at, archived_at, espace_id, duree, points, nouveauPoint, sites, ...reste } = edition;
@@ -230,10 +236,13 @@
 	<div class="liste-col">
 		<ul class="liste">
 			{#each liste as c (c.id)}
-				<li>
+				<li class="element">
 					<button class:actif={c.id === choisie} onclick={() => ouvrir(c)}>
 						<strong>{c.nom}</strong>
 						<span>{c.recurrente ? 'Récurrente' : 'Ponctuelle'} · {c.comptage === 'forfait' ? `forfait ${ecrireDuree(c.duree_forfait_min ?? 0)}` : 'temps réel'}</span>
+					</button>
+					<button type="button" class="dupliquer" aria-label="Dupliquer {c.nom}" title="Dupliquer" onclick={() => dupliquerDepuisListe(c)}>
+						<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 9h10v10H9zM5 15V5h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
 					</button>
 				</li>
 			{:else}
@@ -450,6 +459,38 @@
 		display: flex;
 		flex-direction: column;
 		gap: 0.4rem;
+	}
+	.element {
+		position: relative;
+	}
+	.liste .element .dupliquer {
+		position: absolute;
+		top: 0.5rem;
+		right: 0.5rem;
+		width: 2rem;
+		height: 2rem;
+		padding: 0;
+		display: grid;
+		place-items: center;
+		border: 1px solid var(--bord);
+		border-radius: 50%;
+		background: var(--carte);
+		color: var(--texte-doux);
+		opacity: 0;
+		transition: opacity 0.15s;
+	}
+	.element:hover .dupliquer,
+	.element:focus-within .dupliquer {
+		opacity: 1;
+	}
+	.liste .element .dupliquer:hover {
+		color: var(--petrole);
+		border-color: var(--petrole);
+	}
+	@media (hover: none) {
+		.liste .element .dupliquer {
+			opacity: 1;
+		}
 	}
 	.liste button {
 		width: 100%;
