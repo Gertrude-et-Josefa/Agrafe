@@ -6,6 +6,7 @@
 	import { nomEntreprise, nomClient } from '#lib/referentiel.svelte.js';
 	import { taches, rythme, creerCatalogue, modifierTache, assigner, chargerTaches, pointsDe, enregistrerPoints, prochaineEcheance } from '#lib/taches.svelte.js';
 	import Interrupteur from '#lib/Interrupteur.svelte';
+	import { espaceActif } from '#lib/espace.svelte.js';
 	import { acces, chargerAcces, modifierSite } from '#lib/acces.svelte.js';
 	import { ref as referentiel, clientsActifs } from '#lib/referentiel.svelte.js';
 	import { versChampJour } from '#lib/duree.js';
@@ -19,6 +20,8 @@
 			ouvrir(null);
 		}
 	});
+
+	const viti = $derived(espaceActif()?.pack === 'viticole');
 
 	// Assignation depuis le catalogue
 	let assignation = $state(/** @type {{ choisies: string[], premiere: string, recherche: string } | null} */ (null));
@@ -47,9 +50,10 @@
 			.sort((a, b) => a.libelle.localeCompare(b.libelle, 'fr'));
 	});
 	async function assignerIci() {
-		if (!assignation?.choisies.length || !assignation.premiere || !edition?.id) return;
+		if (!assignation?.choisies.length || (!assignation.premiere && !edition?.special) || !edition?.id) return;
 		try {
-			for (const ent of assignation.choisies) await assigner(edition.id, ent, assignation.premiere);
+			// Revendication : les échéances viennent des règles des appellations, pas d'une date choisie
+			for (const ent of assignation.choisies) await assigner(edition.id, ent, assignation.premiere || versChampJour(new Date()));
 			assignation = null;
 		} catch (err) {
 			erreur = messageErreur(err);
@@ -145,7 +149,8 @@
 		}
 		const valeurs = {
 			nom: e.nom.trim(),
-			recurrente: e.recurrente,
+			...(e.special !== undefined ? { special: e.special || null } : {}),
+			recurrente: e.special ? false : e.recurrente,
 			frequence: e.frequence,
 			intervalle: Math.max(1, Number(e.intervalle) || 1),
 			mois_annee: e.recurrente && e.frequence === 'annee' && Number(e.mois_annee) >= 1 ? Number(e.mois_annee) : null,
@@ -239,7 +244,7 @@
 				<li class="element">
 					<button class:actif={c.id === choisie} onclick={() => ouvrir(c)}>
 						<strong>{c.nom}</strong>
-						<span>{c.recurrente ? 'Récurrente' : 'Ponctuelle'} · {c.comptage === 'forfait' ? `forfait ${ecrireDuree(c.duree_forfait_min ?? 0)}` : 'temps réel'}</span>
+						<span>{c.special === 'revendication' ? 'Revendication' : c.recurrente ? 'Récurrente' : 'Ponctuelle'} · {c.comptage === 'forfait' ? `forfait ${ecrireDuree(c.duree_forfait_min ?? 0)}` : 'temps réel'}</span>
 					</button>
 					<button type="button" class="dupliquer" aria-label="Dupliquer {c.nom}" title="Dupliquer" onclick={() => dupliquerDepuisListe(c)}>
 						<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 9h10v10H9zM5 15V5h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
@@ -259,11 +264,14 @@
 
 				<span class="titre">Type</span>
 				<div class="segments" role="radiogroup" aria-label="Type">
-					<button type="button" role="radio" aria-checked={!edition.recurrente} onclick={() => (edition.recurrente = false)}>Ponctuelle</button>
-					<button type="button" role="radio" aria-checked={edition.recurrente} onclick={() => (edition.recurrente = true)}>Récurrente</button>
+					<button type="button" role="radio" aria-checked={!edition.recurrente && !edition.special} onclick={() => ((edition.recurrente = false), (edition.special = null))}>Ponctuelle</button>
+					<button type="button" role="radio" aria-checked={edition.recurrente && !edition.special} onclick={() => ((edition.recurrente = true), (edition.special = null))}>Récurrente</button>
+					{#if viti || edition.special === 'revendication'}
+						<button type="button" role="radio" aria-checked={edition.special === 'revendication'} onclick={() => ((edition.recurrente = false), (edition.special = 'revendication'))}>Revendication</button>
+					{/if}
 				</div>
 
-				{#if edition.recurrente}
+				{#if edition.recurrente && !edition.special}
 					<div class="regle">
 						<span class="nom-regle">Répéter</span>
 						<div class="ligne">
@@ -328,6 +336,15 @@
 						<div class="ligne">
 							<label for="ca-ant" class="visuellement-cache">Jours avant l'échéance</label>
 							<input id="ca-ant" class="court" type="number" min="0" max="365" bind:value={edition.anticipation_jours} />
+							<span>jours avant l'échéance</span>
+						</div>
+					</div>
+				{:else if edition.special === 'revendication'}
+					<div class="regle">
+						<span class="nom-regle">Sur l'Accueil</span>
+						<div class="ligne">
+							<label for="ca-ant-r" class="visuellement-cache">Jours avant l'échéance</label>
+							<input id="ca-ant-r" class="court" type="number" min="0" max="365" bind:value={edition.anticipation_jours} />
 							<span>jours avant l'échéance</span>
 						</div>
 					</div>
@@ -412,9 +429,11 @@
 								{/each}
 							</div>
 							<div class="ligne">
-								<label for="ca-prem" class="lib-prem">{edition.recurrente ? 'Première échéance' : 'Échéance'}</label>
-								<input id="ca-prem" class="auto" type="date" bind:value={assignation.premiere} />
-								<button type="button" class="bouton secondaire" disabled={!assignation.choisies.length || !assignation.premiere} onclick={assignerIci}>
+								{#if !edition.special}
+									<label for="ca-prem" class="lib-prem">{edition.recurrente ? 'Première échéance' : 'Échéance'}</label>
+									<input id="ca-prem" class="auto" type="date" bind:value={assignation.premiere} />
+								{/if}
+								<button type="button" class="bouton secondaire" disabled={!assignation.choisies.length || (!assignation.premiere && !edition.special)} onclick={assignerIci}>
 									Assigner{assignation.choisies.length > 1 ? ` (${assignation.choisies.length})` : ''}
 								</button>
 								<button type="button" class="lien" onclick={() => (assignation = null)}>Annuler</button>

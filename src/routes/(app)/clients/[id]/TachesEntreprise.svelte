@@ -111,7 +111,7 @@
 	function ajouter() {
 		if (!saisie.catalogue) return;
 		agir(async () => {
-			await assigner(saisie.catalogue, entreprise.id, saisie.premiere, saisie.avecFin && saisie.fin ? saisie.fin : null);
+			await assigner(saisie.catalogue, entreprise.id, saisie.premiere || versChampJour(new Date()), saisie.avecFin && saisie.fin ? saisie.fin : null);
 			saisie.catalogue = '';
 			saisie.avecFin = false;
 			saisie.fin = '';
@@ -142,10 +142,12 @@
 					<label for="as-tache">Tâche</label>
 					<ChoixCreation id="as-tache" bind:value={saisie.catalogue} vide="Aucune" options={catalogueActif.map((c) => ({ id: c.id, libelle: c.nom }))} />
 				</div>
-				<div>
-					<label for="as-date">{ficheCatalogue(saisie.catalogue)?.recurrente ? 'Première échéance' : 'Échéance'}</label>
-					<input id="as-date" type="date" bind:value={saisie.premiere} />
-				</div>
+				{#if !ficheCatalogue(saisie.catalogue)?.special}
+					<div>
+						<label for="as-date">{ficheCatalogue(saisie.catalogue)?.recurrente ? 'Première échéance' : 'Échéance'}</label>
+						<input id="as-date" type="date" bind:value={saisie.premiere} />
+					</div>
+				{/if}
 				{#if ficheCatalogue(saisie.catalogue)?.recurrente}
 					<div>
 						<label for="as-fin-type">Fin</label>
@@ -161,7 +163,7 @@
 						</div>
 					{/if}
 				{/if}
-				<button class="bouton" type="submit" disabled={!saisie.catalogue || !saisie.premiere}>Assigner</button>
+				<button class="bouton" type="submit" disabled={!saisie.catalogue || (!saisie.premiere && !ficheCatalogue(saisie.catalogue)?.special)}>Assigner</button>
 			</form>
 			{#if !catalogueActif.length}
 				<p class="vide"><a href="/taches?onglet=catalogue">Créer des tâches dans le catalogue</a></p>

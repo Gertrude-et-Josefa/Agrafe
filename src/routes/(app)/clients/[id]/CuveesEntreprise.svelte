@@ -2,6 +2,7 @@
 	import { confirmer } from '#lib/confirmation.svelte.js';
 	import ChoixCreation from '#lib/ChoixCreation.svelte';
 	import { supabase } from '#lib/supabase.js';
+	import { chargerTaches } from '#lib/taches.svelte.js';
 	import { messageErreur } from '#lib/erreurs.js';
 	import { base, ongletParOrigine, colonneCle, chargerLignes, nomLigne } from '#lib/base.svelte.js';
 
@@ -68,6 +69,11 @@
 		};
 	}
 
+	/** @param {string | null | undefined} texte */
+	const millesimesDe = (texte) => [...new Set((String(texte ?? '').match(/\d{4}/g) ?? []).map(Number))].sort();
+	// la colonne millesimes existe (migration 31) ?
+	const colonneMillesimes = $derived(cuvees.length === 0 || 'millesimes' in (cuvees[0] ?? {}));
+
 	function nouvelle() {
 		edition = { nom: '', millesime: '', tav: '', appellation_id: '', contenant: '', format: '', bio: false, cepages: [] };
 	}
@@ -77,7 +83,9 @@
 		if (!e?.nom?.trim()) return;
 		const valeurs = {
 			nom: e.nom.trim(),
-			millesime: e.millesime?.trim() || null,
+			// plusieurs millésimes possibles : « 2025, 2026 »
+			millesime: millesimesDe(e.millesime).join(', ') || null,
+			...(colonneMillesimes ? { millesimes: millesimesDe(e.millesime) } : {}),
 			tav: e.tav === '' || e.tav === null ? null : Number(String(e.tav).replace(',', '.').replace('%', '')),
 			appellation_id: e.appellation_id || null,
 			couleur: valeur(e.appellation_id, 'couleur') || null,
@@ -103,6 +111,8 @@
 				cuvees = [...cuvees, data].sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
 			}
 			edition = null;
+			// nouvelles appellations ou millésimes : les revendications suivent
+			chargerTaches(entreprise.espace_id).catch(() => {});
 		} catch (err) {
 			erreur = messageErreur(err);
 		}
@@ -133,7 +143,7 @@
 		<form onsubmit={(ev) => (ev.preventDefault(), enregistrer())}>
 			<div class="grille">
 				<div><label for="cu-nom">Cuvée</label><input id="cu-nom" bind:value={edition.nom} /></div>
-				<div><label for="cu-mil">Millésime</label><input id="cu-mil" bind:value={edition.millesime} /></div>
+				<div><label for="cu-mil">Millésimes</label><input id="cu-mil" bind:value={edition.millesime} placeholder="2025, 2026" /></div>
 				<div><label for="cu-tav">TAV</label><input id="cu-tav" inputmode="decimal" bind:value={edition.tav} /></div>
 				<div>
 					<label for="cu-app">Appellation</label>
@@ -180,7 +190,7 @@
 		<table>
 			<thead>
 				<tr>
-					<th scope="col">Cuvée</th><th scope="col">Millésime</th><th scope="col">TAV</th><th scope="col">Appellation</th><th scope="col">Contenant</th><th scope="col">Cépages</th>
+					<th scope="col">Cuvée</th><th scope="col">Millésimes</th><th scope="col">TAV</th><th scope="col">Appellation</th><th scope="col">Contenant</th><th scope="col">Cépages</th>
 					<th scope="col">NC8</th><th scope="col">Code interpro</th><th scope="col">Code DRM</th><th scope="col"><span class="visuellement-cache">Actions</span></th>
 				</tr>
 			</thead>
