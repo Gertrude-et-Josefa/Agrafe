@@ -79,7 +79,7 @@
 	const colonneMillesimes = $derived(cuvees.length === 0 || 'millesimes' in (cuvees[0] ?? {}));
 
 	function nouvelle() {
-		edition = { nom: '', millesime: '', tav: '', appellation_id: '', contenant: '', format: '', bio: false, cepages: [], labels: [] };
+		edition = { nom: '', millesime: '', tav: '', appellation_id: '', contenant: '', bio: false, cepages: [], labels: [] };
 	}
 
 	async function enregistrer() {
@@ -96,7 +96,6 @@
 			type: valeur(e.appellation_id, 'type') || null,
 			contenant: e.contenant || null,
 			cepages: e.cepages ?? [],
-			format: e.format?.trim() || null,
 			bio: !!e.bio,
 			...(labels.disponibles && labels.espaceId ? { labels: e.labels ?? [] } : {})
 		};
@@ -161,7 +160,6 @@
 						{#each CONTENANTS as [nom] (nom)}<option value={nom}>{nom}</option>{/each}
 					</select>
 				</div>
-				<div><label for="cu-format">Format</label><input id="cu-format" bind:value={edition.format} /></div>
 			</div>
 			{#if listeCepages.length}
 				<span class="titre-champ">Cépages</span>
@@ -225,7 +223,7 @@
 						<td>{c.millesime ?? ''}</td>
 						<td class="nowrap">{tav(c.tav)}</td>
 						<td>{nomLigne(c.appellation_id)}</td>
-						<td class="nowrap">{[c.contenant, c.format].filter(Boolean).join(' · ')}</td>
+						<td class="nowrap">{c.contenant ?? ''}</td>
 						<td>{(c.cepages ?? []).map((/** @type {string} */ id) => nomLigne(id)).filter(Boolean).join(', ')}</td>
 						<td>{#if k.nc8}<span class="code">{k.nc8}</span>{:else}<span class="manquant">Manquant</span>{/if}</td>
 						<td>{#if k.interpro}<span class="code">{k.interpro}</span>{:else}<span class="manquant">Manquant</span>{/if}</td>
