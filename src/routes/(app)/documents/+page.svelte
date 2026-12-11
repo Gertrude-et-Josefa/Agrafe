@@ -9,6 +9,7 @@
 	import { versHTML, basculerCase } from '#lib/markdown.js';
 	import ImportNotion from './ImportNotion.svelte';
 	import Sites from './Sites.svelte';
+	import Labels from './Labels.svelte';
 	import CahiersCharges from './CahiersCharges.svelte';
 	import ReferentielVue from './ReferentielVue.svelte';
 	let admin = $state(false);
@@ -17,7 +18,7 @@
 		supabase.rpc('est_administrateur').then(({ data }) => (admin = !!data));
 	});
 
-	let onglet = $state(/** @type {'documents' | 'cdc' | 'sites'} */ (page.url.searchParams.get('onglet') === 'sites' ? 'sites' : 'documents'));
+	let onglet = $state(/** @type {'documents' | 'cdc' | 'sites' | 'labels'} */ (['sites', 'labels'].includes(page.url.searchParams.get('onglet') ?? '') ? page.url.searchParams.get('onglet') : 'documents'));
 	let erreur = $state('');
 	/** @type {any[]} */
 	let dossiers = $state([]);
@@ -189,7 +190,7 @@
 	<h1>Référentiel</h1>
 	<div class="actions">
 		{#if onglet === 'documents'}<button class="bouton secondaire" onclick={() => (importer = true)}>Importer</button>{/if}
-		{#if onglet !== 'sites'}<button class="bouton" onclick={nouveau}>{onglet === 'cdc' ? '+ Cahier des charges' : '+ Nouveau document'}</button>{/if}
+		{#if onglet !== 'sites' && onglet !== 'labels'}<button class="bouton" onclick={nouveau}>{onglet === 'cdc' ? '+ Cahier des charges' : '+ Nouveau document'}</button>{/if}
 	</div>
 </div>
 
@@ -197,6 +198,7 @@
 	<button role="tab" aria-selected={onglet === 'documents'} onclick={() => (onglet = 'documents')}>Documents</button>
 	{#if viti}<button role="tab" aria-selected={onglet === 'cdc'} onclick={() => (onglet = 'cdc')}>Cahiers des charges</button>{/if}
 	<button role="tab" aria-selected={onglet === 'sites'} onclick={() => (onglet = 'sites')}>Sites</button>
+	{#if viti}<button role="tab" aria-selected={onglet === 'labels'} onclick={() => (onglet = 'labels')}>Labels</button>{/if}
 </div>
 
 {#if erreur}<p class="message erreur" role="alert">{erreur}</p>{/if}
@@ -205,6 +207,8 @@
 	<p class="message erreur">Documents : la base n'est pas encore à jour (migration 13 à passer dans Supabase).</p>
 {:else if onglet === 'sites'}
 	<Sites />
+{:else if onglet === 'labels' && viti}
+	<Labels />
 {:else if onglet === 'cdc' && viti}
 	<CahiersCharges nouveau={nouveauCdc} />
 {:else if pret}

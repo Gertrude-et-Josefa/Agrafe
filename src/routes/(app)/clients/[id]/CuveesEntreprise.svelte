@@ -3,6 +3,7 @@
 	import ChoixCreation from '#lib/ChoixCreation.svelte';
 	import { supabase } from '#lib/supabase.js';
 	import { chargerTaches } from '#lib/taches.svelte.js';
+	import { labels, chargerLabels, nomLabel } from '#lib/labels.svelte.js';
 	import { messageErreur } from '#lib/erreurs.js';
 	import { base, ongletParOrigine, colonneCle, chargerLignes, nomLigne } from '#lib/base.svelte.js';
 
@@ -35,6 +36,9 @@
 				if (error) erreur = messageErreur(error);
 				else cuvees = data ?? [];
 			});
+	});
+	$effect(() => {
+		chargerLabels();
 	});
 	$effect(() => {
 		if (appellations) chargerLignes(appellations.id).catch(() => {});
@@ -75,7 +79,7 @@
 	const colonneMillesimes = $derived(cuvees.length === 0 || 'millesimes' in (cuvees[0] ?? {}));
 
 	function nouvelle() {
-		edition = { nom: '', millesime: '', tav: '', appellation_id: '', contenant: '', format: '', bio: false, cepages: [] };
+		edition = { nom: '', millesime: '', tav: '', appellation_id: '', contenant: '', format: '', bio: false, cepages: [], labels: [] };
 	}
 
 	async function enregistrer() {
@@ -93,7 +97,8 @@
 			contenant: e.contenant || null,
 			cepages: e.cepages ?? [],
 			format: e.format?.trim() || null,
-			bio: !!e.bio
+			bio: !!e.bio,
+			...(labels.disponibles && labels.espaceId ? { labels: e.labels ?? [] } : {})
 		};
 		erreur = '';
 		try {
@@ -174,7 +179,25 @@
 					{/each}
 				</div>
 			{/if}
-			<label class="case"><input type="checkbox" bind:checked={edition.bio} /> Bio</label>
+			<span class="titre-champ">Labels</span>
+			<div class="cepages">
+				<label class="pastille-choix" class:choisi={edition.bio}>
+					<input type="checkbox" class="visuellement-cache" bind:checked={edition.bio} />
+					Bio
+				</label>
+				{#each labels.liste as lb (lb.id)}
+					<label class="pastille-choix" class:choisi={edition.labels?.includes(lb.id)}>
+						<input
+							type="checkbox"
+							class="visuellement-cache"
+							checked={edition.labels?.includes(lb.id)}
+							onchange={(ev) => (edition.labels = ev.currentTarget.checked ? [...(edition.labels ?? []), lb.id] : (edition.labels ?? []).filter((/** @type {string} */ x) => x !== lb.id))}
+						/>
+						{lb.nom}
+					</label>
+				{/each}
+				<a class="pastille-choix lien-ref" href="/documents?onglet=labels">+ Label</a>
+			</div>
 			<div class="actions">
 				{#if edition.id}<button type="button" class="lien danger" onclick={supprimer}>Supprimer</button>{/if}
 				<span class="espace"></span>
@@ -198,7 +221,7 @@
 				{#each cuvees as c (c.id)}
 					{@const k = codes(c)}
 					<tr>
-						<th scope="row">{c.nom}{#if c.bio} <span class="bio">Bio</span>{/if}</th>
+						<th scope="row">{c.nom}{#if c.bio} <span class="bio">Bio</span>{/if}{#each c.labels ?? [] as id (id)}{#if nomLabel(id)} <span class="bio">{nomLabel(id)}</span>{/if}{/each}</th>
 						<td>{c.millesime ?? ''}</td>
 						<td class="nowrap">{tav(c.tav)}</td>
 						<td>{nomLigne(c.appellation_id)}</td>
@@ -208,7 +231,7 @@
 						<td>{#if k.interpro}<span class="code">{k.interpro}</span>{:else}<span class="manquant">Manquant</span>{/if}</td>
 						<td>{#if k.drm}<span class="code">{k.drm}</span>{:else}<span class="manquant">Manquant</span>{/if}</td>
 						<td class="droite">
-							<button class="icone" aria-label="Modifier {c.nom}" title="Modifier" onclick={() => (edition = { ...c, tav: c.tav ?? '', appellation_id: c.appellation_id ?? '', cepages: [...(c.cepages ?? [])] })}>
+							<button class="icone" aria-label="Modifier {c.nom}" title="Modifier" onclick={() => (edition = { ...c, tav: c.tav ?? '', appellation_id: c.appellation_id ?? '', cepages: [...(c.cepages ?? [])], labels: [...(c.labels ?? [])] })}>
 								<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 19h4L19.5 8.5a2.1 2.1 0 0 0-3-3L6 16v3zM14.5 7.5l3 3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>
 							</button>
 						</td>
@@ -266,16 +289,6 @@
 		background: var(--accent-clair);
 		font-weight: 600;
 	}
-	.case {
-		display: flex;
-		align-items: center;
-		gap: 0.5rem;
-		font-weight: 400;
-	}
-	.case input {
-		width: 1.1rem;
-		height: 1.1rem;
-	}
 	.actions {
 		display: flex;
 		align-items: center;
@@ -312,6 +325,11 @@
 	}
 	.nowrap {
 		white-space: nowrap;
+	}
+	.lien-ref {
+		border-style: dashed;
+		text-decoration: none;
+		color: inherit;
 	}
 	.bio {
 		padding: 0.1rem 0.5rem;
