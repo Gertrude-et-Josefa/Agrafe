@@ -2,7 +2,8 @@
 	import { messageErreur } from '#lib/erreurs.js';
 	import { nomEntreprise, ref } from '#lib/referentiel.svelte.js';
 	import { hms } from '#lib/duree.js';
-	import { libelleTache, statutAffiche, ficheCatalogue, forfait, estFaite, changerStatut, statutCle, chronoSurTache, statutsActifs } from '#lib/taches.svelte.js';
+	import { libelleTache, statutAffiche, ficheCatalogue, forfait, estFaite, changerStatut, statutCle, chronoSurTache, statutsActifs, taches, modifierTache } from '#lib/taches.svelte.js';
+	import { confirmer } from '#lib/confirmation.svelte.js';
 	import { chrono, pauser, arreter, reprendrePause, terminerPause } from '#lib/chrono.svelte.js';
 
 	/**
@@ -56,6 +57,18 @@
 		});
 	}
 
+	// Supprime cette échéance seulement : les autres tâches de la même assignation restent
+	async function supprimer() {
+		menu = false;
+		if (!(await confirmer(`Supprimer « ${libelleTache(t)} » ? Elle part dans la corbeille pendant 30 jours.`))) return;
+		agir(async () => {
+			const quand = new Date().toISOString();
+			await modifierTache('taches', t.id, { deleted_at: quand });
+			t.deleted_at = quand;
+			taches.liste = taches.liste.filter((x) => x.id !== t.id);
+		});
+	}
+
 	function faite() {
 		const s = statutCle('faite');
 		if (!s) return;
@@ -90,6 +103,8 @@
 				{#each statutsActifs() as s (s.id)}
 					<button type="button" role="menuitemradio" aria-checked={t.statut_id === s.id} onclick={() => choisirStatut(s)}>{s.nom}</button>
 				{/each}
+				<hr />
+				<button type="button" role="menuitem" class="supprimer" onclick={supprimer}>Supprimer</button>
 			</span>
 		{/if}
 	</span>
@@ -166,6 +181,7 @@
 		text-decoration: underline;
 	}
 	.corps strong {
+		font-weight: 500;
 		overflow: hidden;
 		text-overflow: ellipsis;
 	}
@@ -210,6 +226,14 @@
 		color: var(--petrole);
 		cursor: pointer;
 		white-space: nowrap;
+	}
+	.menu hr {
+		border: 0;
+		border-top: 1px solid var(--bord);
+		margin: 0.25rem 0;
+	}
+	.menu .supprimer {
+		color: var(--erreur);
 	}
 	.menu button[aria-checked='true'] {
 		background: var(--accent-clair);

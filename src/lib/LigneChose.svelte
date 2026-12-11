@@ -39,7 +39,9 @@
 		menu = false;
 		if (!(await confirmer(`Supprimer « ${c.titre} » ? Elle part dans la corbeille pendant 30 jours.`))) return;
 		agir(async () => {
-			await modifierTache('choses_a_faire', c.id, { deleted_at: new Date().toISOString() });
+			const quand = new Date().toISOString();
+			await modifierTache('choses_a_faire', c.id, { deleted_at: quand });
+			c.deleted_at = quand;
 			taches.choses = taches.choses.filter((x) => x.id !== c.id);
 		});
 	}
@@ -169,6 +171,7 @@
 		font-weight: 400;
 	}
 	strong {
+		font-weight: 500;
 		color: var(--petrole);
 	}
 	.barre {

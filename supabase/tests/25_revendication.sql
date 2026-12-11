@@ -34,3 +34,7 @@ select 'V5 refus ci-dessus attendu (assignation inconnue)' x;
 set request.jwt.claim.sub = '32323232-0000-0000-0000-000000000033';
 select generer_speciales(:'esp');
 select 'V6 refus ci-dessus attendu (non membre)' x;
+set request.jwt.claim.sub = '32323232-0000-0000-0000-000000000032';
+update taches set deleted_at = now() where assignation_speciale = :'a' and millesime = 2025;
+select generer_taches(:'esp');
+select 'V7 échéance supprimée non recréée, les autres restent (attendu 2 actives, 3 en tout)' x, count(*) filter (where deleted_at is null), count(*) from taches where assignation_speciale = :'a';

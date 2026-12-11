@@ -111,7 +111,7 @@ begin
               concat_ws(' ', a.nom_tache, p.siqo, p.appellation, p.millesime::text), v_ech, v_statut, p.appellation, p.millesime)
       on conflict (assignation_speciale, appellation, millesime) where assignation_speciale is not null
       do update set echeance = coalesce(taches.echeance, excluded.echeance)
-        where taches.echeance is null and excluded.echeance is not null and taches.fait_le is null;
+        where taches.echeance is null and excluded.echeance is not null and taches.fait_le is null and taches.deleted_at is null;
       if found then n := n + 1; end if;
     end loop;
   end loop;

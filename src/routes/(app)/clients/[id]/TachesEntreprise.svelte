@@ -43,7 +43,7 @@
 	});
 	const chose = $derived(chosesChargees.find((c) => c.id === choseOuverte) ?? null);
 	const choses = $derived(
-		[...chosesChargees].sort((a, b) =>
+		chosesChargees.filter((c) => !c.deleted_at).sort((a, b) =>
 			!a.fait_le !== !b.fait_le ? (a.fait_le ? 1 : -1) : a.fait_le ? b.fait_le.localeCompare(a.fait_le) : (a.echeance ?? '9').localeCompare(b.echeance ?? '9')
 		)
 	);
