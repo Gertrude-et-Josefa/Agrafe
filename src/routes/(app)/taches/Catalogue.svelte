@@ -384,7 +384,7 @@
 				<label class="case"><input type="checkbox" bind:checked={edition.justificatif_obligatoire} /> Justificatif obligatoire</label>
 				<label class="case"><input type="checkbox" bind:checked={edition.commandable} /> Commandable par le client</label>
 
-				{#if acces.sitesDisponibles && acces.sites.length}
+				{#if acces.sitesDisponibles && acces.sites.length && !edition.special}
 					<fieldset class="sites-tache">
 						<legend>Sites</legend>
 						<div class="sites-choix">
@@ -420,7 +420,7 @@
 					{/if}
 				{/if}
 
-				{#if edition.id}
+				{#if edition.id && !edition.special}
 					<span class="titre">Clients</span>
 					<div class="pastilles">
 						{#each assignees as a (a.id)}
