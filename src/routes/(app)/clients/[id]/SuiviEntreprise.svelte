@@ -2,10 +2,12 @@
 	import { confirmer } from '#lib/confirmation.svelte.js';
 	import { messageErreur } from '#lib/erreurs.js';
 	import Composeur from '#lib/Composeur.svelte';
+	import SaisieAvecTache from '#lib/SaisieAvecTache.svelte';
+	import { ref } from '#lib/referentiel.svelte.js';
 	import LiensAffiches from '#lib/LiensAffiches.svelte';
 	import ImageSuivi, { estImage } from '#lib/ImageSuivi.svelte';
 	import { liensDuSuivi, retirerLien } from '#lib/liens.svelte.js';
-	import { taches, libelleTache, statutAffiche } from '#lib/taches.svelte.js';
+	import { taches, libelleTache, statutAffiche, creerTache } from '#lib/taches.svelte.js';
 	import { suivi, chargerEntreprise, fichiersDuSuivi, auteur, modifierSuivi, cocher, ouvrirWhatsApp, ouvrirPieceJointe } from '#lib/suivi.svelte.js';
 
 	/** @type {{ entrepriseId: string }} */
@@ -67,16 +69,27 @@
 	/** @type {string | null} */
 	let enEdition = $state(null);
 	let texteEdition = $state('');
+	/** @type {{ id?: string, nouvelle?: string, libelle: string } | null} */
+	let tacheEdition = $state(null);
 	/** @param {any} e */
 	function editer(e) {
 		enEdition = e.id;
 		texteEdition = e.texte ?? '';
+		const t = e.tache_id ? taches.liste.find((x) => x.id === e.tache_id) : null;
+		tacheEdition = e.tache_id ? { id: e.tache_id, libelle: t ? libelleTache(t) : 'Tâche' } : null;
 	}
 	/** @param {any} e */
 	async function validerEdition(e) {
 		const t = texteEdition.trim();
 		if (!t) return;
-		await agir(() => modifierSuivi(e, { texte: t }));
+		await agir(async () => {
+			let tacheId = tacheEdition?.id ?? null;
+			if (!tacheId && tacheEdition?.nouvelle) {
+				const ent = ref.entreprises.find((x) => x.id === entrepriseId);
+				tacheId = (await creerTache({ nom: tacheEdition.nouvelle, entreprise_id: entrepriseId, client_id: ent?.client_id ?? null })).id;
+			}
+			await modifierSuivi(e, tacheId === (e.tache_id ?? null) ? { texte: t } : { texte: t, tache_id: tacheId });
+		});
 		enEdition = null;
 	}
 
@@ -106,8 +119,7 @@
 {#snippet edition(/** @type {any} */ e)}
 	<form class="edition" onsubmit={(ev) => (ev.preventDefault(), validerEdition(e))}>
 		<label for="ed-{e.id}" class="visuellement-cache">Texte de la note</label>
-		<!-- svelte-ignore a11y_autofocus -->
-		<textarea id="ed-{e.id}" rows="3" bind:value={texteEdition} autofocus onkeydown={(ev) => ev.key === 'Escape' && (enEdition = null)}></textarea>
+		<SaisieAvecTache id="ed-{e.id}" {entrepriseId} bind:valeur={texteEdition} bind:tache={tacheEdition} onechap={() => (enEdition = null)} />
 		<div class="edition-boutons">
 			<button type="button" class="lien" onclick={() => (enEdition = null)}>Annuler</button>
 			<button type="submit" class="bouton" disabled={!texteEdition.trim()}>Enregistrer</button>
@@ -277,9 +289,6 @@
 		display: flex;
 		flex-direction: column;
 		gap: 0.4rem;
-	}
-	.edition textarea {
-		width: 100%;
 	}
 	.edition-boutons {
 		display: flex;
