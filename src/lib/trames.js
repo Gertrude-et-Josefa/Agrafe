@@ -46,7 +46,9 @@ export const INFOS = [
 	{ cle: 'date_operation', nom: "Date de l'opération", groupe: 'Ligne', ligne: true, demander: true },
 	{ cle: 'lot', nom: 'N° de lot', groupe: 'Ligne', ligne: true, demander: true },
 	{ cle: 'acheteur', nom: 'Acheteur', groupe: 'Ligne', ligne: true, demander: true },
-	{ cle: 'prix', nom: 'Prix', groupe: 'Ligne', ligne: true, demander: true }
+	{ cle: 'siret_acheteur', nom: "N° SIRET de l'acheteur", groupe: 'Ligne', ligne: true, demander: true },
+	{ cle: 'prix', nom: 'Prix', groupe: 'Ligne', ligne: true, demander: true },
+	{ cle: 'hors_territoire', nom: 'Case Expédition hors du territoire national', groupe: 'Document', coche: true, demander: true }
 ];
 export const info = (/** @type {string} */ cle) => INFOS.find((i) => i.cle === cle);
 
@@ -106,6 +108,8 @@ const sansAccent = (s) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLo
 
 /** Intitulé lu près d'une zone → information d'Agrafe */
 const MOTS = /** @type {[RegExp, string][]} */ ([
+	[/expedition hors|hors du territoire/, 'hors_territoire'],
+	[/siret.{0,8}acheteur/, 'siret_acheteur'],
 	[/raison sociale|nom de l.operateur/, 'raison_sociale'],
 	[/entrepot/, 'adresse_entrepot'],
 	[/\bevv\b|\bcvi\b/, 'cvi'],
@@ -150,8 +154,17 @@ export function proposerCorrespondance(zones, textes) {
 		const tableau = z.type === 'texte' && voisines.filter((x) => x.type === 'texte').length >= 2 && memeColonne.length > 0;
 		let intitule = '';
 		if (z.type === 'case') {
-			const droite = textes.filter((t) => surLigne(t, z) && t.x0 >= z.x + z.l - 1 && t.x0 - (z.x + z.l) < 40).sort((a, b) => a.x0 - b.x0)[0];
-			intitule = droite?.t ?? '';
+			// mots à droite de la case, tant qu'ils se suivent
+			const droite = textes.filter((t) => surLigne(t, z) && !remplissage.test(t.t) && t.x1 > z.x + z.l).sort((a, b) => a.x0 - b.x0);
+			/** @type {string[]} */
+			const mots = [];
+			let bord = z.x + z.l;
+			for (const t of droite) {
+				if (t.x0 - bord > (mots.length ? 25 : 40) || mots.length >= 6) break;
+				mots.push(t.t);
+				bord = t.x1;
+			}
+			intitule = mots.join(' ');
 		} else if (!tableau) {
 			// textes à gauche, depuis la zone précédente sur la même ligne
 			const avant = Math.max(0, ...zones.filter((x) => x.page === z.page && surLigne({ ...x, y0: x.y, y1: x.y + x.h }, z) && x.x + x.l <= z.x + 1).map((x) => x.x + x.l));
