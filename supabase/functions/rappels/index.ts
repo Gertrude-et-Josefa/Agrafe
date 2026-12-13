@@ -1,4 +1,4 @@
-// Rappels par mail (Brevo) : déclarations dont l'échéance tombe dans les 15 jours.
+// Rappels par mail (Brevo) au prestataire : déclarations dont l'échéance tombe dans les 15 jours.
 // Secrets Supabase (jamais dans le dépôt) : BREVO_CLE, RAPPELS_CLE, EXPEDITEUR, ADRESSE_APP.
 // SUPABASE_URL et SUPABASE_SERVICE_ROLE_KEY sont fournis par Supabase.
 import { createClient } from 'npm:@supabase/supabase-js@2';

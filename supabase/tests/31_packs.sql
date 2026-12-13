@@ -39,3 +39,10 @@ select 'P13 à rappeler (attendu 1 : Revendication proche, pr@test.fr)' x, count
 select marquer_rappels(array[:'t1']::uuid[]);
 select 'P14 un seul envoi (attendu 0)' x, count(*) from taches_a_rappeler();
 reset role;
+set role authenticated; set request.jwt.claim.sub = '37373737-0000-0000-0000-000000000038';
+select creer_espace('entreprise','Domaine P') as espe \gset
+insert into taches_catalogue (espace_id, nom, special) values (:'espe', 'Revendication', 'revendication') returning id as cate \gset
+insert into taches (espace_id, catalogue_id, nom, echeance) values (:'espe', :'cate', 'Revendication domaine', current_date + 5);
+reset role; set role service_role;
+select 'P15 espace entreprise exclu des rappels (attendu 0)' x, count(*) from taches_a_rappeler() where tache = 'Revendication domaine';
+reset role;

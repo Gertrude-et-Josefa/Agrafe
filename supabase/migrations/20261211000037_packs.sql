@@ -91,7 +91,7 @@ create policy lecture on public.referentiel_declarations for select to authentic
          or exists (select 1 from espaces e
                      where e.deleted_at is null and referentiel_declarations.pack = any(e.packs) and public.est_membre(e.id)));
 
--- Rappels par mail (Brevo) : déclarations à échéance dans 15 jours, un seul envoi par tâche
+-- Rappels par mail (Brevo) au prestataire : déclarations à échéance dans 15 jours, un seul envoi par tâche
 alter table public.taches add column if not exists rappel_envoye_le timestamptz;
 
 create or replace function public.taches_a_rappeler()
@@ -104,7 +104,7 @@ as $$
   select t.id, e.nom, p.email, split_part(coalesce(p.nom, ''), ' ', 1), t.nom, t.echeance, c.nom, en.nom
     from taches t
     join taches_catalogue tc on tc.id = t.catalogue_id and tc.special is not null
-    join espaces e on e.id = t.espace_id and e.deleted_at is null
+    join espaces e on e.id = t.espace_id and e.deleted_at is null and e.type = 'prestataire'   -- prestataires seulement, jamais les clients
     join membres m on m.espace_id = t.espace_id
     join profils p on p.id = m.user_id
     left join clients c on c.id = t.client_id
