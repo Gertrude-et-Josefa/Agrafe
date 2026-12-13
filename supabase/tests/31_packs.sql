@@ -1,4 +1,5 @@
 \set ON_ERROR_STOP 0
+\i supabase/tests/donnees_declarations_essai.sql
 insert into auth.users (id,email) values ('37373737-0000-0000-0000-000000000037','adm@test.fr'), ('37373737-0000-0000-0000-000000000038','pr@test.fr');
 insert into administrateurs (user_id) values ('37373737-0000-0000-0000-000000000037');
 select 'P0 pack 66 (attendu Roussillon, 3 vignobles)' x, nom, array_length(vignobles, 1) from packs where code = '66';

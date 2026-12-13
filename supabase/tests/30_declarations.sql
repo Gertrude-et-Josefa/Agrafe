@@ -1,4 +1,5 @@
 \set ON_ERROR_STOP 0
+\i supabase/tests/donnees_declarations_essai.sql
 insert into auth.users (id,email) values ('36363636-0000-0000-0000-000000000036','d1@test.fr'), ('36363636-0000-0000-0000-000000000037','d2@test.fr');
 select 'D0 lignes du pack 66 (attendu 162)' x, count(*) from referentiel_declarations where pack = '66';
 select 'D1 clés uniques (attendu 162 162)' x, count(*), count(distinct cle) from referentiel_declarations where pack = '66';
