@@ -11,7 +11,8 @@ export const DECLARATIONS = /** @type {const} */ ([
 	['repli', 'Repli'],
 	['declassement', 'Déclassement'],
 	['renonciation', 'Renonciation à une dénomination'],
-	['changement_denomination', 'Changement de dénomination']
+	['changement_denomination', 'Changement de dénomination'],
+	['identification', "Déclaration d'identification"]
 ]);
 
 /**

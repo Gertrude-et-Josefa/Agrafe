@@ -192,9 +192,10 @@ export function tachesAccueil() {
 		.filter((t) => !estFaite(t))
 		.filter((t) => {
 			const c = ficheCatalogue(t.catalogue_id);
-			if (!c?.recurrente || !t.echeance) return true;
+			if (!t.echeance || !(c?.recurrente || c?.special)) return true;
 			const d = /** @type {Date} */ (date(t.echeance)).getTime();
-			return d - c.anticipation_jours * 86400_000 <= auj;
+			// Déclarations : visibles 15 jours avant l'échéance
+			return d - (c.special ? 15 : c.anticipation_jours) * 86400_000 <= auj;
 		})
 		.sort((a, b) => Number(b.demande_client) - Number(a.demande_client) || (a.echeance ?? '9').localeCompare(b.echeance ?? '9'));
 }

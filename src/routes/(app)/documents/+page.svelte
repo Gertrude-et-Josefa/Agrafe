@@ -13,8 +13,10 @@
 	import Trames from './Trames.svelte';
 	import CahiersCharges from './CahiersCharges.svelte';
 	import ReferentielVue from './ReferentielVue.svelte';
+	import DeclarationsVue from './DeclarationsVue.svelte';
 	let admin = $state(false);
 	let vueReferentiel = $state(false);
+	let vueDeclarations = $state(false);
 	$effect(() => {
 		supabase.rpc('est_administrateur').then(({ data }) => (admin = !!data));
 	});
@@ -219,11 +221,12 @@
 	<div class="disposition">
 		<nav class="dossiers" aria-label="Dossiers">
 			{#if admin}
-				<button class:actif={vueReferentiel} onclick={() => (vueReferentiel = true)}>Référentiel viticole</button>
+				<button class:actif={vueReferentiel} onclick={() => ((vueReferentiel = true), (vueDeclarations = false))}>Référentiel viticole</button>
+				<button class:actif={vueDeclarations} onclick={() => ((vueDeclarations = true), (vueReferentiel = false))}>Déclarations</button>
 			{/if}
-			<button class:actif={!dossier && !vueReferentiel} onclick={() => ((dossier = null), (vueReferentiel = false))}>Tous</button>
+			<button class:actif={!dossier && !vueReferentiel && !vueDeclarations} onclick={() => ((dossier = null), (vueReferentiel = false), (vueDeclarations = false))}>Tous</button>
 			{#each dossiers as d (d.id)}
-				<button class:actif={dossier === d.id && !vueReferentiel} onclick={() => ((dossier = d.id), (vueReferentiel = false))}>{d.nom}</button>
+				<button class:actif={dossier === d.id && !vueReferentiel && !vueDeclarations} onclick={() => ((dossier = d.id), (vueReferentiel = false), (vueDeclarations = false))}>{d.nom}</button>
 			{/each}
 			{#if ajoutDossier}
 				<form onsubmit={(e) => (e.preventDefault(), creerDossier())}>
@@ -237,6 +240,8 @@
 
 		{#if vueReferentiel}
 			<ReferentielVue />
+		{:else if vueDeclarations}
+			<DeclarationsVue />
 		{:else}
 		<section class="carte liste">
 			<label for="rech-doc" class="visuellement-cache">Rechercher</label>
@@ -304,11 +309,19 @@
 	</div>
 {/if}
 
+<p class="contact">Besoin de faire évoluer Agrafe ? <a href="mailto:contact@gertrudeetjosefa.fr">Contactez-nous</a></p>
+
 {#if importer}
 	<ImportNotion {dossiers} dossierId={dossier} onfermer={() => (importer = false)} onimporte={(docs, nouveaux) => { documents = [...docs, ...documents]; dossiers = [...dossiers, ...nouveaux]; }} />
 {/if}
 
 <style>
+	.contact {
+		margin: 1.5rem 0 0;
+		text-align: center;
+		color: var(--texte-doux);
+		font-size: 0.88rem;
+	}
 	h1 {
 		margin: 0;
 	}

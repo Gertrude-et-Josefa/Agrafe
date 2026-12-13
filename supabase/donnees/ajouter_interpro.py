@@ -9,6 +9,8 @@
 import csv, re, sys, unicodedata, datetime, collections
 
 entree, gamma_xlsx, sortie, rapport = sys.argv[1:5]
+# facultatif : base interprofessionnelle (appellation → vignoble) pour les codes de regroupement régionaux
+bdd_xlsx = sys.argv[5] if len(sys.argv) > 5 else None
 
 def norm(s):
     s = unicodedata.normalize('NFD', str(s or '')).encode('ascii', 'ignore').decode().lower()
@@ -100,8 +102,20 @@ def analyse(lib):
             variantes.append(jetons)
     return variantes, couleurs, generique
 
+def entre_parentheses(lib):
+    """Appellations citées entre parenthèses : « Autres Provence blanc (Bellet, Palette, Baux de Pce…) »"""
+    items = []
+    for bloc in re.findall(r'\(([^)]*)\)', lib):
+        for it in re.split(r',|\+|;| et ', bloc):
+            t = norm(it).replace('pce', 'provence')
+            t = re.sub(r'\bst\b', 'saint', t)
+            if t and not re.search(r'compris|sans precision|de 15|a 22', t):
+                items.append(t)
+    return items
+
 for g in gamma:
     g['variantes'], g['couleurs'], g['generique'] = analyse(g['libelle'])
+    g['cites'] = entre_parentheses(g['libelle'])
 
 def detail(code):
     return not code.endswith('000')
@@ -116,6 +130,71 @@ for tr in ('moins_2l', '2_10l', 'plus_10l'):
 par_tranche = collections.defaultdict(list)
 for g in gamma:
     par_tranche[g['tranche']].append(g)
+
+# ---------------------------------------------------------------- vignobles (base interprofessionnelle)
+VIGNOBLE = {}
+if bdd_xlsx:
+    import openpyxl
+    for r in list(openpyxl.load_workbook(bdd_xlsx, read_only=True).worksheets[0].iter_rows(values_only=True))[1:]:
+        if r[0] and r[4]:
+            if str(r[4]).startswith('AOP'):
+                VIGNOBLE[norm(r[0]).replace('1er cru', 'premier cru')] = r[4]
+def vignoble_de(app):
+    a = norm(app).replace('1er cru', 'premier cru')
+    if a in VIGNOBLE:
+        return VIGNOBLE[a]
+    # même début de nom (« Alsace grand cru Brand » → « Alsace grand cru … ») et un seul vignoble possible
+    for k in (3, 2, 1):
+        debut = ' '.join(a.split()[:k])
+        if len(debut) < 5:
+            continue
+        v = {vg for nom, vg in VIGNOBLE.items() if nom == debut or nom.startswith(debut + ' ')}
+        if len(v) == 1:
+            return v.pop()
+    return None
+
+REGIONS = [  # vignoble → regroupement propre à la région (avant le regroupement national)
+    ('AOP ALSACE', r'^autres alsace'),
+    ('AOP LOIRE', r'val de loire'),
+    ('AOP LANGUEDOC', r'^autres aop du languedoc$'),
+    ('AOP ROUSSILLON', r'^autres aop du languedoc roussillon$'),
+]
+NATIONAL = r'^autres? (aop|vins) .*francais'
+def regional(l, tr, nc8, mousseux):
+    vg = vignoble_de(l['appellation'])
+    vdn = re.search(r'doux naturel|liqueur', norm(l.get('type', ''))) or re.search(r'ambre|tuile|grenat|rancio|hors d age', norm(l['libelle']))
+    cand = []
+    for g in par_tranche[tr]:
+        if not g['generique'] or 'AOP' not in g['siqo'] or g['mousseux'] != mousseux or g['cites']:
+            continue
+        if nc8 and g['nc'] != nc8:
+            continue
+        if l['couleur'] and g['coul_section'] and l['couleur'] not in g['coul_section']:
+            continue
+        if g['couleurs'] and l['couleur'] and l['couleur'] not in g['couleurs']:
+            continue
+        n_ = norm(g['libelle'])
+        if 'union europeenne' in n_ or n_.endswith(' ue'):
+            continue
+        # plus de 15° : seulement pour les vins doux naturels et vins de liqueur
+        fort = 'superieur a 15' in norm(g['section']) or re.search(r'15 a 22|plus de 15|doux naturel', n_)
+        if bool(fort) != bool(vdn):
+            continue
+        prio = next((i for i, (v, motif) in enumerate(REGIONS) if v == vg and re.search(motif, n_)), None)
+        if prio is None:
+            if not re.search(NATIONAL, n_):
+                continue
+            prio = 99 if not vdn or 'doux naturel' in n_ else 98
+        cand.append((prio, g))
+    if not cand:
+        return None
+    cand.sort(key=lambda c: (c[0], -int(c[1]['date'].strftime('%Y%m%d'))))
+    meilleurs = [c for c in cand if c[0] == cand[0][0]]
+    codes = {c[1]['code'] for c in meilleurs}
+    if len(codes) > 1:
+        rap.append([l['code_inao'], l['libelle'], tr, 'ambigu', ' | '.join(f"{c[1]['libelle']} {c[1]['nc']} {c[1]['code']}" for c in meilleurs)])
+        return None
+    return cand[0][1]
 
 stats = collections.Counter()
 rap = []
@@ -144,6 +223,10 @@ for l in lignes:
             if g['couleurs'] and l['couleur'] and l['couleur'] not in g['couleurs']:
                 continue
             if g['generique']:
+                # regroupement qui nomme l'appellation entre parenthèses : c'est son code
+                app = re.sub(r'\bst\b', 'saint', norm(l['appellation']))
+                if l['siqo'] == 'AOP' and any(app == it or app.startswith(it + ' ') for it in g['cites']):
+                    cand.append((10, bool(g['couleurs']), detail(g['code']), g['date'], g))
                 continue
             # chaque jeton du nom Gamma doit se retrouver (début de mot) dans la ligne
             score = 0
@@ -154,6 +237,16 @@ for l in lignes:
                     score = max(score, len(v))
             if score:
                 cand.append((score, bool(g['couleurs']), detail(g['code']), g['date'], g))
+        if not cand and l['siqo'] == 'AOP' and vignoble_de(l['appellation']):
+            g = regional(l, tr, nc8, bool(mousseux))
+            if g:
+                l[f'interpro_{tr}'] = g['code']
+                stats['regional'] += 1
+                if not nc8:
+                    l[f'nc8_{tr}'] = g['nc']
+                    stats['nc8_ajoute'] += 1
+                rap.append([l['code_inao'], l['libelle'], tr, 'regroupement', f"{vignoble_de(l['appellation'])} : {g['libelle']} {g['nc']} {g['code']}"])
+                continue
         if not cand:
             stats['sans'] += 1
             continue
