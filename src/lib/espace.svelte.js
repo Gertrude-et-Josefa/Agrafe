@@ -1,6 +1,6 @@
 import { supabase } from '#lib/supabase.js';
 
-/** @typedef {{ id: string, type: 'prestataire' | 'entreprise', nom: string, pack: string | null }} Espace */
+/** @typedef {{ id: string, type: 'prestataire' | 'entreprise', nom: string, pack: string | null, packs?: string[] }} Espace */
 
 const CLE = 'agrafe.espaceActif';
 
@@ -25,7 +25,10 @@ export async function chargerEspaces() {
 		.is('deleted_at', null)
 		.order('created_at');
 	if (error) throw error;
-	espaces.liste = data ?? [];
+	// Packs régionaux (migration 37) : lus à part pour ne rien bloquer si la base n'est pas à jour
+	const packs = await supabase.from('espaces').select('id, packs').is('deleted_at', null);
+	const parId = new Map((packs.error ? [] : (packs.data ?? [])).map((e) => [e.id, e.packs ?? []]));
+	espaces.liste = (data ?? []).map((e) => ({ ...e, packs: parId.get(e.id) ?? [] }));
 	let memorise = null;
 	try {
 		memorise = localStorage.getItem(CLE);

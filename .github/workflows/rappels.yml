@@ -1,0 +1,25 @@
+# Rappels de déclarations : chaque matin, appelle la fonction Supabase « rappels ».
+# La clé RAPPELS_CLE est un secret GitHub (environnement), jamais dans le code.
+name: Rappels
+
+on:
+  schedule:
+    - cron: '17 5 * * *'   # 6 h 17 à Paris l'hiver
+  workflow_dispatch:
+    inputs:
+      environnement:
+        description: 'test ou production'
+        default: test
+
+jobs:
+  rappels:
+    runs-on: ubuntu-latest
+    environment: ${{ github.event.inputs.environnement || 'production' }}
+    steps:
+      - name: Envoi des rappels
+        env:
+          URL: ${{ vars.VITE_SUPABASE_URL }}
+          CLE: ${{ secrets.RAPPELS_CLE }}
+        run: |
+          if [ -z "$CLE" ]; then echo "Secret RAPPELS_CLE absent : rien à faire"; exit 0; fi
+          curl -sS --fail-with-body -X POST "$URL/functions/v1/rappels" -H "x-cle: $CLE"

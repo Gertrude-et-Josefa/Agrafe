@@ -191,6 +191,25 @@ d(PDO, "Intention de récolte de raisins surmûris", ODG, 'Sans délai', evt='la
 d(PDO, "Déclaration avant mise en bouteille", ODG_OC, "Avant l'événement", evt='toute mise en bouteille', portee='Sur lie', cond='Mise en bouteille possible à partir du 21 mars N+1.')
 d(PDO, 'Changement de dénomination vers l\'IGP', ODG, 'Date fixe', 31, 12, 'N+1', cond='Au plus tard.')
 
+# Formulaires de revendication de l'ODG (Maison des Vignerons)
+F_CR = "Formulaire DREV Côtes du Roussillon et Villages (ODG, v14/10/2026)"
+F_CC = "Formulaire DREV IGP Côtes Catalanes (ODG, v21/09/2026)"
+F_RG = "Formulaire DREV Rivesaltes grenat (ODG, v30/01/2026)"
+F_RA = "Formulaire DREV Rivesaltes ambré tuilé (ODG, v28/08/2026)"
+for app in (CR, CRV):
+    d(app, REV, ODG, 'Date fixe', 31, 5, 'N+1', cond="Et au moins 5 jours ouvrés avant la transaction, la retiraison ou le premier conditionnement. Enregistrée seulement si l'affectation parcellaire a été envoyée. Cotisation 1,84 €/hl HT (dont 0,54 € pour l'organisme d'inspection) et droit INAO 0,17 €/hl.")
+    D[-1][-1] = F_CR
+d(CC, REV, ODG, 'Date fixe', 31, 12, 'N+1', cond="Joindre le bulletin d'analyse COFRAC avec attestation de conformité, le n° de cuve identique à celui du bulletin. L'ODG a 10 jours ouvrés après réception pour signifier un contrôle produit. Cotisation 1,09 €/hl HT (dont 0,09 € pour l'organisme d'inspection) et droit INAO 0,04 €/hl.")
+D[-1][-1] = F_CC
+d(RIV, REV, ODG, 'Date fixe', 15, 6, 'N+2', portee='Grenat', cond="Et au moins 5 jours ouvrés avant la transaction, la retiraison ou le premier conditionnement. Intensité colorante supérieure à 4. Enregistrée seulement avec l'affectation parcellaire et le règlement. Cotisation 2,71 €/hl HT (dont 0,61 € pour l'organisme d'inspection) et droit INAO 0,15 €/hl.")
+D[-1][-1] = F_RG
+d(RIV, REV, ODG, 'Date fixe', 30, 10, 'N+2', portee='Ambré et tuilé', cond="Et au moins 5 jours ouvrés avant la transaction, la retiraison ou le premier conditionnement. Intensité colorante : ambré 2,50 au plus, tuilé 2,80 au moins. Revendication plus d'un mois avant la fin de l'élevage : copie du contrat d'achat (volume et date de mise en marché). Cotisation 2,71 €/hl HT (dont 0,61 €) et droit INAO 0,15 €/hl.")
+D[-1][-1] = F_RA
+d(RIV, COND, ODG, "Avant l'événement", delai=8, unite='jours ouvrés', evt='chaque conditionnement', portee='Grenat', cond="Sur la plateforme de l'ODG : la revendication ne vaut plus déclaration de conditionnement. Conditionnement en bouteille de verre avant le 30 juin N+2.")
+D[-1][-1] = F_RG
+d(RIV, 'Déclaration de mutage', ODG, 'Délai non précisé', cond="Saisie en ligne sur le site de l'ODG (Maison des Vignerons). Mutage avant le 31 décembre N.")
+D[-1][-1] = F_RA
+
 # Dates et conditions par produit
 P = []
 
@@ -258,6 +277,7 @@ R = [
     ['AOP', 'Banyuls, Collioure', 'Échantillons des lots conditionnés (LRO)', "Vinificateur : 6 bouteilles ou 2 BIB. Éleveur non vinificateur : 4 bouteilles ou 2 BIB. Simple conditionneur : 4 bouteilles ou 1 BIB. Gardés 6 mois après la mise, et jusqu'à 6 mois après la fin de l'élevage.", 'Plans de contrôle LRO, 3.2'],
     ['AOP', 'Banyuls grand cru', 'Échantillons des lots conditionnés (LRO)', '4 bouteilles de 50 cl ou équivalent, ou 1 BIB, gardés 6 mois.', 'Plan de contrôle LRO Banyuls grand cru'],
     ['Tous', 'Banyuls, Banyuls grand cru, Collioure, Côte Vermeille', "Engagement envers LRO", "Mêmes engagements que Qualisud, plus : prévenir l'ODG sans délai de tout changement (raison sociale, statut, sites, outils, organisation). Marque LRO et COFRAC interdites sans accord écrit.", 'LRO DOC CERT 03 02 indice B'],
+    ['AOP', 'Rivesaltes', 'Échantillons des lots conditionnés (formulaire ODG)', "4 bouteilles de 50 cl ou équivalent, ou un contenant sous vide de 2 L, par lot, gardés 6 mois ; registre des manipulations ; analyse 15 jours avant à 15 jours après la mise.", F_RG],
     ['IGP', 'Côtes Catalanes', 'Échantillons des lots conditionnés', '4 bouteilles de 75 cl (ou 1 bag in box de 2 L) par lot, gardés 3 mois ou jusqu\'à la mise suivante.', pi + ', 4.4.2'],
     ['IGP', 'Côtes Catalanes', 'Documents d\'autocontrôle', "Conservés 2 ans plus l'année en cours. Rancio : jusqu'à la première année de commercialisation.", pi + ', 4.2.1'],
     ['IGP', 'Côtes Catalanes', 'Registre de cave (soutirages)', 'Vins élevés en milieu oxydatif et rancios.', pi + ', II'],
@@ -269,7 +289,7 @@ V = [
     ['Maury', "Le cahier des charges date de 2011. Recherche INAO et BO agri du 13/12/2026 : aucune version plus récente trouvée. Retenu tel quel."],
     ['Rivesaltes', "Le plan de contrôle cite une déclaration de repli (Rivesaltes, Muscat de Noël), absente du cahier des charges de 2023. Délai à trouver."],
     ['Rivesaltes', "Pas de date de circulation entre entrepositaires, ni de déclaration d'expédition hors de France dans le cahier des charges."],
-    ['Côtes Catalanes', "Revendication, conditionnement, vrac export, changement de dénomination, déclassement : obligatoires mais sans délai écrit. À demander à l'ODG."],
+    ['Côtes Catalanes', "Revendication : 31 décembre N+1 d'après le formulaire de l'ODG. Conditionnement, vrac export, changement de dénomination, déclassement : sans délai écrit, à demander à l'ODG."],
     ['Maury, Grand Roussillon', "Délai de la récapitulative trimestrielle non précisé."],
     ['Côtes du Roussillon', "Vrac : « au plus 5 jours ouvrés après la transaction » ; CRV, Grand Roussillon et Muscat disent 5 jours (pas ouvrés)."],
     ['Pack 66', "Documents absents : plans de contrôle IGP Pays d'Oc et Côte Vermeille. Vins sans IG : pas de cahier des charges, seulement les obligations nationales. Grand Roussillon déborde sur l'Aude (Fitou, Leucate…)."],
@@ -295,6 +315,10 @@ O = [
     ['OC', 'Qualisud', 'Côtes du Roussillon, Villages, Maury, Rivesaltes, Grand Roussillon, Muscat de Rivesaltes, IGP Côtes Catalanes', '', '', '', '', 'Plans de contrôle Qualisud'],
 ]
 FORM = [
+    [F_CR, 'Déclaration de revendication', 'Côtes du Roussillon, Côtes du Roussillon Villages', 'Syndicat des AOC Côtes du Roussillon et Villages', "CVI, exploitant ; par ligne : AOC, dénomination complémentaire, couleur, volume ; cotisation calculée"],
+    [F_CC, 'Déclaration de revendication', 'IGP Côtes Catalanes', "Syndicat de l'IGP Côtes Catalanes", "CVI, exploitant, téléphone, logement du vin, laboratoire ; par cuve : n° de cuve, cépage étiqueté, couleur, volume (hl), destination (vrac, conditionnement, élevage rancio), date prévue ; pièce : bulletin d'analyse COFRAC"],
+    [F_RG, 'Déclaration de revendication', 'Rivesaltes grenat', 'Syndicat des AOC Rivesaltes et Grand Roussillon', "CVI, exploitant ; volume (hl) ; cotisation calculée"],
+    [F_RA, 'Déclaration de revendication', 'Rivesaltes ambré et tuilé', 'Syndicat des AOC Rivesaltes et Grand Roussillon', "CVI, exploitant ; volume ambré, volume tuilé (hl) ; cotisation calculée"],
     ['DI AOC Languedoc-Roussillon, modèle INAO du 20/08/2026', "Déclaration d'identification", 'Toutes les AOP du Roussillon (et du Languedoc)', "ODG au choix de l'opérateur", "SIRET, EVV, raison sociale, adresse, contacts ; activités par AOC (PR, V, E, F, C) et dénominations ; outil de production par activité (caves coopératives, métayage, irrigation, lieux de vinification, d'élevage, de conditionnement et de stockage, prestataires) ; engagements, contrôle interne pour les non-membres"],
     ['DI IGP Côtes Catalanes, modèle INAO du 23/09/2024', "Déclaration d'identification", 'IGP Côtes Catalanes', "Syndicat de défense de l'IGP Côtes Catalanes", "Raison sociale, SIRET, CVI, siège, responsable ; activités (producteur, vinificateur, éleveur, négociant, conditionneur) ; engagements ; pièces : fiche CVI ou encépagement de la cave coopérative"],
     ['ENR GEN 06 107 indice D', 'Déclaration de mise sous conditionnement', 'Banyuls, Banyuls grand cru, Collioure, IGP Côte Vermeille', 'LRO', 'Opérateur, EVV, SIRET, adresse, lieu d\'entrepôt, contact ; par lot : AOC ou IGP, couleur, mention, millésime, volume (hl), cuves ou fûts, type (bouteille, BIB, petit vrac), n° de lot, date'],

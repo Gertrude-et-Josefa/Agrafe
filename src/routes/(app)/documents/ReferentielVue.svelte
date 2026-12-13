@@ -37,6 +37,7 @@
 		['code_inao', 'Code INAO'],
 		['siqo', 'SIQO'],
 		['appellation', 'Appellation'],
+		['vignoble', 'Vignoble'],
 		['libelle', 'Libellé'],
 		['couleur', 'Couleur'],
 		['cepage', 'Cépage'],

@@ -27,6 +27,7 @@ CODES = {
     'Aptitude rancio': 'aptitude_rancio',
     'Contrôle interne pré-mise': 'controle_pre_mise',
     'Intention de récolte de raisins surmûris': 'intention_surmuris',
+    'Déclaration de mutage': 'mutage',
 }
 
 
@@ -34,7 +35,7 @@ def origine(source):
     s = source or ''
     if s.startswith('CDC'):
         return 'Cahier des charges'
-    if s.startswith('Formulaires LRO') or s.startswith('Modèle de DI'):
+    if s.startswith('Formul') or s.startswith('Modèle de DI'):
         return 'Formulaire'
     if s.startswith('Plan'):
         return 'Plan de contrôle'

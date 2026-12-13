@@ -1,7 +1,7 @@
 \set ON_ERROR_STOP 0
 insert into auth.users (id,email) values ('36363636-0000-0000-0000-000000000036','d1@test.fr'), ('36363636-0000-0000-0000-000000000037','d2@test.fr');
-select 'D0 lignes du pack 66 (attendu 155)' x, count(*) from referentiel_declarations where pack = '66';
-select 'D1 clés uniques (attendu 155 155)' x, count(*), count(distinct cle) from referentiel_declarations where pack = '66';
+select 'D0 lignes du pack 66 (attendu 162)' x, count(*) from referentiel_declarations where pack = '66';
+select 'D1 clés uniques (attendu 162 162)' x, count(*), count(distinct cle) from referentiel_declarations where pack = '66';
 select 'D2 deux origines pour le conditionnement Banyuls (attendu Cahier des charges, Formulaire)' x, string_agg(distinct origine, ', ' order by origine) from referentiel_declarations where appellation = 'Banyuls' and declaration = 'conditionnement' and portee = 'Toutes';
 select 'D3 normalisation (attendu cotes catalanes)' x, _norm('  CÔTES  Catalanes ');
 set role authenticated; set request.jwt.claim.sub = '36363636-0000-0000-0000-000000000036';
@@ -9,8 +9,9 @@ select creer_espace('prestataire','Cab D') as esp \gset
 reset role;
 update espaces set pack = 'viticole' where id = :'esp';
 select _installer_base_viticole(:'esp');
+update espaces set packs = '{66}' where id = :'esp';
 set role authenticated; set request.jwt.claim.sub = '36363636-0000-0000-0000-000000000036';
-select 'D4 référentiel caché au prestataire (attendu 0)' x, count(*) from referentiel_declarations;
+select 'D4 pack 66 actif : déclarations visibles (attendu 162)' x, count(*) from referentiel_declarations;
 select id as onglet from bases_onglets where espace_id = :'esp' and origine = 'appellations' \gset
 select (select id from bases_colonnes where onglet_id = :'onglet' and cle = 'appellation') as c_app, (select id from bases_colonnes where onglet_id = :'onglet' and cle = 'siqo') as c_siqo \gset
 insert into bases_lignes (espace_id, onglet_id, valeurs) values (:'esp', :'onglet', jsonb_build_object(:'c_app', 'RIVESALTES', :'c_siqo', 'AOP')) returning id as l_ri \gset

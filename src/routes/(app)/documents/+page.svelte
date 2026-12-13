@@ -222,6 +222,8 @@
 		<nav class="dossiers" aria-label="Dossiers">
 			{#if admin}
 				<button class:actif={vueReferentiel} onclick={() => ((vueReferentiel = true), (vueDeclarations = false))}>Référentiel viticole</button>
+			{/if}
+			{#if admin || espaceActif()?.packs?.length}
 				<button class:actif={vueDeclarations} onclick={() => ((vueDeclarations = true), (vueReferentiel = false))}>Déclarations</button>
 			{/if}
 			<button class:actif={!dossier && !vueReferentiel && !vueDeclarations} onclick={() => ((dossier = null), (vueReferentiel = false), (vueDeclarations = false))}>Tous</button>

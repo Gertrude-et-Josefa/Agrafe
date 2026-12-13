@@ -27,6 +27,10 @@
 	let erreur = $state('');
 	let pret = $state(false);
 	let actif = $derived(espaceActif());
+	let admin = $state(false);
+	$effect(() => {
+		supabase.rpc('est_administrateur').then(({ data }) => (admin = !!data));
+	});
 
 	// Bulle de l'entreprise liée au chrono en cours
 	const entrepriseChrono = $derived.by(() => {
@@ -44,7 +48,8 @@
 		...(actif?.pack === 'viticole' ? [{ href: '/base', libelle: 'Base de données' }] : []),
 		{ href: '/personnalisation', libelle: 'Personnalisation' },
 		{ href: '/prestataire', libelle: 'Espace prestataire' },
-		{ href: '/reglages', libelle: 'Mon compte' }
+		{ href: '/reglages', libelle: 'Mon compte' },
+		...(admin ? [{ href: '/administration', libelle: 'Administration' }] : [])
 	]);
 
 	// Bouton + (et raccourci ?chrono=1) : démarre le chrono tout de suite, depuis n'importe quelle page
