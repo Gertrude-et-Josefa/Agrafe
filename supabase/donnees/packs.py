@@ -5,12 +5,13 @@ import sys, collections, unicodedata, re
 from openpyxl import load_workbook
 from openpyxl.styles import Font
 
-PACKS = {'66': ['Roussillon', 'Languedoc-Roussillon', 'Vin de France']}
+# Le pack Languedoc reprendra aussi l'IGP Pays d'Oc (vignoble Languedoc-Roussillon)
+PACKS = {'66': ['Roussillon', 'Languedoc-Roussillon'], 'France': ['Vin de France']}
 
 # IGP : préfixe du nom → vignoble. « ? » = rattachement à vérifier.
 IGP = [
     ('COTE VERMEILLE', 'Roussillon'), ('COTES CATALANES', 'Roussillon'),
-    ("PAYS D'OC", 'Languedoc-Roussillon'), ('TERRES DU MIDI', 'Languedoc-Roussillon'), ('LE PAYS CATHARE', 'Languedoc-Roussillon'),
+    ("PAYS D'OC", 'Languedoc-Roussillon'), ('TERRES DU MIDI', 'Languedoc'), ('LE PAYS CATHARE', 'Languedoc'),
     ('AUDE', 'Languedoc'), ('CEVENNES', 'Languedoc'), ('CITE DE CARCASSONNE', 'Languedoc'), ("COTEAUX D'ENSERUNE", 'Languedoc'),
     ('COTEAUX DE BEZIERS', 'Languedoc'), ('COTEAUX DE CEZE', 'Languedoc'), ('COTEAUX DE NARBONNE', 'Languedoc'),
     ('COTEAUX DE PEYRIAC', 'Languedoc'), ('COTEAUX DU PONT DU GARD', 'Languedoc'), ('COTES DE THAU', 'Languedoc'),

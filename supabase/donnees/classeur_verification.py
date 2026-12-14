@@ -6,7 +6,7 @@ import sys, re, unicodedata
 from openpyxl import load_workbook, Workbook
 from openpyxl.styles import Font, PatternFill
 
-FEUILLES = {'Roussillon': '66'}  # nom de la feuille → pack
+FEUILLES = {'Roussillon': '66', 'Vin de France': 'France'}  # nom de la feuille → pack
 CODES = ['nc8_moins_2l', 'nc8_2_10l', 'nc8_plus_10l', 'interpro_moins_2l', 'interpro_2_10l', 'interpro_plus_10l']
 
 src = load_workbook(sys.argv[1], read_only=True).active
