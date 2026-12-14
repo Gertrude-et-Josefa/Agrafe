@@ -63,7 +63,23 @@ AOP = [('Grand Roussillon', 'Roussillon'), ('Alsace', 'Alsace'), ('Champagne', '
        ('Vin de Corse', 'Corse'), ('Les Baux de Provence', 'Provence'), ("Vin destiné à l'élaboration de Cognac", 'Charentes'),
        ("Vin destiné à l'élaboration d'Armagnac", 'Sud-Ouest'), ("Vin destiné à l'élaboration de Bas Armagnac", 'Sud-Ouest'),
        ("Vin destiné à l'élaboration de Blanche Armagnac", 'Sud-Ouest'), ("Vin destiné à l'élaboration de Haut Armagnac", 'Sud-Ouest'),
-       ('Floc de Gascogne', 'Sud-Ouest'), ('Côtes de Millau', 'Sud-Ouest'), ('Estaing', 'Sud-Ouest'), ('Corrèze', 'Sud-Ouest ?'), ('Clos de Vougeot', 'Bourgogne'), ('Romanée-Conti', 'Bourgogne'), ('Blagny', 'Bourgogne'), ('Griotte-Chambertin', 'Bourgogne')]
+       ('Floc de Gascogne', 'Sud-Ouest'), ('Côtes de Millau', 'Sud-Ouest'), ('Estaing', 'Sud-Ouest'), ('Corrèze', 'Sud-Ouest ?'), ('Clos de Vougeot', 'Bourgogne'), ('Romanée-Conti', 'Bourgogne'), ('Blagny', 'Bourgogne'), ('Griotte-Chambertin', 'Bourgogne'),
+       ('Château-Chalon', 'Jura'), ('Chateauneuf-du', 'Rhône'), ('Blaye', 'Bordeaux')]
+
+
+# Appellations tronquées dans la source (« Côtes » pour Côtes du Jura…) : le vrai nom est repris du libellé
+TRONQUEES = [('Côtes du Jura', 'Jura'), ('Coteaux Bourguignons', 'Bourgogne'), ('Clairette de Die', 'Rhône'),
+             ('Crémant de Bourgogne', 'Bourgogne'), ('Crémant Bourgogne', 'Bourgogne'), ('Vin de Savoie', 'Savoie')]
+
+
+def reparer(app, libelle):
+    if app not in ('Côtes', 'Coteaux', 'Clairette', 'Crémant', 'Vin'):
+        return app, None
+    lib = norm(libelle)
+    for nom, vg in TRONQUEES:
+        if norm(nom) in lib:
+            return nom.replace('Crémant Bourgogne', 'Crémant de Bourgogne'), vg
+    return app, None
 
 
 def vignoble_aop(app):
@@ -74,7 +90,8 @@ def vignoble_aop(app):
     if n in bdd:
         return bdd[n]
     # plus long nom de la base qui commence l'appellation, ou l'inverse
-    cands = sorted((k for k in bdd if n.startswith(k + ' ') or k.startswith(n + ' ')), key=len, reverse=True)
+    # (seulement dans ce sens : un nom court comme « Côtes » ne doit pas prendre le vignoble d'un nom long)
+    cands = sorted((k for k in bdd if n.startswith(k + ' ')), key=len, reverse=True)
     return bdd[cands[0]] if cands else None
 
 
@@ -91,11 +108,15 @@ ws.cell(1, i_app + 1, 'vignoble').font = Font(bold=True)
 col_pack = ws.max_column + 1
 ws.cell(1, col_pack, 'pack').font = Font(bold=True)
 i_siqo = entetes.index('siqo') + 1
+i_lib = entetes.index('libelle') + 2  # décalé par la colonne vignoble insérée
 manque, n = collections.Counter(), collections.Counter()
 for r in range(2, ws.max_row + 1):
     siqo, app = ws.cell(r, i_siqo).value, ws.cell(r, i_app).value
     if siqo == 'AOP':
-        v = vignoble_aop(app)
+        app2, v = reparer(app, ws.cell(r, i_lib).value)
+        if app2 != app:
+            ws.cell(r, i_app, app2)
+        v = v or vignoble_aop(app2)
     elif siqo == 'IGP':
         v = next((vg for p, vg in IGP if str(app).upper().startswith(p)), None)
     elif siqo == 'VSIG':
