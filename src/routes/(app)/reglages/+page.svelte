@@ -7,6 +7,7 @@
 	import { VERSION } from '#lib/version.js';
 	import ChampMotDePasse from '#lib/ChampMotDePasse.svelte';
 	import { miseAJour, verifierMiseAJour, installerMiseAJour } from '#lib/miseajour.svelte.js';
+	import { agendaDisponible, calendrierChoisi, listerCalendriers, choisirCalendrier } from '#lib/agenda.svelte.js';
 
 	let actif = $derived(espaceActif());
 
@@ -30,6 +31,33 @@
 		nouveau = '';
 		changement = false;
 		messageMdp = 'Mot de passe modifié.';
+	}
+
+	// Agenda Google : calendrier où vont les choses à faire mises à l'agenda
+	/** @type {{ id: string, nom: string }[] | null} */
+	let calendriers = $state(null);
+	let chargementAgenda = $state(false);
+	async function connecterAgenda() {
+		erreur = '';
+		chargementAgenda = true;
+		try {
+			calendriers = await listerCalendriers();
+		} catch (e) {
+			erreur = messageErreur(e);
+		} finally {
+			chargementAgenda = false;
+		}
+	}
+	/** @param {string} id */
+	async function choisirAgenda(id) {
+		erreur = '';
+		const cal = calendriers?.find((x) => x.id === id);
+		try {
+			await choisirCalendrier(cal ? { id: cal.id, nom: cal.nom } : null);
+			calendriers = null;
+		} catch (e) {
+			erreur = messageErreur(e);
+		}
 	}
 
 	// Supprimer mon compte : demande enregistrée, effective dans 30 jours
@@ -105,6 +133,26 @@
 	{/if}
 </section>
 
+{#if agendaDisponible()}
+	<section class="carte">
+		<div class="ligne">
+			<span>Agenda Google</span>
+			{#if calendrierChoisi()}<span class="doux">{calendrierChoisi()?.nom}</span>{/if}
+		</div>
+		{#if calendriers}
+			<label for="calendrier" class="visuellement-cache">Calendrier</label>
+			<select id="calendrier" class="choix" value={calendrierChoisi()?.id ?? ''} onchange={(e) => choisirAgenda(e.currentTarget.value)}>
+				<option value="">Aucun calendrier</option>
+				{#each calendriers as cal (cal.id)}<option value={cal.id}>{cal.nom}</option>{/each}
+			</select>
+		{:else}
+			<button class="bouton secondaire large" disabled={chargementAgenda} onclick={connecterAgenda}>
+				{chargementAgenda ? 'Connexion…' : calendrierChoisi() ? 'Changer de calendrier' : 'Choisir un calendrier'}
+			</button>
+		{/if}
+	</section>
+{/if}
+
 {#if erreur}<p class="message erreur" role="alert">{erreur}</p>{/if}
 
 <button class="bouton secondaire large" onclick={deconnexion}>Se déconnecter</button>
@@ -176,6 +224,10 @@
 		display: flex;
 		width: 100%;
 		max-width: 640px;
+		margin-top: 1rem;
+	}
+	.choix {
+		width: 100%;
 		margin-top: 1rem;
 	}
 	.centre {

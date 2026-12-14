@@ -2,6 +2,7 @@ import { supabase } from '#lib/supabase.js';
 import { ref } from '#lib/referentiel.svelte.js';
 import { demarrer } from '#lib/chrono.svelte.js';
 import { versChampJour } from '#lib/duree.js';
+import { suivreAgenda } from '#lib/agenda.svelte.js';
 
 /**
  * Module Tâches : statuts, catalogue, assignations, tâches (occurrences),
@@ -239,6 +240,7 @@ export async function modifierTache(table, id, valeurs) {
 	const cle = { statuts_taches: 'statuts', taches_catalogue: 'catalogue', taches: 'liste', choses_a_faire: 'choses', taches_assignees: 'assignations' }[table];
 	const x = /** @type {any[]} */ (taches[/** @type {'liste'} */ (cle)]).find((y) => y.id === id);
 	if (x) Object.assign(x, valeurs);
+	if (table === 'choses_a_faire' && x) suivreAgenda(x, valeurs);
 }
 
 /** @param {Record<string, any>} valeurs */

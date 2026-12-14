@@ -3,7 +3,9 @@
 	import { supabase } from '#lib/supabase.js';
 	import { messageErreur } from '#lib/erreurs.js';
 	import { nomEntreprise, nomClient, ref } from '#lib/referentiel.svelte.js';
-	import { modifierTache, ouvrirFichier } from '#lib/taches.svelte.js';
+	import { taches, modifierTache, ouvrirFichier } from '#lib/taches.svelte.js';
+	import { agenda, agendaDisponible, calendrierChoisi, mettreAlAgenda, suivreAgenda } from '#lib/agenda.svelte.js';
+	import { auth } from '#lib/session.svelte.js';
 	import BlocNotes from '#lib/BlocNotes.svelte';
 	import { suivi, chargerParChose, deposer as deposerSuivi, modifierSuivi } from '#lib/suivi.svelte.js';
 
@@ -58,6 +60,21 @@
 		agir(async () => {
 			await modifierTache('choses_a_faire', c.id, valeurs);
 			Object.assign(c, valeurs);
+			if (!taches.choses.includes(c)) suivreAgenda(c, valeurs);
+		});
+
+	let agendaEnCours = $state(false);
+	/** @param {boolean} oui */
+	const basculerAgenda = (oui) =>
+		agir(async () => {
+			agendaEnCours = true;
+			try {
+				const valeurs = await mettreAlAgenda(c, oui);
+				await modifierTache('choses_a_faire', c.id, valeurs);
+				Object.assign(c, valeurs);
+			} finally {
+				agendaEnCours = false;
+			}
 		});
 
 	/** @param {Event} e */
@@ -130,6 +147,17 @@
 	<div class="bloc">
 		<label for="ech-chose" class="titre">Échéance</label>
 		<input id="ech-chose" type="date" value={c.echeance ?? ''} onchange={(e) => maj({ echeance: e.currentTarget.value || null })} />
+		{#if agendaDisponible() && (calendrierChoisi() || c.agenda_evenement)}
+			<label class="agenda">
+				<input
+					type="checkbox"
+					checked={!!c.agenda_evenement}
+					disabled={agendaEnCours || (!!c.agenda_evenement && c.agenda_par !== auth.session?.user?.id)}
+					onchange={(e) => basculerAgenda(e.currentTarget.checked)}
+				/>
+				Mettre à l'agenda
+			</label>
+		{/if}
 	</div>
 
 	<div class="bloc">
@@ -172,6 +200,7 @@
 	</div>
 
 	{#if erreur}<p class="message erreur" role="alert">{erreur}</p>{/if}
+	{#if agenda.erreur}<p class="message erreur" role="alert">{agenda.erreur}</p>{/if}
 
 	{#if !c.fait_le}
 		<button class="bouton" onclick={() => maj({ fait_le: new Date().toISOString() }).then(onfermer)}>✓ Marquer comme faite</button>
@@ -179,6 +208,13 @@
 </section>
 
 <style>
+	.agenda {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		margin-top: 0.6rem;
+		cursor: pointer;
+	}
 	.panneau {
 		background: var(--carte);
 		border: 1px solid var(--bord);
@@ -233,7 +269,6 @@
 		gap: 0.45rem;
 		align-items: flex-start;
 	}
-	.bloc textarea,
 	.bloc input[type='date'] {
 		width: 100%;
 		box-sizing: border-box;

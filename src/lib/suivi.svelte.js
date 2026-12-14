@@ -1,4 +1,5 @@
 import { supabase } from '#lib/supabase.js';
+import { suivreAgenda } from '#lib/agenda.svelte.js';
 import { ref, nomClient } from '#lib/referentiel.svelte.js';
 import { taches, creerTache, creerChose } from '#lib/taches.svelte.js';
 import { auth } from '#lib/session.svelte.js';
@@ -252,7 +253,10 @@ export async function cocher(e, coche) {
 		const { error } = await supabase.from('choses_a_faire').update({ fait_le: coche ? new Date().toISOString() : null }).eq('id', e.chose_id);
 		if (error) throw error;
 		const c = taches.choses.find((x) => x.id === e.chose_id);
-		if (c) c.fait_le = coche ? new Date().toISOString() : null;
+		if (c) {
+			c.fait_le = coche ? new Date().toISOString() : null;
+			suivreAgenda(c, { fait_le: c.fait_le });
+		}
 	}
 	await modifierSuivi(e, { coche });
 }
