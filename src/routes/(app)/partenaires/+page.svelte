@@ -1,4 +1,5 @@
 <script>
+	import ChoixOrganisme from '#lib/ChoixOrganisme.svelte';
 	import { confirmer } from '#lib/confirmation.svelte.js';
 	import { page } from '$app/state';
 	import { supabase } from '#lib/supabase.js';
@@ -227,8 +228,8 @@
 							<div><label for="n-prenom">Prénom</label><input id="n-prenom" bind:value={saisie.prenom} /></div>
 							<div><label for="n-nom">Nom</label><input id="n-nom" bind:value={saisie.nom} required /></div>
 							<div><label for="n-tel">Téléphone</label><input id="n-tel" type="tel" bind:value={saisie.telephone} /></div>
-							<div><label for="n-mail">E-mail</label><input id="n-mail" type="email" bind:value={saisie.email} /></div>
-							<div><label for="n-org">Organisme</label><input id="n-org" bind:value={saisie.organisme} list="organismes" /></div>
+							<div class="large"><label for="n-mail">E-mail</label><input id="n-mail" type="email" bind:value={saisie.email} /></div>
+							<div><label for="n-org">Organisme</label><ChoixOrganisme id="n-org" bind:value={saisie.organisme} /></div>
 							<div><label for="n-fonction">Fonction</label><input id="n-fonction" bind:value={saisie.fonction} /></div>
 						</div>
 						<fieldset>
@@ -284,7 +285,7 @@
 					<div class="trois">
 						<div>
 							<label for="c-org" class="lib">Organisme</label>
-							<input id="c-org" bind:value={organismeLibre} list="organismes" onchange={changerOrganisme} />
+							<ChoixOrganisme id="c-org" bind:value={organismeLibre} onchoisir={changerOrganisme} />
 						</div>
 						<ChampFiche champ={{ id: 'fonction', nom: 'Fonction', type: 'texte' }} valeur={contact.fonction} onsave={(v) => maj('fonction', v)} />
 					</div>
@@ -381,9 +382,6 @@
 			{/if}
 		</div>
 	{/if}
-	<datalist id="organismes">
-		{#each fiches.organismes as o (o.id)}<option value={o.nom}></option>{/each}
-	</datalist>
 {/if}
 
 <style>
