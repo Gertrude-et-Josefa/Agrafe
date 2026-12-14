@@ -5,7 +5,7 @@ import { nomClient, nomEntreprise } from '#lib/referentiel.svelte.js';
 /**
  * Agenda Google : une chose à faire « mise à l'agenda » devient un rendez-vous d'une heure le jour
  * de son échéance (aujourd'hui sinon), sur le premier créneau libre à partir de 9 h, de 9 h à 12 h
- * puis de 14 h à 18 h, en tenant compte des événements de tous les calendriers de la personne ;
+ * puis de 14 h à 17 h, en tenant compte des événements de tous les calendriers de la personne ;
  * jour suivant (hors week-end) si la journée est pleine. Calendrier choisi dans Mon compte.
  * Synchronisation d'Agrafe vers Google seulement ; « ✓ » devant le titre quand la chose est faite.
  * Aucun secret : jeton Google de courte durée obtenu dans le navigateur, gardé pour la session.
@@ -101,7 +101,7 @@ export async function choisirCalendrier(calendrier) {
 	if (auth.session && data.user) auth.session.user = data.user;
 }
 
-const HEURES = [9, 10, 11, 14, 15, 16, 17];
+const HEURES = [9, 10, 11, 14, 15, 16];
 const FUSEAU = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Paris';
 
 /** @param {Date} d */
