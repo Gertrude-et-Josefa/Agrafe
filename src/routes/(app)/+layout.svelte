@@ -1,5 +1,6 @@
 <script>
 	import Chargement from '#lib/Chargement.svelte';
+	import QuestionArret from '#lib/QuestionArret.svelte';
 	import { page } from '$app/state';
 	import { supabase } from '#lib/supabase.js';
 	import { auth, deconnexion } from '#lib/session.svelte.js';
@@ -239,6 +240,8 @@
 	</button>
 	<button class="plus rond" title="Démarrer le chrono (⌥⇧C)" aria-label="Démarrer le chrono" disabled={demarrage} onclick={demarrerSuivi}>+</button>
 {/if}
+
+<QuestionArret />
 
 <style>
 	.plein-ecran {

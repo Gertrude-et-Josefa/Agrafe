@@ -4,7 +4,8 @@
 	import { nomEntreprise, nomClient, ref } from '#lib/referentiel.svelte.js';
 	import { versChampJour } from '#lib/duree.js';
 	import { taches, chronoSurChose, marquerChose, statutChose, statutsActifs, modifierTache } from '#lib/taches.svelte.js';
-	import { chrono, pauser, arreter, reprendrePause, terminerPause } from '#lib/chrono.svelte.js';
+	import { chrono, pauser, reprendrePause } from '#lib/chrono.svelte.js';
+	import { demanderArret } from '#lib/arret.svelte.js';
 
 	/**
 	 * Une chose à faire : case à cocher, réveil si c'est pour aujourd'hui, et
@@ -56,13 +57,9 @@
 		});
 	}
 
-	/** Stop : le temps est enregistré et la chose est faite */
+	/** Stop : le chrono s'arrête pour de bon ; Agrafe demande si la chose est terminée */
 	function stop() {
-		agir(async () => {
-			if (enMarche) await arreter();
-			else if (enPause) await terminerPause();
-			await marquerChose(c, true);
-		});
+		agir(() => demanderArret());
 	}
 </script>
 
@@ -106,12 +103,12 @@
 			<button type="button" class="lecture" aria-label="Pause" title="Pause" onclick={() => agir(() => pauser())}>
 				<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor" /></svg>
 			</button>
-			<button type="button" class="action" aria-label="Arrêter : fait" title="Stop : fait" onclick={stop}>■ Stop</button>
+			<button type="button" class="action" aria-label="Arrêter le chrono" title="Stop" onclick={stop}>■ Stop</button>
 		{:else if enPause}
 			<button type="button" class="lecture" aria-label="Reprendre le chrono" title="Reprendre" onclick={() => agir(() => reprendrePause())}>
 				<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M8 5l11 7-11 7z" fill="currentColor" /></svg>
 			</button>
-			<button type="button" class="action" aria-label="Arrêter : fait" title="Stop : fait" onclick={stop}>■ Stop</button>
+			<button type="button" class="action" aria-label="Arrêter le chrono" title="Stop" onclick={stop}>■ Stop</button>
 		{:else}
 			<button type="button" class="lecture" aria-label="Lancer le chrono" title="Lancer le chrono" onclick={() => agir(() => chronoSurChose(c))}>
 				<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M8 5l11 7-11 7z" fill="currentColor" /></svg>
