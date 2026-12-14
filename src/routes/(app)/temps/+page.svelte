@@ -182,7 +182,7 @@
 {/if}
 
 {#each parJour as [date, liste] (date)}
-	<h3>{date} <span>{hhmm(liste.filter((t) => t.facturable).reduce((s, t) => s + secondes(t.debut, t.fin ?? new Date(chrono.maintenant)), 0))} facturables</span></h3>
+	<h3>{date} <span>{hhmm(liste.filter((t) => t.facturable).reduce((s, t) => s + secondes(t.debut, t.fin ?? new Date(chrono.maintenant)), 0))} facturables ({hhmm(liste.reduce((s, t) => s + secondes(t.debut, t.fin ?? new Date(chrono.maintenant)), 0))} réalisés)</span></h3>
 	<ul class="journal">
 		{#each liste as t (t.id)}
 			<li>
