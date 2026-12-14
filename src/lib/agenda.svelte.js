@@ -3,9 +3,11 @@ import { auth } from '#lib/session.svelte.js';
 import { nomClient, nomEntreprise } from '#lib/referentiel.svelte.js';
 
 /**
- * Agenda Google : une chose à faire « mise à l'agenda » devient un événement sur la journée
- * de son échéance, dans le calendrier choisi dans Mon compte. Synchronisation d'Agrafe vers
- * Google seulement ; « ✓ » devant le titre quand la chose est faite.
+ * Agenda Google : une chose à faire « mise à l'agenda » devient un rendez-vous d'une heure le jour
+ * de son échéance (aujourd'hui sinon), sur le premier créneau libre à partir de 9 h, de 9 h à 12 h
+ * puis de 14 h à 18 h, en tenant compte des événements de tous les calendriers de la personne ;
+ * jour suivant (hors week-end) si la journée est pleine. Calendrier choisi dans Mon compte.
+ * Synchronisation d'Agrafe vers Google seulement ; « ✓ » devant le titre quand la chose est faite.
  * Aucun secret : jeton Google de courte durée obtenu dans le navigateur, gardé pour la session.
  */
 
@@ -99,24 +101,64 @@ export async function choisirCalendrier(calendrier) {
 	if (auth.session && data.user) auth.session.user = data.user;
 }
 
-/** @param {string} jour AAAA-MM-JJ */
-function lendemain(jour) {
-	const d = new Date(jour + 'T12:00:00Z');
-	d.setUTCDate(d.getUTCDate() + 1);
-	return d.toISOString().slice(0, 10);
+const HEURES = [9, 10, 11, 14, 15, 16, 17];
+const FUSEAU = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Paris';
+
+/** @param {Date} d */
+const jourLocal = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+/** Calendriers de la personne (ceux où elle peut écrire), pour repérer les créneaux occupés */
+/** @type {string[] | null} */
+let sesCalendriers = null;
+
+/**
+ * Premier créneau d'une heure libre à partir du jour donné
+ * @param {string} jour AAAA-MM-JJ @param {string} [ignorer] événement à ne pas compter (celui qu'on déplace)
+ */
+export async function creneau(jour, ignorer) {
+	sesCalendriers ??= (await listerCalendriers()).map((c) => c.id);
+	const maintenant = new Date();
+	let d = new Date(`${jour < jourLocal(maintenant) ? jourLocal(maintenant) : jour}T00:00:00`);
+	for (let essai = 0; essai < 60; essai++, d.setDate(d.getDate() + 1)) {
+		if (d.getDay() === 0 || d.getDay() === 6) continue;
+		const debutJour = new Date(d);
+		const finJour = new Date(d);
+		finJour.setDate(finJour.getDate() + 1);
+		/** @type {[number, number][]} */
+		const occupe = [];
+		for (const id of sesCalendriers) {
+			const r = await appel(
+				`/calendars/${encodeURIComponent(id)}/events?singleEvents=true&maxResults=250&timeMin=${encodeURIComponent(debutJour.toISOString())}&timeMax=${encodeURIComponent(finJour.toISOString())}`
+			).catch(() => ({ items: [] }));
+			for (const e of r.items ?? []) {
+				if (e.id === ignorer || e.status === 'cancelled' || e.transparency === 'transparent' || !e.start?.dateTime) continue;
+				if ((e.attendees ?? []).some((/** @type {any} */ a) => a.self && a.responseStatus === 'declined')) continue;
+				occupe.push([new Date(e.start.dateTime).getTime(), new Date(e.end.dateTime).getTime()]);
+			}
+		}
+		for (const h of HEURES) {
+			const debut = new Date(d);
+			debut.setHours(h, 0, 0, 0);
+			const fin = debut.getTime() + 3600 * 1000;
+			if (debut <= maintenant) continue;
+			if (occupe.some(([a, b]) => a < fin && b > debut.getTime())) continue;
+			const iso = (/** @type {number} */ x) => `${jourLocal(new Date(x))}T${String(new Date(x).getHours()).padStart(2, '0')}:00:00`;
+			return { start: { dateTime: iso(debut.getTime()), timeZone: FUSEAU }, end: { dateTime: iso(fin), timeZone: FUSEAU } };
+		}
+	}
+	throw new Error('Aucun créneau libre trouvé dans les semaines à venir.');
 }
 
-/** Contenu de l'événement pour une chose à faire @param {any} c */
-export function evenement(c) {
-	const jour = c.echeance ?? (c.created_at ?? new Date().toISOString()).slice(0, 10);
+/** Titre de l'événement pour une chose à faire @param {any} c */
+function titre(c) {
 	const qui = c.client_id ? nomClient(c.client_id) : c.entreprise_id ? nomEntreprise(c.entreprise_id) : '';
-	return {
-		summary: `${c.fait_le ? '✓ ' : ''}${qui ? qui + ' : ' : ''}${c.titre}`,
-		start: { date: jour },
-		end: { date: lendemain(jour) },
-		status: 'confirmed',
-		transparency: 'transparent'
-	};
+	return `${c.fait_le ? '✓ ' : ''}${qui ? qui + ' : ' : ''}${c.titre}`;
+}
+
+/** Contenu complet de l'événement, avec le créneau @param {any} c @param {string} [ignorer] */
+export async function evenement(c, ignorer) {
+	const jour = c.echeance ?? jourLocal(new Date());
+	return { summary: titre(c), ...(await creneau(jour, ignorer)), status: 'confirmed', transparency: 'opaque' };
 }
 
 /** Met la chose à l'agenda (ou l'en retire) @param {any} c @param {boolean} oui */
@@ -124,7 +166,7 @@ export async function mettreAlAgenda(c, oui) {
 	if (oui) {
 		const cal = calendrierChoisi();
 		if (!cal) throw new Error('Choisissez un calendrier dans Mon compte.');
-		const e = await appel(`/calendars/${encodeURIComponent(cal.id)}/events`, { method: 'POST', body: JSON.stringify(evenement(c)) });
+		const e = await appel(`/calendars/${encodeURIComponent(cal.id)}/events`, { method: 'POST', body: JSON.stringify(await evenement(c)) });
 		return { agenda_evenement: e.id, agenda_calendrier: cal.id, agenda_par: auth.session?.user?.id ?? null };
 	}
 	if (c.agenda_evenement && c.agenda_par === auth.session?.user?.id) {
@@ -149,12 +191,13 @@ export async function suivreAgenda(c, valeurs) {
 	agenda.erreur = '';
 	try {
 		if (c.deleted_at) await appel(chemin, { method: 'DELETE' });
-		else await appel(chemin, { method: 'PATCH', body: JSON.stringify(evenement(c)) });
+		else if ('echeance' in valeurs) await appel(chemin, { method: 'PATCH', body: JSON.stringify(await evenement(c, c.agenda_evenement)) });
+		else await appel(chemin, { method: 'PATCH', body: JSON.stringify({ summary: titre(c), status: 'confirmed' }) });
 	} catch (/** @type {any} */ e) {
 		if (e.statut === 404 || e.statut === 410) {
 			if (c.deleted_at) return;
 			// Événement effacé dans Google : on le recrée
-			const n = await appel(`/calendars/${encodeURIComponent(c.agenda_calendrier)}/events`, { method: 'POST', body: JSON.stringify(evenement(c)) }).catch(() => null);
+			const n = await appel(`/calendars/${encodeURIComponent(c.agenda_calendrier)}/events`, { method: 'POST', body: JSON.stringify(await evenement(c)) }).catch(() => null);
 			if (n) {
 				c.agenda_evenement = n.id;
 				await supabase.from('choses_a_faire').update({ agenda_evenement: n.id }).eq('id', c.id);
