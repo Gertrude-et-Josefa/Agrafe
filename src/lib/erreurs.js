@@ -6,6 +6,7 @@ export function messageErreur(erreur) {
 	const brut =
 		erreur instanceof Error ? erreur.message : typeof erreur === 'object' && erreur && 'message' in erreur ? String(erreur.message) : String(erreur ?? '');
 	const texte = brut.toLowerCase();
+	if (/chose_note_id/.test(texte)) return "Notes des choses à faire : la base n'est pas encore à jour (migration 38 à passer dans Supabase).";
 	if (/espaces_administration|definir_packs|public\.packs|relation "packs"/.test(texte))
 		return "Packs : la base n'est pas encore à jour (migration 37 à passer dans Supabase).";
 	if (/special_check|trames_declaration_check|intitule|type_echeance|annee_libelle/.test(texte))

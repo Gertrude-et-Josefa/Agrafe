@@ -4,6 +4,8 @@
 	import { messageErreur } from '#lib/erreurs.js';
 	import { nomEntreprise, nomClient, ref } from '#lib/referentiel.svelte.js';
 	import { modifierTache, ouvrirFichier } from '#lib/taches.svelte.js';
+	import BlocNotes from '#lib/BlocNotes.svelte';
+	import { suivi, chargerParChose, deposer as deposerSuivi, modifierSuivi } from '#lib/suivi.svelte.js';
 
 	/**
 	 * Détail d'une chose à faire : titre, échéance, note et fichiers.
@@ -24,6 +26,10 @@
 	$effect(() => {
 		void c.id;
 		if (zone && window.innerWidth < 800) zone.scrollIntoView({ behavior: 'smooth', block: 'start' });
+	});
+
+	$effect(() => {
+		chargerParChose(c.id);
 	});
 
 	$effect(() => {
@@ -128,7 +134,18 @@
 
 	<div class="bloc">
 		<label for="note-chose" class="titre">Note</label>
-		<textarea id="note-chose" onpaste={coller} rows="4" value={c.note ?? ''} onchange={(e) => maj({ note: e.currentTarget.value.trim() || null })}></textarea>
+		<BlocNotes
+			id="note-chose"
+			cleBrouillon="agrafe-brouillon-chose-{c.id}"
+			noteFiche={c.note}
+			notes={suivi.parChose[c.id] ?? []}
+			avecType={!!c.entreprise_id}
+			oncoller={coller}
+			ondeposer={(texte, type) => agir(() => deposerSuivi({ entrepriseId: c.entreprise_id ?? null, clientId: c.client_id ?? null, type, texte, chose: { id: c.id } }))}
+			onmodifierFiche={(v) => maj({ note: v })}
+			onmodifierNote={(n, v) => agir(() => modifierSuivi(n, { texte: v }))}
+			onsupprimerNote={(n) => agir(() => modifierSuivi(n, { deleted_at: new Date().toISOString() }))}
+		/>
 	</div>
 
 	<div class="bloc">

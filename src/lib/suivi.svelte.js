@@ -16,6 +16,8 @@ export const suivi = $state({
 	nonLus: [],
 	/** entrées reliées à une tâche @type {Record<string, any[]>} */
 	parTache: {},
+	/** notes déposées sur une chose à faire @type {Record<string, any[]>} */
+	parChose: {},
 	/** @type {any[]} */ fichiers: [],
 	/** @type {Record<string, string>} */ membres: {},
 	disponible: true,
@@ -58,6 +60,13 @@ export async function chargerEntreprise(entrepriseId) {
 		const f = await supabase.from('fichiers').select('*').in('suivi_id', ids).is('deleted_at', null);
 		if (!f.error) suivi.fichiers = [...suivi.fichiers.filter((x) => !ids.includes(x.suivi_id)), ...(f.data ?? [])];
 	}
+}
+
+/** Notes déposées sur une chose à faire @param {string} choseId */
+export async function chargerParChose(choseId) {
+	const { data, error } = await supabase.from('suivi').select('*').eq('chose_note_id', choseId).is('deleted_at', null).order('created_at');
+	if (error) return; // base pas encore à jour (migration 38)
+	suivi.parChose[choseId] = data ?? [];
 }
 
 /** Notes reliées à une tâche @param {string} tacheId */
@@ -139,12 +148,12 @@ export function ouvrirWhatsApp(entrepriseId, texte) {
 
 /**
  * Dépose une note ou un message.
- * @param {{ entrepriseId: string, type: 'note' | 'message', texte: string, date?: string, tache?: { id?: string, nouvelle?: string } | null, fichiers?: File[], liens?: { nom: string, url: string, source: string, dossier: boolean }[], whatsapp?: boolean }} p
+ * @param {{ entrepriseId: string | null, clientId?: string | null, chose?: { id: string } | null, type: 'note' | 'message', texte: string, date?: string, tache?: { id?: string, nouvelle?: string } | null, fichiers?: File[], liens?: { nom: string, url: string, source: string, dossier: boolean }[], whatsapp?: boolean }} p
  */
 export async function deposer(p) {
 	const espace = suivi.espaceId ?? taches.espaceId;
-	const ent = ref.entreprises.find((e) => e.id === p.entrepriseId);
-	const clientId = ent?.client_id ?? null;
+	const ent = p.entrepriseId ? ref.entreprises.find((e) => e.id === p.entrepriseId) : null;
+	const clientId = ent?.client_id ?? p.clientId ?? null;
 	const { note, choses, cases } = analyser(p.texte);
 	/** @type {any[]} */
 	const crees = [];
@@ -162,7 +171,7 @@ export async function deposer(p) {
 			.insert({
 				espace_id: espace,
 				client_id: clientId,
-				entreprise_id: p.entrepriseId,
+				entreprise_id: p.entrepriseId ?? null,
 				type: p.type,
 				date_suivi: p.date || undefined,
 				whatsapp: !!p.whatsapp,
@@ -181,18 +190,22 @@ export async function deposer(p) {
 	if (!tacheId) choses.push(...cases.splice(0));
 
 	let principale = null;
-	if (note || p.fichiers?.length || p.liens?.length || (tacheId && !cases.length)) principale = await inserer({ texte: note, tache_id: tacheId });
+	if (note || p.fichiers?.length || p.liens?.length || (tacheId && !cases.length))
+		principale = await inserer({ texte: note, tache_id: tacheId, ...(p.chose ? { chose_note_id: p.chose.id } : {}) });
 	for (const texte of cases) await inserer({ texte, tache_id: tacheId, a_cocher: true, type: 'note', lu_le: new Date().toISOString(), whatsapp: false });
 	for (const titre of choses) {
-		const c = await creerChose({ titre, entreprise_id: p.entrepriseId, client_id: clientId });
+		const c = await creerChose({ titre, entreprise_id: p.entrepriseId ?? null, client_id: clientId });
 		await inserer({ texte: titre, chose_id: c.id, type: 'note', lu_le: new Date().toISOString(), whatsapp: false });
 	}
 	if (principale && p.fichiers?.length) for (const f of p.fichiers) await joindre(principale, f);
 	if (principale && p.liens?.length) for (const l of p.liens) await ajouterLien(principale.espace_id, { ...l, suivi_id: principale.id });
 
-	suivi.parEntreprise[p.entrepriseId] = [...crees, ...(suivi.parEntreprise[p.entrepriseId] ?? [])].sort(
-		(a, b) => b.date_suivi.localeCompare(a.date_suivi) || b.created_at.localeCompare(a.created_at)
-	);
+	if (p.entrepriseId)
+		suivi.parEntreprise[p.entrepriseId] = [...crees, ...(suivi.parEntreprise[p.entrepriseId] ?? [])].sort(
+			(a, b) => b.date_suivi.localeCompare(a.date_suivi) || b.created_at.localeCompare(a.created_at)
+		);
+	const choseId = p.chose?.id;
+	if (choseId) suivi.parChose[choseId] = [...(suivi.parChose[choseId] ?? []), ...crees.filter((x) => x.chose_note_id === choseId)];
 	suivi.nonLus = [...crees.filter((x) => !x.lu_le && x.created_by !== auth.session?.user?.id), ...suivi.nonLus];
 	if (tacheId) suivi.parTache[tacheId] = [...(suivi.parTache[tacheId] ?? []), ...crees.filter((x) => x.tache_id === tacheId)];
 	if (p.whatsapp && p.type === 'message' && (note || p.liens?.length))
@@ -221,7 +234,7 @@ export async function modifierSuivi(e, valeurs) {
 	const { error } = await supabase.from('suivi').update(valeurs).eq('id', e.id);
 	if (error) throw error;
 	Object.assign(e, valeurs);
-	for (const liste of [...Object.values(suivi.parEntreprise), ...Object.values(suivi.parTache), suivi.nonLus]) {
+	for (const liste of [...Object.values(suivi.parEntreprise), ...Object.values(suivi.parTache), ...Object.values(suivi.parChose), suivi.nonLus]) {
 		const x = liste.find((y) => y.id === e.id);
 		if (x && x !== e) Object.assign(x, valeurs);
 	}
@@ -229,6 +242,7 @@ export async function modifierSuivi(e, valeurs) {
 	if ('deleted_at' in valeurs) {
 		for (const k of Object.keys(suivi.parEntreprise)) suivi.parEntreprise[k] = suivi.parEntreprise[k].filter((x) => !x.deleted_at);
 		for (const k of Object.keys(suivi.parTache)) suivi.parTache[k] = suivi.parTache[k].filter((x) => !x.deleted_at);
+		for (const k of Object.keys(suivi.parChose)) suivi.parChose[k] = suivi.parChose[k].filter((x) => !x.deleted_at);
 	}
 }
 
