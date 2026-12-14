@@ -6,6 +6,7 @@
 	import { ref, nomClient, nomEntreprise, clientsActifs } from '#lib/referentiel.svelte.js';
 	import LigneTache from '#lib/LigneTache.svelte';
 	import PanneauTache from '#lib/PanneauTache.svelte';
+	import { agendaDisponible, calendrierChoisi, mettreAlAgenda } from '#lib/agenda.svelte.js';
 	import { taches, tachesAccueil, creerTache, creerChose, modifierTache, libelleTache, statutCle, estFaite } from '#lib/taches.svelte.js';
 	import { goto } from '$app/navigation';
 	import { auth } from '#lib/session.svelte.js';
@@ -63,14 +64,16 @@
 
 	// ------------------------------------------------------------ choses à faire
 	let formChose = $state(false);
-	let nc = $state({ titre: '', entreprise: '', echeance: '' });
+	let nc = $state({ titre: '', entreprise: '', echeance: '', agenda: false });
 	const choses = $derived(taches.choses.filter((c) => !c.fait_le).sort((a, b) => (a.echeance ?? '9').localeCompare(b.echeance ?? '9')));
 
 	async function ajouterChose() {
 		if (!nc.titre.trim()) return;
 		await agir(async () => {
-			await creerChose({ espace_id: taches.espaceId, titre: nc.titre.trim(), entreprise_id: nc.entreprise || null, client_id: nc.entreprise ? clientDe(nc.entreprise) : null, echeance: nc.echeance || null });
-			nc = { titre: '', entreprise: '', echeance: '' };
+			const c = await creerChose({ espace_id: taches.espaceId, titre: nc.titre.trim(), entreprise_id: nc.entreprise || null, client_id: nc.entreprise ? clientDe(nc.entreprise) : null, echeance: nc.echeance || null });
+			const agendaDemande = nc.agenda;
+			nc = { titre: '', entreprise: '', echeance: '', agenda: false };
+			if (agendaDemande) await modifierTache('choses_a_faire', c.id, await mettreAlAgenda(c, true));
 			formChose = false;
 		});
 	}
@@ -310,6 +313,9 @@
 						<div class="champ"><ChoixCreation id="nc-ent" bind:value={nc.entreprise} vide="Sans client" options={entreprises} /></div>
 						<label for="nc-ech" class="visuellement-cache">Échéance</label>
 						<input id="nc-ech" type="date" bind:value={nc.echeance} />
+						{#if agendaDisponible() && calendrierChoisi()}
+							<label class="case-agenda"><input type="checkbox" bind:checked={nc.agenda} /> Mettre à l'agenda</label>
+						{/if}
 						<button class="bouton" type="submit" disabled={!nc.titre.trim()}>Ajouter</button>
 					</form>
 				{/if}
@@ -604,6 +610,19 @@
 	}
 	.ajout .large {
 		flex-basis: 100%;
+	}
+	.ajout .case-agenda {
+		flex-basis: 100%;
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		cursor: pointer;
+	}
+	.ajout .case-agenda input {
+		flex: none;
+		width: 1.1rem;
+		height: 1.1rem;
+		margin: 0;
 	}
 	.liste {
 		list-style: none;
