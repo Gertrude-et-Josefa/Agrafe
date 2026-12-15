@@ -280,7 +280,6 @@
 		{#each entreprises as e (e.id)}
 			<button role="tab" aria-selected={onglet === e.id} onclick={() => ((onglet = e.id), (renommage = ''), (annuaire = false))}>{e.nom}</button>
 		{/each}
-		<button role="tab" class="ajout" aria-selected={onglet === 'nouvelle'} onclick={() => (onglet = 'nouvelle')}>+ Entreprise</button>
 		<button role="tab" aria-selected={onglet === 'contacts'} onclick={() => (onglet = 'contacts')}>Contacts</button>
 		<button role="tab" aria-selected={onglet === 'liens'} onclick={() => (onglet = 'liens')}>Liens</button>
 		<button role="tab" aria-selected={onglet === 'temps'} onclick={() => (onglet = 'temps')}>Temps</button>
@@ -570,10 +569,6 @@
 		color: var(--encre);
 		font-weight: 600;
 		border-bottom-color: var(--citron);
-	}
-	.onglets .ajout {
-		color: var(--petrole);
-		text-decoration: underline;
 	}
 	.grille {
 		display: grid;
