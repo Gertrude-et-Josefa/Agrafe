@@ -75,7 +75,7 @@
 		</div>
 	{:else}
 		<label for={id}>{champ.nom}</label>
-		<span class="zone" class:deux={champ.type === 'email' || champ.type === 'lien'}>
+		<span class="zone" class:deux={champ.type === 'email' || champ.type === 'lien' || champ.type === 'telephone'}>
 			{#if lienCliquable}
 				<a {id} class="lien-champ" href={texteACopier} target="_blank" rel="noopener noreferrer">{lienCourt}</a>
 			{:else if champ.type === 'texte_long'}
@@ -103,6 +103,11 @@
 			{#if champ.type === 'email' && texteACopier}
 				<a class="icone mail" href="mailto:{texteACopier}" aria-label="Écrire un e-mail" title="Écrire un e-mail">
 					<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.8" /><path d="M4 7l8 6 8-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" /></svg>
+				</a>
+			{/if}
+			{#if champ.type === 'telephone' && texteACopier}
+				<a class="icone mail" href="tel:{String(texteACopier).replace(/[^+\d]/g, '')}" aria-label="Appeler" title="Appeler">
+					<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6.6 3.5h2.6l1.3 4.2-2 1.4a12 12 0 0 0 6.4 6.4l1.4-2 4.2 1.3v2.6a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" /></svg>
 				</a>
 			{/if}
 			{#if lienCliquable}
