@@ -192,6 +192,7 @@
 	let totalMinutes = $derived(totalArrondi(rapportTemps));
 	let totalFacturable = $derived(totalArrondi(rapportTemps.filter((t) => t.facturable)));
 	let totalFacture = $derived(totalArrondi(rapportTemps.filter((t) => t.facturable && t.facture)));
+	let totalResteAFacturer = $derived(totalArrondi(rapportTemps.filter((t) => t.facturable && !t.facture)));
 
 	/** Synthèse par client : heures, étiquettes, montant estimé */
 	/** Libellé d'un temps : « Entreprise - Client » quand l'entreprise est précisée @param {any} t */
@@ -578,6 +579,7 @@
 			{#if totalMinutes > totalFacturable}<div class="seulement-impression ligne-offert"><dt>Offert</dt><dd>{hm(totalMinutes - totalFacturable)} <span class="decimal">{decimales(totalMinutes - totalFacturable)} h</span></dd></div>{/if}
 			<div class="no-print"><dt>Facturable</dt><dd>{#if remise}<span class="remise no-print">-{remise.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} %</span>{/if}{hm(totalFacturable)} <span class="decimal">{decimales(totalFacturable)} h</span></dd></div>
 			<div class="no-print"><dt>Déjà facturé</dt><dd>{hm(totalFacture)} <span class="decimal">{decimales(totalFacture)} h</span></dd></div>
+			<div class="no-print fort"><dt>Reste à facturer</dt><dd>{hm(totalResteAFacturer)} <span class="decimal">{decimales(totalResteAFacturer)} h</span></dd></div>
 		</dl>
 	</div>
 	<div class="bloc no-print">

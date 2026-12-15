@@ -49,6 +49,7 @@
 	const realise = $derived(minutes(liste));
 	const facturable = $derived(minutes(liste.filter((t) => t.facturable)));
 	const facture = $derived(minutes(liste.filter((t) => t.facture)));
+	const resteAFacturer = $derived(minutes(liste.filter((t) => t.facturable && !t.facture)));
 
 	/** @param {any} t */
 	const etiquettes = (t) =>
@@ -76,8 +77,9 @@
 
 <div class="totaux">
 	<div class="total"><strong>{hm(realise)}</strong><span>Réalisé</span></div>
-	<div class="total fort"><strong>{hm(facturable)} <small>{(facturable / 60).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} h</small></strong><span>Facturable</span></div>
+	<div class="total"><strong>{hm(facturable)} <small>{(facturable / 60).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} h</small></strong><span>Facturable</span></div>
 	<div class="total"><strong>{hm(facture)}</strong><span>Déjà facturé</span></div>
+	<div class="total fort"><strong>{hm(resteAFacturer)} <small>{(resteAFacturer / 60).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} h</small></strong><span>Reste à facturer</span></div>
 </div>
 
 {#if erreur}<p class="message erreur" role="alert">{erreur}</p>{/if}
