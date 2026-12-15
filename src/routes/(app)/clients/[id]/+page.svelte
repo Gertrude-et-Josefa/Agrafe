@@ -30,6 +30,7 @@
 		typeDeLEntreprise,
 		rubriquesDe,
 		champsDe,
+		optionsDe,
 		chargerValeurs,
 		enregistrerValeur,
 		contactsDeLEntreprise,
@@ -145,7 +146,7 @@
 		rubriques.find((r) => champsDe(r.id).some((c) => ['telephone', 'email', 'adresse'].includes(c.cle))) ?? rubriques[rubriques.length - 1];
 
 	/**
-	 * Remplit une entreprise avec les données de l'annuaire (SIRET, adresse, TVA, lien Pappers).
+	 * Remplit une entreprise avec les données de l'annuaire (SIRET, adresse, TVA, lien Pappers, statut).
 	 * @param {any} e @param {any} infos @param {boolean} seulementVides
 	 */
 	async function appliquerAnnuaire(e, infos, seulementVides) {
@@ -167,6 +168,13 @@
 				await enregistrerValeur(c, e.id, valeur);
 				valeurs[e.id] = { ...(valeurs[e.id] ?? {}), [c.id]: valeur };
 			}
+		}
+		// Statut (forme juridique) : choix de la liste qui porte le même libellé
+		const cs = champs.find((x) => x.type === 'liste' && /^statut$/i.test(x.nom.trim()));
+		const option = cs && infos.statut ? optionsDe(cs.id).find((o) => o.libelle === infos.statut && !o.archived_at) : null;
+		if (cs && option && (!seulementVides || !valeurs[e.id]?.[cs.id])) {
+			await enregistrerValeur(cs, e.id, option.id);
+			valeurs[e.id] = { ...(valeurs[e.id] ?? {}), [cs.id]: option.id };
 		}
 	}
 

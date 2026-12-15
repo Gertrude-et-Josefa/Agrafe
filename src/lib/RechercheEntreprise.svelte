@@ -2,7 +2,7 @@
 	/**
 	 * Recherche dans l'annuaire public des entreprises (base Sirene, API Recherche
 	 * d'entreprises de l'État, gratuite et sans compte) pour pré-remplir une fiche.
-	 * @type {{ depart?: string, onchoix: (infos: { nom: string, siren: string, siret: string, adresse: string, tva: string, pappers: string }) => void }}
+	 * @type {{ depart?: string, onchoix: (infos: { nom: string, siren: string, siret: string, adresse: string, tva: string, pappers: string, statut: string }) => void }}
 	 */
 	let { depart = '', onchoix } = $props();
 
@@ -46,6 +46,13 @@
 		}
 	}
 
+	/** Forme juridique d'après la catégorie juridique INSEE @param {string} code */
+	function statut(code) {
+		const c = String(code ?? '');
+		const exacts = { '5720': 'SASU', '5710': 'SAS', '5498': 'EURL', '5499': 'SARL', '6598': 'EARL', '6597': 'SCEA', '6533': 'GAEC', '6540': 'SCI' };
+		return /** @type {Record<string, string>} */ (exacts)[c] ?? (c.startsWith('57') ? 'SAS' : c.startsWith('54') ? 'SARL' : c.startsWith('55') || c.startsWith('56') ? 'SA' : c.startsWith('1') ? 'EI' : '');
+	}
+
 	/** @param {any} e */
 	function choisir(e) {
 		const siege = e.siege ?? {};
@@ -55,7 +62,8 @@
 			siret: siege.siret ?? '',
 			adresse: diffusible(siege.geo_adresse) || diffusible(siege.adresse),
 			tva: '',
-			pappers: e.siren ? `https://www.pappers.fr/entreprise/${e.siren}` : ''
+			pappers: e.siren ? `https://www.pappers.fr/entreprise/${e.siren}` : '',
+			statut: statut(e.nature_juridique)
 		});
 		resultats = [];
 	}
