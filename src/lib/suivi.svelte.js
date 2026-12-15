@@ -63,11 +63,31 @@ export async function chargerEntreprise(entrepriseId) {
 	}
 }
 
+/** Pièces jointes d'une liste de notes @param {string[]} ids */
+async function chargerFichiers(ids) {
+	if (!ids.length) return;
+	const f = await supabase.from('fichiers').select('*').in('suivi_id', ids).is('deleted_at', null);
+	if (!f.error) suivi.fichiers = [...suivi.fichiers.filter((x) => !ids.includes(x.suivi_id)), ...(f.data ?? [])];
+}
+
 /** Notes déposées sur une chose à faire @param {string} choseId */
 export async function chargerParChose(choseId) {
 	const { data, error } = await supabase.from('suivi').select('*').eq('chose_note_id', choseId).is('deleted_at', null).order('created_at');
 	if (error) return; // base pas encore à jour (migration 38)
 	suivi.parChose[choseId] = data ?? [];
+	await chargerFichiers((data ?? []).map((x) => x.id));
+}
+
+/** Adresses temporaires des images, gardées une demi-heure @type {Record<string, { url: string, expire: number }>} */
+const adresses = {};
+/** Adresse d'affichage d'une image jointe @param {any} f @returns {Promise<string>} */
+export async function adresseImage(f) {
+	const a = adresses[f.id];
+	if (a && a.expire > Date.now()) return a.url;
+	const { data, error } = await supabase.storage.from('fichiers').createSignedUrl(f.chemin, 3600);
+	if (error) throw error;
+	adresses[f.id] = { url: data.signedUrl, expire: Date.now() + 30 * 60 * 1000 };
+	return data.signedUrl;
 }
 
 /** Notes reliées à une tâche @param {string} tacheId */
@@ -75,6 +95,7 @@ export async function chargerParTache(tacheId) {
 	const { data, error } = await supabase.from('suivi').select('*').eq('tache_id', tacheId).is('deleted_at', null).order('created_at');
 	if (error) return;
 	suivi.parTache[tacheId] = data ?? [];
+	await chargerFichiers((data ?? []).map((x) => x.id));
 }
 
 export const fichiersDuSuivi = (/** @type {string} */ id) => suivi.fichiers.filter((f) => f.suivi_id === id);

@@ -1,5 +1,7 @@
 <script>
 	import { confirmer } from '#lib/confirmation.svelte.js';
+	import { imagesCollees } from '#lib/imagesCollees.js';
+	import { fichiersDuSuivi, adresseImage, ouvrirPieceJointe } from '#lib/suivi.svelte.js';
 
 	/**
 	 * Notes d'une tâche ou d'une chose à faire : on saisit en haut, les notes déposées
@@ -10,7 +12,7 @@
 	 *   noteFiche?: string | null,
 	 *   notes: any[],
 	 *   avecType?: boolean,
-	 *   ondeposer: (texte: string, type: 'note' | 'message') => Promise<any>,
+	 *   ondeposer: (texte: string, type: 'note' | 'message', images: File[]) => Promise<any>,
 	 *   onmodifierFiche: (v: string | null) => Promise<any>,
 	 *   onmodifierNote: (n: any, v: string) => Promise<any>,
 	 *   onsupprimerNote: (n: any) => Promise<any>,
@@ -26,6 +28,36 @@
 	/** @type {'note' | 'message'} */
 	let typeNote = $state('note');
 	let envoi = $state(false);
+
+	// Images à joindre à la prochaine note (collées, glissées ou choisies)
+	/** @type {{ fichier: File, apercu: string }[]} */
+	let images = $state([]);
+	/** @param {File[]} liste */
+	function ajouterImages(liste) {
+		images = [...images, ...liste.filter((f) => f.type.startsWith('image/')).map((f) => ({ fichier: f, apercu: URL.createObjectURL(f) }))];
+	}
+	/** @param {number} i */
+	function retirerImage(i) {
+		URL.revokeObjectURL(images[i].apercu);
+		images = images.filter((_, j) => j !== i);
+	}
+	/** @param {ClipboardEvent} e */
+	function coller(e) {
+		const liste = imagesCollees(e);
+		if (liste.length) {
+			e.preventDefault();
+			ajouterImages(liste);
+		} else oncoller?.(e);
+	}
+	/** @param {DragEvent} e */
+	function deposerGlisse(e) {
+		const liste = [...(e.dataTransfer?.files ?? [])].filter((f) => f.type.startsWith('image/'));
+		if (!liste.length) return;
+		e.preventDefault();
+		ajouterImages(liste);
+	}
+	/** @param {any} n */
+	const imagesDe = (n) => (n ? fichiersDuSuivi(n.id).filter((f) => (f.type ?? '').startsWith('image/')) : []);
 
 	// brouillon conservé si on ferme le panneau avant de déposer
 	$effect(() => {
@@ -49,11 +81,13 @@
 	}
 	async function deposer() {
 		const texte = nouvelleNote.trim();
-		if (!texte || envoi) return;
+		if ((!texte && !images.length) || envoi) return;
 		envoi = true;
 		try {
-			await ondeposer(texte, avecType ? typeNote : 'note');
+			await ondeposer(texte, avecType ? typeNote : 'note', images.map((x) => x.fichier));
 			saisir('');
+			for (const x of images) URL.revokeObjectURL(x.apercu);
+			images = [];
 		} finally {
 			envoi = false;
 		}
@@ -93,11 +127,30 @@
 		{id}
 		rows="3"
 		value={nouvelleNote}
-		onpaste={oncoller}
+		onpaste={coller}
+		ondragover={(ev) => ev.dataTransfer?.types.includes('Files') && ev.preventDefault()}
+		ondrop={deposerGlisse}
 		oninput={(ev) => saisir(ev.currentTarget.value)}
 		onkeydown={(ev) => ev.key === 'Enter' && (ev.metaKey || ev.ctrlKey) && (ev.preventDefault(), deposer())}
 	></textarea>
-	<button type="submit" class="bouton" disabled={envoi || !nouvelleNote.trim()}>Déposer</button>
+	{#if images.length}
+		<div class="vignettes">
+			{#each images as x, i (x.apercu)}
+				<span class="vignette">
+					<img src={x.apercu} alt={x.fichier.name} />
+					<button type="button" class="retirer" aria-label="Retirer l'image" title="Retirer" onclick={() => retirerImage(i)}>×</button>
+				</span>
+			{/each}
+		</div>
+	{/if}
+	<div class="boutons-note">
+		<label class="joindre" title="Ajouter une image">
+			<input type="file" accept="image/*" multiple class="visuellement-cache" onchange={(ev) => (ajouterImages([...(ev.currentTarget.files ?? [])]), (ev.currentTarget.value = ''))} />
+			<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.8" /><circle cx="9" cy="10" r="1.8" fill="none" stroke="currentColor" stroke-width="1.6" /><path d="M4 17l5-4 4 3 3-2 4 3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" /></svg>
+			<span class="visuellement-cache">Ajouter une image</span>
+		</label>
+		<button type="submit" class="bouton" disabled={envoi || (!nouvelleNote.trim() && !images.length)}>Déposer</button>
+	</div>
 </form>
 
 {#if elements.length}
@@ -118,6 +171,15 @@
 					<span class="texte-note">
 						{#if item.quand}<small class="quand">{item.quand}{item.message ? ' · message au client' : ''}</small>{/if}
 						{item.texte}
+						{#if imagesDe(item.n).length}
+							<span class="vignettes">
+								{#each imagesDe(item.n) as f (f.id)}
+									<button type="button" class="vignette" title={f.nom} onclick={() => ouvrirPieceJointe(f)}>
+										{#await adresseImage(f) then url}<img src={url} alt={f.nom} />{/await}
+									</button>
+								{/each}
+							</span>
+						{/if}
 					</span>
 					<span class="actions-note">
 						<button type="button" class="icone" aria-label="Modifier la note" title="Modifier" onclick={() => ((enEdition = item.cle), (texteEdition = item.texte))}>
@@ -134,6 +196,62 @@
 {/if}
 
 <style>
+	.boutons-note {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+	}
+	.joindre {
+		display: grid;
+		place-items: center;
+		width: 2.4rem;
+		height: 2.4rem;
+		border-radius: var(--rayon-champ);
+		color: var(--texte-doux);
+		cursor: pointer;
+	}
+	.joindre:hover {
+		background: var(--gris-bleute);
+		color: var(--petrole);
+	}
+	.vignettes {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.4rem;
+		margin-top: 0.4rem;
+	}
+	.vignette {
+		position: relative;
+		display: block;
+		width: 4.5rem;
+		height: 4.5rem;
+		padding: 0;
+		border: 1px solid var(--bord);
+		border-radius: var(--rayon-champ);
+		overflow: hidden;
+		background: var(--carte);
+		cursor: pointer;
+	}
+	.vignette img {
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+		display: block;
+	}
+	.retirer {
+		position: absolute;
+		top: 0.15rem;
+		right: 0.15rem;
+		width: 1.3rem;
+		height: 1.3rem;
+		border: 0;
+		border-radius: 50%;
+		background: var(--petrole);
+		color: var(--carte);
+		line-height: 1;
+		cursor: pointer;
+	}
 	.notes-suivi {
 		list-style: none;
 		margin: 0.4rem 0 0;

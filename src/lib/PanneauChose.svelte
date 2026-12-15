@@ -168,8 +168,7 @@
 			noteFiche={c.note}
 			notes={suivi.parChose[c.id] ?? []}
 			avecType={!!c.entreprise_id}
-			oncoller={coller}
-			ondeposer={(texte, type) => agir(() => deposerSuivi({ entrepriseId: c.entreprise_id ?? null, clientId: c.client_id ?? null, type, texte, chose: { id: c.id } }))}
+			ondeposer={(texte, type, images) => agir(() => deposerSuivi({ entrepriseId: c.entreprise_id ?? null, clientId: c.client_id ?? null, type, texte, fichiers: images, chose: { id: c.id } }))}
 			onmodifierFiche={(v) => maj({ note: v })}
 			onmodifierNote={(n, v) => agir(() => modifierSuivi(n, { texte: v }))}
 			onsupprimerNote={(n) => agir(() => modifierSuivi(n, { deleted_at: new Date().toISOString() }))}

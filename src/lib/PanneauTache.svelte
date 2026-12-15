@@ -135,9 +135,9 @@
 	const total = $derived(temps.reduce((s, x) => s + (x.fin ? secondes(x.debut, x.fin) : 0), 0) / 60);
 
 	// ------------------------------------------------ notes de la tâche
-	/** @param {string} texte @param {'note' | 'message'} type */
-	const deposerNote = (texte, type) =>
-		agir(() => deposerSuivi({ entrepriseId: t.entreprise_id ?? null, clientId: t.client_id ?? null, type, texte, tache: { id: t.id } }));
+	/** @param {string} texte @param {'note' | 'message'} type @param {File[]} images */
+	const deposerNote = (texte, type, images) =>
+		agir(() => deposerSuivi({ entrepriseId: t.entreprise_id ?? null, clientId: t.client_id ?? null, type, texte, fichiers: images, tache: { id: t.id } }));
 
 	/** @param {() => Promise<any>} action */
 	async function agir(action) {
