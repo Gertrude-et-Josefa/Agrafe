@@ -365,6 +365,7 @@
 					<div class="trois">
 						<ChampFiche champ={{ id: 'o-nom', nom: 'Nom', type: 'texte' }} valeur={organisme.nom} onsave={(v) => majOrganisme('nom', v)} />
 						<ChampFiche champ={{ id: 'o-type', nom: 'Type', type: 'texte' }} valeur={organisme.type} onsave={(v) => majOrganisme('type', v)} />
+						<ChampFiche champ={{ id: 'o-tva', nom: 'N° TVA', type: 'texte' }} valeur={organisme.tva} onsave={(v) => majOrganisme('tva', v)} />
 						<ChampFiche champ={{ id: 'o-tel', nom: 'Téléphone', type: 'telephone' }} valeur={organisme.telephone} onsave={(v) => majOrganisme('telephone', v)} />
 						<ChampFiche champ={{ id: 'o-mail', nom: 'E-mail', type: 'email' }} valeur={organisme.email} onsave={(v) => majOrganisme('email', v)} />
 						<div class="large"><ChampFiche champ={{ id: 'o-adr', nom: 'Adresse', type: 'adresse' }} valeur={organisme.adresse} onsave={(v) => majOrganisme('adresse', v)} /></div>

@@ -13,6 +13,7 @@
 	import ArretPrestation from './ArretPrestation.svelte';
 	import SuiviEntreprise from './SuiviEntreprise.svelte';
 	import ProduitsEntreprise from './ProduitsEntreprise.svelte';
+	import DestinatairesEntreprise from './DestinatairesEntreprise.svelte';
 	import { espaceActif } from '#lib/espace.svelte.js';
 	import {
 		ref,
@@ -385,12 +386,15 @@
 			<button role="tab" aria-selected={sousOnglet === 'taches'} onclick={() => (sousOnglet = 'taches')}>Tâches</button>
 			{#if espaceActif()?.pack === 'viticole'}
 				<button role="tab" aria-selected={sousOnglet === 'cuvees'} onclick={() => (sousOnglet = 'cuvees')}>Produits</button>
+				<button role="tab" aria-selected={sousOnglet === 'destinataires'} onclick={() => (sousOnglet = 'destinataires')}>Destinataires</button>
 			{/if}
 		</div>
 		{#if sousOnglet === 'taches'}
 			{#key e.id}<TachesEntreprise entreprise={e} />{/key}
 		{:else if sousOnglet === 'cuvees' && espaceActif()?.pack === 'viticole'}
 			{#key e.id}<ProduitsEntreprise entreprise={e} />{/key}
+		{:else if sousOnglet === 'destinataires' && espaceActif()?.pack === 'viticole'}
+			{#key e.id}<DestinatairesEntreprise entreprise={e} />{/key}
 		{:else if sousOnglet === 'suivi'}
 			{#key e.id}<SuiviEntreprise entrepriseId={e.id} />{/key}
 		{:else}
