@@ -32,6 +32,15 @@
 	const vide = $derived(champ.type === 'choix_multiples' ? !local.length : local === '' || local === null);
 
 	let copie = $state(false);
+
+	// Lien rempli : affiché comme un lien cliquable, crayon pour le modifier
+	let edition = $state(false);
+	const lienCliquable = $derived(champ.type === 'lien' && !!texteACopier && !edition);
+	const lienCourt = $derived(String(texteACopier).replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''));
+	/** @param {HTMLInputElement} el */
+	const focaliser = (el) => {
+		if (edition) el.focus();
+	};
 	async function copier() {
 		if (!texteACopier) return;
 		try {
@@ -66,8 +75,10 @@
 		</div>
 	{:else}
 		<label for={id}>{champ.nom}</label>
-		<span class="zone" class:deux={champ.type === 'email'}>
-			{#if champ.type === 'texte_long'}
+		<span class="zone" class:deux={champ.type === 'email' || champ.type === 'lien'}>
+			{#if lienCliquable}
+				<a {id} class="lien-champ" href={texteACopier} target="_blank" rel="noopener noreferrer">{lienCourt}</a>
+			{:else if champ.type === 'texte_long'}
 				<textarea {id} rows="3" bind:value={local} onchange={sauver} placeholder={herite ?? ''} class:herite={vide && herite}></textarea>
 			{:else if champ.type === 'liste'}
 				<select {id} bind:value={local} onchange={sauver}>
@@ -85,6 +96,8 @@
 					placeholder={herite ?? ''}
 					class:herite={vide && herite}
 					title={vide && herite ? 'Repris de la fiche client' : undefined}
+					onblur={() => (edition = false)}
+					use:focaliser
 				/>
 			{/if}
 			{#if champ.type === 'email' && texteACopier}
@@ -92,10 +105,10 @@
 					<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.8" /><path d="M4 7l8 6 8-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" /></svg>
 				</a>
 			{/if}
-			{#if champ.type === 'lien' && texteACopier}
-				<a class="icone mail" href={texteACopier} target="_blank" rel="noopener noreferrer" aria-label="Ouvrir le lien" title="Ouvrir le lien">
-					<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
-				</a>
+			{#if lienCliquable}
+				<button type="button" class="icone mail" onclick={() => (edition = true)} aria-label="Modifier le lien" title="Modifier le lien">
+					<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+				</button>
 			{/if}
 			{#if champ.type !== 'texte_long' && champ.type !== 'liste'}
 				<button type="button" class="icone copier" onclick={copier} aria-label={copie ? 'Copié' : 'Copier'} title={copie ? 'Copié' : 'Copier'} disabled={!texteACopier}>
@@ -131,6 +144,19 @@
 	}
 	.zone.deux input {
 		padding-right: 5rem;
+	}
+	.lien-champ {
+		display: block;
+		padding: 0.65rem 5rem 0.65rem 0.8rem;
+		line-height: normal;
+		border: 1px solid var(--bord);
+		border-radius: var(--rayon-champ);
+		background: var(--carte);
+		color: var(--petrole);
+		text-decoration: underline;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 	.icone {
 		position: absolute;
