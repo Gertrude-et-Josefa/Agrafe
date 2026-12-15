@@ -206,13 +206,14 @@
 		});
 	}
 
-	/** @param {any} e */
-	function renommer(e) {
-		if (!renommage.trim()) return;
+	/** @param {any} e @param {string} [nom] */
+	function renommer(e, nom = renommage) {
+		const n = String(nom ?? '').trim();
+		if (!n) return;
 		agir(async () => {
-			const { error } = await supabase.from('entreprises').update({ nom: renommage.trim() }).eq('id', e.id);
+			const { error } = await supabase.from('entreprises').update({ nom: n }).eq('id', e.id);
 			if (error) throw error;
-			e.nom = renommage.trim();
+			e.nom = n;
 			renommage = '';
 		});
 	}
@@ -428,6 +429,11 @@
 					<details class="carte rubrique" open={!petitEcran || i === 0}>
 						<summary><h2>{r.nom}</h2></summary>
 						<div class="deux">
+							{#if i === 0}
+								<div class="large">
+									<ChampFiche champ={{ id: `nom-${e.id}`, nom: 'Nom', type: 'texte' }} valeur={e.nom} onsave={(v) => renommer(e, String(v ?? ''))} />
+								</div>
+							{/if}
 							{#each champsDe(r.id) as c (c.id)}
 								<div class:large={c.type === 'texte_long' || c.type === 'adresse' || c.type === 'choix_multiples' || c.type === 'email'}>
 									<ChampFiche champ={c} valeur={valeurEntreprise(e, c)} herite={heriteDe(e, c)} onsave={(v) => majEntreprise(e, c, v)} />
