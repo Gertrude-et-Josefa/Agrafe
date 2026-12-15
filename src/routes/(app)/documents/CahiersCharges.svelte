@@ -88,16 +88,18 @@
 	async function creer() {
 		if (!creation?.nom?.trim()) return;
 		await agir(async () => {
+			envoi = true;
+			const nf = creation.fichier ? await televerser(creation.fichier) : null;
 			const { data, error } = await supabase
 				.from('cahiers_charges')
-				.insert({ espace_id: espaces.actifId, nom: creation.nom.trim(), version: creation.version?.trim() || null })
+				.insert({ espace_id: espaces.actifId, nom: creation.nom.trim(), version: creation.version?.trim() || null, fichier_id: nf?.id ?? null })
 				.select()
 				.single();
 			if (error) throw error;
 			cahiers = [...cahiers, data].sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
 			choisi = data.id;
 			creation = null;
-		});
+		}).finally(() => (envoi = false));
 	}
 
 	/** @param {Event} e */
@@ -179,9 +181,23 @@
 						<div><label for="cdc-nom">Nom</label><input id="cdc-nom" bind:value={creation.nom} /></div>
 						<div><label for="cdc-version">Version</label><input id="cdc-version" bind:value={creation.version} /></div>
 					</div>
+					<label class="bouton secondaire fichier-cdc">
+						<input
+							type="file"
+							class="visuellement-cache"
+							accept=".pdf,application/pdf,.doc,.docx"
+							onchange={(ev) => {
+								const f = ev.currentTarget.files?.[0];
+								if (!f || !creation) return;
+								creation.fichier = f;
+								if (!creation.nom?.trim()) creation.nom = f.name.replace(/\.[^.]+$/, '');
+							}}
+						/>
+						{creation.fichier ? creation.fichier.name : 'Choisir le fichier'}
+					</label>
 					<div class="pied">
 						<button type="button" class="lien" onclick={() => (creation = null)}>Annuler</button>
-						<button type="submit" class="bouton">Créer</button>
+						<button type="submit" class="bouton" disabled={envoi}>{envoi ? 'Envoi…' : 'Créer'}</button>
 					</div>
 				</form>
 			</section>
@@ -236,6 +252,15 @@
 </div>
 
 <style>
+	.fichier-cdc {
+		display: inline-block;
+		margin-top: 0.9rem;
+		cursor: pointer;
+		max-width: 100%;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
 	.disposition {
 		display: flex;
 		flex-wrap: wrap;
