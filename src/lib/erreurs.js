@@ -73,6 +73,8 @@ export function messageErreur(erreur) {
 		return 'Le mot de passe doit contenir au moins 8 caractères.';
 	if (texte.includes('rate limit') || texte.includes('too many'))
 		return 'Trop de tentatives. Patientez quelques minutes avant de réessayer.';
+	if (texte.includes('dynamically imported module') || texte.includes('importing a module script failed') || texte.includes('module script'))
+		return "Une nouvelle version d'Agrafe est en ligne : rechargez la page puis recommencez.";
 	if (texte.includes('failed to fetch') || texte.includes('network'))
 		return 'Connexion impossible. Vérifiez votre accès à internet.';
 	return 'Une erreur est survenue. Réessayez, et si le problème persiste, contactez-nous.';

@@ -21,6 +21,19 @@
 	surveillerMisesAJour();
 	activerChampsNotes();
 
+	// Après une mise en ligne, une page restée ouverte cherche d'anciens morceaux de l'application
+	// (lecture des PDF, des images…) : on recharge une fois pour prendre la nouvelle version.
+	window.addEventListener('vite:preloadError', (ev) => {
+		try {
+			if (sessionStorage.getItem('agrafe-rechargement') === String(Math.floor(Date.now() / 60000))) return;
+			sessionStorage.setItem('agrafe-rechargement', String(Math.floor(Date.now() / 60000)));
+		} catch {
+			/* stockage indisponible */
+		}
+		ev.preventDefault();
+		location.reload();
+	});
+
 	$effect(() => {
 		if (!auth.pret) return;
 		const chemin = page.url.pathname;
