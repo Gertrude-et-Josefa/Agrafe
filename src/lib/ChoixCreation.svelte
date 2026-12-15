@@ -23,6 +23,8 @@
 	let choix = $state(0);
 	let erreur = $state('');
 	let occupe = $state(false);
+	// « + Nouveau… » cliqué sans nom : le champ de recherche sert à saisir le nom
+	let saisieNom = $state(false);
 	/** @type {HTMLInputElement | undefined} */
 	let champ = $state();
 
@@ -45,6 +47,7 @@
 	async function ouvrir() {
 		if (disabled) return;
 		ouvert = true;
+		saisieNom = false;
 		recherche = '';
 		erreur = '';
 		choix = Math.max(0, lignes.findIndex((l) => l.id === value));
@@ -57,6 +60,7 @@
 		if (l.type === 'creer') {
 			const nom = recherche.trim();
 			if (!nom || !oncreer) {
+				saisieNom = true;
 				champ?.focus();
 				erreur = '';
 				return;
@@ -67,6 +71,7 @@
 				value = nv;
 				onchoix?.(nv);
 				ouvert = false;
+				saisieNom = false;
 			} catch (e) {
 				erreur = messageErreur(e);
 			} finally {
@@ -109,7 +114,7 @@
 			<input
 				bind:this={champ}
 				bind:value={recherche}
-				placeholder="Rechercher"
+				placeholder={saisieNom ? `Nom : ${nouveau.toLowerCase()}` : 'Rechercher'}
 				autocomplete="off"
 				oninput={() => (choix = 0)}
 				onkeydown={touche}
