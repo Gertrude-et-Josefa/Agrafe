@@ -50,7 +50,13 @@
 		{ href: '/personnalisation', libelle: 'Personnalisation' },
 		{ href: '/prestataire', libelle: 'Espace prestataire' },
 		{ href: '/reglages', libelle: 'Mon compte' },
-		...(admin ? [{ href: '/administration', libelle: 'Administration' }] : [])
+		...(admin
+			? [
+					{ titre: 'Administrateur', href: '#admin', libelle: '' },
+					{ href: '/administration', libelle: 'Espaces et packs' },
+					{ href: '/administration/referentiel', libelle: 'Référentiel' }
+				]
+			: [])
 	]);
 
 	// Bouton + (et raccourci ?chrono=1) : démarre le chrono tout de suite, depuis n'importe quelle page
@@ -174,7 +180,15 @@
 
 			<nav aria-label="Menu principal">
 				{#each MENU as m (m.href)}
-					<a href={m.href} aria-current={page.url.pathname === m.href || page.url.pathname.startsWith(m.href + '/') ? 'page' : undefined}>{m.libelle}</a>
+					{#if 'titre' in m}
+						<p class="titre-menu">{m.titre}</p>
+					{:else}
+						<a
+							href={m.href}
+							aria-current={page.url.pathname === m.href || (page.url.pathname.startsWith(m.href + '/') && !MENU.some((x) => x.href !== m.href && x.href.startsWith(m.href + '/') && page.url.pathname.startsWith(x.href))) ? 'page' : undefined}
+							>{m.libelle}</a
+						>
+					{/if}
 				{/each}
 			</nav>
 
@@ -302,6 +316,15 @@
 		color: var(--navigation-texte);
 		text-decoration: none;
 		font-weight: 500;
+	}
+	.titre-menu {
+		margin: 1rem 0 0.2rem;
+		padding: 0 0.75rem;
+		font-size: 0.75rem;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--navigation-texte);
+		opacity: 0.7;
 	}
 	nav a:hover {
 		background: rgb(255 255 255 / 0.07);
@@ -545,6 +568,9 @@
 		}
 		nav a {
 			white-space: nowrap;
+		}
+		.titre-menu {
+			display: none;
 		}
 		.chrono-mini {
 			margin: 0 0 0 auto;

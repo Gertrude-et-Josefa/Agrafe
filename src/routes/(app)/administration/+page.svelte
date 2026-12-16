@@ -37,7 +37,7 @@
 	}
 </script>
 
-<h1>Administration</h1>
+<h1>Espaces et packs</h1>
 
 {#if erreur}<p class="message erreur" role="alert">{erreur}</p>{/if}
 

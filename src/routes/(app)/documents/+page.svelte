@@ -12,10 +12,8 @@
 	import Labels from './Labels.svelte';
 	import Trames from './Trames.svelte';
 	import CahiersCharges from './CahiersCharges.svelte';
-	import ReferentielVue from './ReferentielVue.svelte';
 	import DeclarationsVue from './DeclarationsVue.svelte';
 	let admin = $state(false);
-	let vueReferentiel = $state(false);
 	let vueDeclarations = $state(false);
 	$effect(() => {
 		supabase.rpc('est_administrateur').then(({ data }) => (admin = !!data));
@@ -220,15 +218,12 @@
 {:else if pret}
 	<div class="disposition">
 		<nav class="dossiers" aria-label="Dossiers">
-			{#if admin}
-				<button class:actif={vueReferentiel} onclick={() => ((vueReferentiel = true), (vueDeclarations = false))}>Référentiel viticole</button>
-			{/if}
 			{#if admin || espaceActif()?.packs?.length}
-				<button class:actif={vueDeclarations} onclick={() => ((vueDeclarations = true), (vueReferentiel = false))}>Déclarations</button>
+				<button class:actif={vueDeclarations} onclick={() => ((vueDeclarations = true))}>Déclarations</button>
 			{/if}
-			<button class:actif={!dossier && !vueReferentiel && !vueDeclarations} onclick={() => ((dossier = null), (vueReferentiel = false), (vueDeclarations = false))}>Tous</button>
+			<button class:actif={!dossier && !vueDeclarations} onclick={() => ((dossier = null), (vueDeclarations = false))}>Tous</button>
 			{#each dossiers as d (d.id)}
-				<button class:actif={dossier === d.id && !vueReferentiel && !vueDeclarations} onclick={() => ((dossier = d.id), (vueReferentiel = false), (vueDeclarations = false))}>{d.nom}</button>
+				<button class:actif={dossier === d.id && !vueDeclarations} onclick={() => ((dossier = d.id), (vueDeclarations = false))}>{d.nom}</button>
 			{/each}
 			{#if ajoutDossier}
 				<form onsubmit={(e) => (e.preventDefault(), creerDossier())}>
@@ -240,9 +235,7 @@
 			{/if}
 		</nav>
 
-		{#if vueReferentiel}
-			<ReferentielVue />
-		{:else if vueDeclarations}
+		{#if vueDeclarations}
 			<DeclarationsVue />
 		{:else}
 		<section class="carte liste">
