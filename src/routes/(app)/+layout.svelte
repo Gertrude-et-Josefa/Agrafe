@@ -62,8 +62,15 @@
 	// Bouton + (et raccourci ?chrono=1) : démarre le chrono tout de suite, depuis n'importe quelle page
 	let demarrage = $state(false);
 	let noteRapide = $state(false);
-	async function demarrerSuivi() {
+	// Un chrono tourne déjà : on demande avant de l'arrêter
+	let confirmerNouveau = $state(false);
+	async function demarrerSuivi(confirme = false) {
 		if (demarrage || !espaces.actifId) return;
+		if (chrono.enCours && !confirme) {
+			confirmerNouveau = true;
+			return;
+		}
+		confirmerNouveau = false;
 		ouvrirClavier();
 		demarrage = true;
 		try {
@@ -237,6 +244,14 @@
 		</div>
 	{/if}
 
+	{#if confirmerNouveau && chrono.enCours}
+		<div class="annulation" role="alertdialog" aria-label="Nouveau chrono">
+			Un chrono tourne déjà{chrono.enCours.client_id ? ` (${nomClient(chrono.enCours.client_id)})` : ''}. L'arrêter et en démarrer un nouveau ?
+			<button class="lien" onclick={() => demarrerSuivi(true)}>Oui</button>
+			<button class="lien" onclick={() => (confirmerNouveau = false)}>Non</button>
+		</div>
+	{/if}
+
 	{#if chrono.remplace}
 		<div class="annulation" role="status">
 			Chrono précédent arrêté
@@ -252,7 +267,7 @@
 	<button class="note rond" class:ouverte={noteRapide} title="Note rapide" aria-label="Note rapide" aria-expanded={noteRapide} onclick={() => (noteRapide = !noteRapide)}>
 		<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M5 19h4L19.5 8.5a2.1 2.1 0 0 0-3-3L6 16v3zM14.5 7.5l3 3" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" /></svg>
 	</button>
-	<button class="plus rond" title="Démarrer le chrono (⌥⇧C)" aria-label="Démarrer le chrono" disabled={demarrage} onclick={demarrerSuivi}>+</button>
+	<button class="plus rond" title="Démarrer le chrono (⌥⇧C)" aria-label="Démarrer le chrono" disabled={demarrage} onclick={() => demarrerSuivi()}>+</button>
 {/if}
 
 <QuestionArret />
