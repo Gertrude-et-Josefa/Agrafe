@@ -45,16 +45,14 @@
 		{ href: '/temps', libelle: 'Gestion des temps' },
 		{ href: '/clients', libelle: 'Clients' },
 		{ href: '/partenaires', libelle: 'Partenaires' },
-		{ href: '/documents', libelle: 'Référentiel' },
-		...(actif?.pack === 'viticole' ? [{ href: '/base', libelle: 'Base de données' }] : []),
+		{ href: '/documents', libelle: 'Base documentaire' },
 		{ href: '/personnalisation', libelle: 'Personnalisation' },
 		{ href: '/prestataire', libelle: 'Espace prestataire' },
 		{ href: '/reglages', libelle: 'Mon compte' },
 		...(admin
 			? [
 					{ titre: 'Administrateur', href: '#admin', libelle: '' },
-					{ href: '/administration', libelle: 'Espaces et packs' },
-					{ href: '/administration/referentiel', libelle: 'Référentiel' }
+					{ href: '/administration', libelle: 'Base de données et pack' }
 				]
 			: [])
 	]);

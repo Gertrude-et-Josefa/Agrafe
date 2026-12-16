@@ -194,7 +194,7 @@
 					{/each}
 				</ul>
 			{:else}
-				<p class="vide"><button type="button" class="lien" onclick={() => goto('/documents?onglet=sites')}>Créer les sites dans le Référentiel</button></p>
+				<p class="vide"><button type="button" class="lien" onclick={() => goto('/personnalisation?section=sites')}>Créer les sites dans Personnalisation</button></p>
 			{/if}
 		</section>
 	{/if}

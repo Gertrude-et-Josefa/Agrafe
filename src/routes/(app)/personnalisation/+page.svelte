@@ -3,9 +3,11 @@
 	import { fiches } from '#lib/fiches.svelte.js';
 	import StatutsTaches from '#lib/StatutsTaches.svelte';
 	import { taches } from '#lib/taches.svelte.js';
+	import { page } from '$app/state';
+	import Sites from '../documents/Sites.svelte';
 
-	/** @type {'client' | 'entreprise' | 'statuts'} */
-	let section = $state('entreprise');
+	/** @type {'client' | 'entreprise' | 'statuts' | 'sites'} */
+	let section = $state(page.url.searchParams.get('section') === 'sites' ? 'sites' : 'entreprise');
 </script>
 
 <h1>Personnalisation</h1>
@@ -17,10 +19,14 @@
 		<button aria-current={section === 'entreprise' ? 'page' : undefined} onclick={() => (section = 'entreprise')}>Fiches entreprise</button>
 		<span class="groupe">Tâches</span>
 		<button aria-current={section === 'statuts' ? 'page' : undefined} onclick={() => (section = 'statuts')}>Statuts</button>
+		<span class="groupe">Accès</span>
+		<button aria-current={section === 'sites' ? 'page' : undefined} onclick={() => (section = 'sites')}>Sites</button>
 	</nav>
 
 	<div class="contenu">
-		{#if section === 'statuts'}
+		{#if section === 'sites'}
+			<Sites />
+		{:else if section === 'statuts'}
 			{#if taches.pret && taches.disponible}<StatutsTaches />{:else}<p class="doux">Chargement…</p>{/if}
 		{:else if !fiches.pret}
 			<p class="doux">Chargement…</p>
