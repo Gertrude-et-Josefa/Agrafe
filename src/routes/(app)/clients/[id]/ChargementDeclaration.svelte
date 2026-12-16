@@ -54,7 +54,7 @@
 			retraits = {};
 			etat = 'relecture';
 		} catch (err) {
-			erreur = messageErreur(err);
+			erreur = err instanceof Error && /^Aucun produit/.test(err.message) ? err.message : messageErreur(err);
 			etat = 'choix';
 		}
 	}

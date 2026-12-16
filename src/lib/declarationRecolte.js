@@ -120,11 +120,12 @@ export function analyserDeclaration(pages) {
 	for (const mots of pages) {
 		const ls = lignes(mots);
 		const texte = ls.map((l) => l.mots.map((m) => m.t).join(' ')).join('\n');
-		millesime ??= Number(texte.match(/vins\s+(20\d\d)\s*[-–]\s*20\d\d/i)?.[1]) || null;
+		millesime ??= Number(texte.match(/(?:vins|vendanges)\s+(20\d\d)\s*[-–]\s*20\d\d/i)?.[1]) || null;
 		cvi ||= texte.match(/CVI\s*:?\s*(\d{10})/i)?.[1] ?? '';
 		siret ||= texte.match(/SIRET\s*:?\s*(\d{14})/i)?.[1] ?? '';
 		numero ||= texte.match(/num[ée]ro\s+([0-9A-Z]{10,})/i)?.[1] ?? '';
 		raison ||= texte.match(/^\s*par\s+(.+?)\s*$/im)?.[1]?.replace(/\s+(DOUANES|&|INDIRECTS).*$/i, '') ?? '';
+		raison ||= texte.match(/\bpour\s+(.+?)\s+N°\s*CVI/i)?.[1] ?? '';
 
 		const iCode = ls.findIndex((l) => l.mots.some((m) => /code\s+produit/i.test(m.t)));
 		if (iCode < 0) continue;
@@ -195,15 +196,32 @@ export function analyserDeclaration(pages) {
 				['vendus', trouve(/vendu/)],
 				['cave', trouve(/apport/)],
 				['bailleur', trouve(/vinifi/)],
-				['revendicable', trouve(/revendic/)]
+				['revendicable', trouve(/revendic/)],
+				// Déclaration de production (récapitulatif par produit) : volume produit en cave particulière
+				['particuliere', trouve(/volume\s+produit/)]
 			]).filter(([, m]) => m);
 			const centresVol = cols.map(([, m]) => centre(/** @type {Mot} */ (m)));
+			// Colonne « Dénomination » : nom du produit, parfois sur deux lignes (le cépage dessous)
+			const colNom = trouve(/denomination/);
+			const finNom = trouve(/mention/)?.x0 ?? trouve(/superficie/)?.x0 ?? Infinity;
+			const dansNom = (/** @type {Mot} */ m) => !!colNom && m.x0 >= colNom.x0 - 20 && m.x1 <= finNom;
+			/** @type {ProduitLu | null} */
+			let courant = null;
 			for (const l of ls.slice(iCode + 1)) {
 				const premier = l.mots[0];
 				const codes = premier ? codesDans(premier.t) : [];
-				if (codes.length !== 1) continue;
+				if (codes.length !== 1) {
+					if (/total/i.test(premier?.t ?? '')) courant = null;
+					else if (courant && colNom && l.mots.every(dansNom)) courant.nom = `${courant.nom} ${l.mots.map((m) => m.t).join(' ')}`.trim();
+					continue;
+				}
 				const p = produit(codes[0]);
+				courant = p;
 				for (const m of l.mots.slice(1)) {
+					if (dansNom(m)) {
+						p.nom = `${p.nom} ${m.t}`.trim();
+						continue;
+					}
 					const s = lireSurface(m.t);
 					if (s !== null) {
 						p.surface ??= s;
@@ -286,8 +304,21 @@ export async function ouvrirPdf(octets) {
 	return pdfjs.getDocument({ data: new Uint8Array(octets.slice(0)) }).promise;
 }
 
+/** Morceaux de texte placés comme sur la page affichée (pages en paysage comprises)
+ * @param {any[]} items @param {any} vue @param {any} Util @returns {Mot[]} */
+export function positionner(items, vue, Util) {
+	return items
+		.filter((it) => it.str?.trim())
+		.map((it) => {
+			const t = Util.transform(vue.transform, it.transform);
+			const h = Math.hypot(t[2], t[3]) || it.height || 8;
+			return { t: it.str, x0: t[4], x1: t[4] + it.width, y0: t[5] - h, y1: t[5] };
+		});
+}
+
 /** Morceaux de texte d'un PDF (texte réel du document douane) @param {File} fichier */
 export async function motsPdf(fichier) {
+	const pdfjs = await import('pdfjs-dist');
 	const doc = await ouvrirPdf(await fichier.arrayBuffer());
 	/** @type {Mot[][]} */
 	const pages = [];
@@ -295,16 +326,7 @@ export async function motsPdf(fichier) {
 		const page = await doc.getPage(i);
 		const vue = page.getViewport({ scale: 1 });
 		const contenu = await page.getTextContent();
-		pages.push(
-			contenu.items
-				.filter((/** @type {any} */ it) => it.str?.trim())
-				.map((/** @type {any} */ it) => {
-					const h = Math.abs(it.transform[3]) || it.height || 8;
-					const x = it.transform[4];
-					const y = vue.height - it.transform[5];
-					return { t: it.str, x0: x, x1: x + it.width, y0: y - h, y1: y };
-				})
-		);
+		pages.push(positionner(contenu.items, vue, pdfjs.Util));
 	}
 	return pages;
 }
