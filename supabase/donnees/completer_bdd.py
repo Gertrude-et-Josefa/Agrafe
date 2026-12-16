@@ -69,6 +69,21 @@ def main(entree, sortie):
         elif app == 'Saône':
             ws.cell(i, K['appellation']).value = 'Saône et Loire'
             ws.cell(i, K['vignoble']).value = 'Bourgogne'
+    # Vignobles incertains (« ? ») : même vignoble que les AOP du secteur
+    secteur = {
+        "Coteaux de l'Ain": 'Autre région française',  # comme le Bugey
+        'Isère': 'Savoie',  # comme le Vin de Savoie
+        'Périgord': 'Bergerac', 'Pays de Brive': 'Bergerac', 'Corrèze': 'Bergerac', 'Haute-Vienne': 'Bergerac',
+        'Urfé': 'Loire', 'Puy de Dôme': 'Loire',  # comme Côte Roannaise, Côtes du Forez, Côtes d'Auvergne
+        'Méditerranée Comté de Grignan': 'Rhône', 'Méditerranée Coteaux de Montélimar': 'Rhône',  # comme Grignan-les-Adhémar
+        'Méditerranée': 'Provence', 'Atlantique': 'Bordeaux', 'Haute Marne': 'Champagne', 'Coteaux de Coiffy': 'Champagne',
+    }
+    for i in range(2, ws.max_row + 1):
+        vg = ws.cell(i, K['vignoble']).value
+        if isinstance(vg, str) and vg.endswith('?'):
+            app = ws.cell(i, K['appellation']).value or ''
+            cle = next((k for k in sorted(secteur, key=len, reverse=True) if app == k or app.startswith(k + ' ')), None)
+            ws.cell(i, K['vignoble']).value = secteur[cle] if cle else vg
     wb.save(sortie)
     print(n, 'VCI/VDB sans produit trouvé :', restes)
 
