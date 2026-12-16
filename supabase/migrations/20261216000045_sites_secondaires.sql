@@ -72,3 +72,53 @@ $$;
 update public.champs c set deleted_at = now()
 from public.rubriques r
 where r.id = c.rubrique_id and r.nom = 'Douanes' and c.nom = 'Identifiant douane' and c.deleted_at is null;
+
+-- Changement de fiche type d'une entreprise : les valeurs déjà saisies sont reprises dans les champs
+-- de la nouvelle fiche qui portent le même nom (et le même type) ; pour une liste, le choix est repris
+-- par son libellé. Rien n'est effacé : les valeurs de l'ancienne fiche restent en base.
+create or replace function public.reprendre_valeurs_fiche()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_ancienne uuid;
+  v_nouvelle uuid;
+begin
+  v_ancienne := coalesce(old.fiche_type_id, (select id from fiches_types where espace_id = new.espace_id and cible = 'entreprise' and par_defaut and deleted_at is null limit 1));
+  v_nouvelle := coalesce(new.fiche_type_id, (select id from fiches_types where espace_id = new.espace_id and cible = 'entreprise' and par_defaut and deleted_at is null limit 1));
+  if v_ancienne is null or v_nouvelle is null or v_ancienne = v_nouvelle then
+    return new;
+  end if;
+
+  insert into valeurs_champs (champ_id, cible_id, espace_id, valeur)
+  select cn.id, new.id, new.espace_id,
+    case
+      when cn.type = 'liste' then to_jsonb((select o2.id from options_champs o1 join options_champs o2 on o2.champ_id = cn.id and lower(trim(o2.libelle)) = lower(trim(o1.libelle)) and o2.deleted_at is null
+                                            where o1.id::text = v.valeur #>> '{}' limit 1))
+      when cn.type = 'choix_multiples' then (select jsonb_agg(o2.id) from jsonb_array_elements_text(v.valeur) x(id)
+                                            join options_champs o1 on o1.id::text = x.id
+                                            join options_champs o2 on o2.champ_id = cn.id and lower(trim(o2.libelle)) = lower(trim(o1.libelle)) and o2.deleted_at is null)
+      else v.valeur
+    end
+  from valeurs_champs v
+  join champs ca on ca.id = v.champ_id and ca.deleted_at is null
+  join rubriques ra on ra.id = ca.rubrique_id and ra.fiche_type_id = v_ancienne
+  join lateral (
+    select c.* from champs c join rubriques r on r.id = c.rubrique_id
+    where r.fiche_type_id = v_nouvelle and c.deleted_at is null and r.deleted_at is null
+      and lower(trim(c.nom)) = lower(trim(ca.nom)) and c.type = ca.type
+    order by r.ordre, c.ordre limit 1
+  ) cn on true
+  where v.cible_id = new.id and v.valeur is not null and v.valeur <> 'null'::jsonb and v.valeur <> '""'::jsonb
+  on conflict (champ_id, cible_id) do nothing;
+
+  -- Une liste dont le libellé n'existe pas dans la nouvelle fiche ne laisse pas de valeur vide
+  delete from valeurs_champs where cible_id = new.id and valeur = 'null'::jsonb;
+  return new;
+end;
+$$;
+drop trigger if exists reprise_valeurs on public.entreprises;
+create trigger reprise_valeurs after update of fiche_type_id on public.entreprises
+  for each row execute function public.reprendre_valeurs_fiche();

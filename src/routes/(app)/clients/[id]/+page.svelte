@@ -139,6 +139,8 @@
 			const { error } = await supabase.from('entreprises').update({ fiche_type_id: ficheId || null }).eq('id', e.id);
 			if (error) throw error;
 			e.fiche_type_id = ficheId || null;
+			// Les valeurs reprises par la base dans la nouvelle fiche
+			valeurs = await chargerValeurs([client.id, ...entreprises.map((x) => x.id)]);
 		});
 	}
 
