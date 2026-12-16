@@ -11,7 +11,7 @@
 
 	const GENERIQUES = ['code_inao', 'siqo', 'appellation', 'vignoble', 'libelle', 'couleur', 'cepage', 'type'];
 	const PACK = ['code_negociant', 'nc8_moins_2l', 'nc8_2_10l', 'nc8_plus_10l', 'interpro_moins_2l', 'interpro_2_10l', 'interpro_plus_10l', 'categorie_accise'];
-	const PAQUET = 4000;
+	const PAQUET = 1000;
 
 	let etape = $state(/** @type {'repos' | 'lecture' | 'envoi' | 'apercu' | 'application' | 'fini'} */ ('repos'));
 	let erreur = $state('');
@@ -24,6 +24,14 @@
 	/** @type {any} */
 	let resultat = $state(null);
 	let version = $state(0);
+
+	// Page réservée à l'administratrice : le message d'origine est affiché pour trouver la cause
+	/** @param {any} e @param {string} etapeEnCours */
+	function detail(e, etapeEnCours) {
+		const brut = String(e?.message ?? e ?? '');
+		const fr = messageErreur(e);
+		return brut && !fr.includes(brut) ? `${fr} (${etapeEnCours} : ${[brut, e?.details, e?.hint, e?.code].filter(Boolean).join(' · ')})` : fr;
+	}
 
 	/** @param {string[][]} lignes */
 	function enObjets(lignes) {
@@ -79,7 +87,7 @@
 			apercu = data;
 			etape = 'apercu';
 		} catch (e) {
-			erreur = messageErreur(e);
+			erreur = detail(e, etape === 'lecture' ? 'Lecture du fichier' : 'Envoi des lignes');
 			etape = 'repos';
 		}
 	}
@@ -89,7 +97,7 @@
 		etape = 'application';
 		const { data, error } = await supabase.rpc('appliquer_referentiel');
 		if (error) {
-			erreur = messageErreur(error);
+			erreur = detail(error, 'Application');
 			etape = 'apercu';
 			return;
 		}
