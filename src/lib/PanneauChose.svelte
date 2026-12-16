@@ -14,6 +14,17 @@
 	 * @type {{ c: any, onfermer: () => void }}
 	 */
 	let { c, onfermer } = $props();
+	/** @type {any} */
+	let blocNotes = $state();
+	// Enregistrer : la note en cours de saisie est déposée, puis le panneau se ferme (la chose reste à faire)
+	async function enregistrer() {
+		try {
+			await blocNotes?.deposer();
+			onfermer();
+		} catch (e) {
+			erreur = messageErreur(e);
+		}
+	}
 
 	let erreur = $state('');
 	let envoi = $state(false);
@@ -163,6 +174,7 @@
 	<div class="bloc">
 		<label for="note-chose" class="titre">Note</label>
 		<BlocNotes
+			bind:this={blocNotes}
 			id="note-chose"
 			cleBrouillon="agrafe-brouillon-chose-{c.id}"
 			noteFiche={c.note}
@@ -201,9 +213,7 @@
 	{#if erreur}<p class="message erreur" role="alert">{erreur}</p>{/if}
 	{#if agenda.erreur}<p class="message erreur" role="alert">{agenda.erreur}</p>{/if}
 
-	{#if !c.fait_le}
-		<button class="bouton" onclick={() => maj({ fait_le: new Date().toISOString() }).then(onfermer)}>✓ Marquer comme faite</button>
-	{/if}
+	<button class="bouton" onclick={enregistrer}>Enregistrer</button>
 </section>
 
 <style>

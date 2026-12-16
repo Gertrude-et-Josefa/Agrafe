@@ -79,7 +79,7 @@
 			/* stockage indisponible */
 		}
 	}
-	async function deposer() {
+	export async function deposer() {
 		const texte = nouvelleNote.trim();
 		if ((!texte && !images.length) || envoi) return;
 		envoi = true;
