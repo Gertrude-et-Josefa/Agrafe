@@ -42,9 +42,7 @@ def pays_doc(coul, cepage):
     c = (cepage or 'N/A').lower()
     blanc = coul == 'Blanc'
     nc = ('22042179', '22042279', '22042979') if blanc else ('22042180', '22042280', '22042980')
-    if c.startswith('multi'):
-        ip = None  # bi-cépage, tri-cépage ou autres : à préciser
-    elif c == 'n/a':
+    if c.startswith('multi') or c == 'n/a':
         ip = {'Blanc': '3959', 'Rouge': '3937', 'Rosé': '3946'}[coul]
     elif coul == 'Rosé' and c.startswith('grenache'):
         ip = None  # deux codes dans la liste 2026 (3839 et 3941)
