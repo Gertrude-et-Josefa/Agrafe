@@ -6,6 +6,7 @@ export function messageErreur(erreur) {
 	const brut =
 		erreur instanceof Error ? erreur.message : typeof erreur === 'object' && erreur && 'message' in erreur ? String(erreur.message) : String(erreur ?? '');
 	const texte = brut.toLowerCase();
+	if (/categorie_accise|appliquer_referentiel|referentiel_import/.test(texte)) return "Référentiel : la base n'est pas encore à jour (migration 43 à passer dans Supabase).";
 	if (/destinataires|column "tva"|organismes\.tva/.test(texte)) return "Destinataires : la base n'est pas encore à jour (migration 42 à passer dans Supabase).";
 	if (/agenda_evenement|agenda_calendrier|agenda_par/.test(texte)) return "Agenda : la base n'est pas encore à jour (migration 40 à passer dans Supabase).";
 	if (/chose_note_id/.test(texte)) return "Notes des choses à faire : la base n'est pas encore à jour (migration 38 à passer dans Supabase).";

@@ -48,7 +48,8 @@
 		['nc8_plus_10l', 'NC8 plus de 10 L'],
 		['interpro_moins_2l', 'Interpro moins de 2 L'],
 		['interpro_2_10l', 'Interpro 2 à 10 L'],
-		['interpro_plus_10l', 'Interpro plus de 10 L']
+		['interpro_plus_10l', 'Interpro plus de 10 L'],
+		['categorie_accise', 'Catégorie accise']
 	];
 </script>
 
