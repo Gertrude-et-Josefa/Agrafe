@@ -60,13 +60,22 @@
 			<div class="defile">
 				<table>
 					<thead>
-						<tr><th scope="col">Site</th><th scope="col">Lien</th><th scope="col">Tâches</th><th scope="col"><span class="visuellement-cache">Supprimer</span></th></tr>
+						<tr><th scope="col">Site</th><th scope="col">Lien</th><th scope="col">Découle de</th><th scope="col">Tâches</th><th scope="col"><span class="visuellement-cache">Supprimer</span></th></tr>
 					</thead>
 					<tbody>
 						{#each acces.sites as s (s.id)}
 							<tr>
 								<td><label for="st-{s.id}" class="visuellement-cache">Site</label><input id="st-{s.id}" value={s.type} onchange={(e) => maj(s, 'type', e.currentTarget.value)} /></td>
 								<td><label for="su-{s.id}" class="visuellement-cache">Lien</label><input id="su-{s.id}" type="text" inputmode="url" value={s.url} onchange={(e) => maj(s, 'url', e.currentTarget.value)} /></td>
+								<td>
+									<label for="sp-{s.id}" class="visuellement-cache">Découle de</label>
+									<select id="sp-{s.id}" value={s.parent_id ?? ''} onchange={(e) => agir(() => modifierSite(s, { parent_id: e.currentTarget.value || null }))}>
+										<option value=""></option>
+										{#each acces.sites.filter((x) => x.id !== s.id && !x.parent_id && !acces.sites.some((y) => y.parent_id === s.id)) as p (p.id)}
+											<option value={p.id}>{p.type}</option>
+										{/each}
+									</select>
+								</td>
 								<td class="taches-cell">
 									<div class="pastilles">
 										{#each s.catalogues ?? [] as id (id)}

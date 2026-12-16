@@ -23,6 +23,40 @@
 	const liste = $derived(accesDuClient(client.id).filter((a) => !a.site_id));
 	/** @param {string} siteId */
 	const lignesSite = (siteId) => accesDuClient(client.id).filter((a) => a.site_id === siteId);
+	// Sites principaux, et sites secondaires rangés sous leur principal
+	const principaux = $derived(acces.sites.filter((x) => !x.parent_id || !acces.sites.some((p) => p.id === x.parent_id)));
+	/** @param {string} id */
+	const secondaires = (id) => acces.sites.filter((x) => x.parent_id === id);
+	/** Lignes d'un site secondaire : une par identifiant du site principal (repris par défaut),
+	 * plus les identifiants propres qui ne correspondent à aucune
+	 * @param {any} site @param {any} enfant */
+	function lignesEnfant(site, enfant) {
+		const parents = lignesSite(site.id);
+		const propres = lignesSite(enfant.id);
+		const base = (parents.length ? parents : [null]).map((p) => ({ p, a: propres.find((x) => (x.entreprise_id ?? null) === (p?.entreprise_id ?? null)) ?? null }));
+		const autres = propres.filter((x) => !base.some((b) => b.a === x)).map((a) => ({ p: null, a }));
+		return [...base, ...autres];
+	}
+	/** Identifiant propre d'un site secondaire ; vide = on reprend celui du site principal
+	 * @param {any} enfant @param {any} p ligne du principal @param {any} a ligne propre @param {string} v */
+	function majEnfant(enfant, p, a, v) {
+		const valeur = v.trim() || null;
+		if (a) {
+			if (!valeur) return void agir(() => supprimerAcces(a));
+			if (a.identifiant !== valeur) agir(() => modifierAcces(a, { identifiant: valeur }));
+			return;
+		}
+		if (!valeur || valeur === (p?.identifiant ?? null)) return;
+		agir(() => creerAcces(client.id, { site_id: enfant.id, entreprise_id: p?.entreprise_id ?? null, identifiant: valeur }));
+	}
+	/** @param {any} enfant @param {any} p @param {any} a @param {string} cle */
+	function ouvrirEnfant(enfant, p, a, cle) {
+		if (ouvrirAcces({ site_id: enfant.id, url: enfant.url, identifiant: a?.identifiant ?? p?.identifiant ?? null })) {
+			copie = cle;
+			setTimeout(() => copie === cle && (copie = null), 2500);
+		}
+	}
+	const nomEntreprise = (/** @type {string | null} */ id) => entreprises.find((e) => e.id === id)?.nom ?? '';
 	/** sites pour lesquels on a demandé une ligne de plus @type {Record<string, number>} */
 	let enPlus = $state({});
 
@@ -109,7 +143,7 @@
 			<h2>Sites</h2>
 			{#if acces.sites.length}
 				<ul class="sites">
-					{#each acces.sites as site (site.id)}
+					{#each principaux as site (site.id)}
 						{@const lignes = [...lignesSite(site.id), ...Array.from({ length: (lignesSite(site.id).length ? 0 : 1) + (enPlus[site.id] ?? 0) }, () => null)]}
 						<li class="site">
 							<div class="site-tete">
@@ -133,6 +167,27 @@
 											<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>
 										</button>
 									{/if}
+								</div>
+							{/each}
+							{#each secondaires(site.id) as enfant (enfant.id)}
+								<div class="secondaire">
+									<a class="site-nom petit" href={enfant.url} target="_blank" rel="noopener">{enfant.type}</a>
+									{#each lignesEnfant(site, enfant) as { p, a }, j (a?.id ?? p?.id ?? `v${j}`)}
+										{@const cle = `${enfant.id}-${j}`}
+										<div class="site-ligne">
+											<label for="sc-{cle}" class="visuellement-cache">Identifiant {enfant.type}</label>
+											<input
+												id="sc-{cle}"
+												autocomplete="off"
+												class:herite={!a}
+												placeholder={p?.identifiant ?? 'Identifiant'}
+												value={a?.identifiant ?? ''}
+												onchange={(e) => majEnfant(enfant, p, a, e.currentTarget.value)}
+											/>
+											{#if entreprises.length > 1}<span class="entreprise-ligne">{nomEntreprise(a?.entreprise_id ?? p?.entreprise_id ?? null) || 'Toutes'}</span>{/if}
+											<button type="button" class="bouton secondaire petit" onclick={() => ouvrirEnfant(enfant, p, a, cle)}>{copie === cle ? 'Identifiant copié' : 'Ouvrir'}</button>
+										</div>
+									{/each}
 								</div>
 							{/each}
 						</li>
@@ -253,6 +308,26 @@
 	}
 	.plus-ligne {
 		font-size: 0.82rem;
+	}
+	.secondaire {
+		margin-top: 0.6rem;
+		padding-top: 0.6rem;
+		border-top: 1px dashed var(--bord);
+		display: flex;
+		flex-direction: column;
+		gap: 0.35rem;
+	}
+	.site-nom.petit {
+		font-size: 0.95rem;
+	}
+	.herite::placeholder {
+		color: var(--texte);
+		opacity: 0.75;
+	}
+	.entreprise-ligne {
+		flex: 0 1 auto;
+		color: var(--texte-doux);
+		font-size: 0.9rem;
 	}
 	.site-ligne {
 		display: flex;
