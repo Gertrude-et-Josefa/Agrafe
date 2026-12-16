@@ -1,13 +1,17 @@
 <script>
 	import { analyserDeclaration, analyserCsv, motsPdf, motsImages } from '#lib/declarationRecolte.js';
 	import { messageErreur } from '#lib/erreurs.js';
+	import { lignesParCode, proches, ressemblance, codeNormal, lienContact } from '#lib/referentielProduits.js';
 
 	/**
 	 * Chargement d'une déclaration de récolte : lecture, relecture, puis import validé.
-	 * @type {{ produitsExistants: any[], appellationDuCode: (code: string) => string, listeAppellations: { id: string, libelle: string }[],
+	 * Chaque ligne est rattachée au référentiel par son code ; si le libellé lu ne correspond pas,
+	 * le produit le plus proche est proposé, sinon on peut prévenir Gertrude & Josefa.
+	 * @type {{ produitsExistants: any[], espaceId: string, entrepriseNom?: string,
 	 *   onimport: (millesime: number, lignes: any[], numero: string, aRetirer: any[]) => Promise<void>, onfermer: () => void }}
 	 */
-	let { produitsExistants, appellationDuCode, listeAppellations, onimport, onfermer } = $props();
+	let { produitsExistants, espaceId, entrepriseNom = '', onimport, onfermer } = $props();
+	const SEUIL = 0.6;
 
 	let etat = $state(/** @type {'choix' | 'lecture' | 'relecture'} */ ('choix'));
 	let progres = $state(0);
@@ -45,18 +49,62 @@
 			millesime = String(r.millesime ?? new Date().getFullYear());
 			const m = Number(millesime);
 			lignes = r.produits.map((p) => {
-				const l = { ...p, appellation_id: appellationDuCode(p.code), garder: false };
+				return { ...p, ref: null, code_inao: null, statut: 'attente', proposition: null, garder: false };
+			});
+			await rattacher(lignes);
+			for (const l of lignes) {
 				const ex = existant(l, m);
 				// nouveau : coché s'il reste du vin en cave particulière ; existant : coché s'il a changé
 				l.garder = ex ? differences(l, ex).length > 0 : enCave(l);
-				return l;
-			});
+			}
 			retraits = {};
 			etat = 'relecture';
 		} catch (err) {
 			erreur = err instanceof Error && /^Aucun produit/.test(err.message) ? err.message : messageErreur(err);
 			etat = 'choix';
 		}
+	}
+
+	/** Rattachement au référentiel : code trouvé et libellé ressemblant, sinon proposition du plus proche
+	 * @param {any[]} ls */
+	async function rattacher(ls) {
+		let refs = new Map();
+		try {
+			refs = await lignesParCode(espaceId, ls.map((l) => l.code));
+		} catch {
+			for (const l of ls) l.statut = 'indisponible';
+			return;
+		}
+		for (const l of ls) {
+			const ref = refs.get(codeNormal(l.code)) ?? null;
+			l.ref = null;
+			l.code_inao = null;
+			l.proposition = null;
+			if (ref && (!l.nom?.trim() || ressemblance(l.nom, ref.libelle) >= SEUIL)) {
+				l.ref = ref;
+				l.code_inao = ref.code_inao;
+				l.statut = 'ok';
+				continue;
+			}
+			/** @type {any[]} */
+			let candidats = ref ? [{ ...ref, score: ressemblance(l.nom, ref.libelle) }] : [];
+			try {
+				if (l.nom?.trim()) candidats = [...candidats, ...(await proches(espaceId, l.nom, 3))];
+			} catch {
+				// on garde ce qu'on a
+			}
+			candidats.sort((a, b) => Number(b.score ?? 0) - Number(a.score ?? 0));
+			// le code de la déclaration fait foi tant qu'un autre produit ne ressemble pas nettement plus
+			const parCode = ref ? candidats.find((c) => c.code_inao === ref.code_inao) : null;
+			l.proposition = parCode && Number(candidats[0]?.score ?? 0) - Number(parCode.score) < 0.3 ? parCode : (candidats[0] ?? null);
+			l.statut = l.proposition ? 'proposition' : 'introuvable';
+		}
+	}
+	/** @param {any} l */
+	function accepter(l) {
+		l.ref = l.proposition;
+		l.code_inao = l.proposition.code_inao;
+		l.statut = 'ok';
 	}
 
 	/** @type {Record<string, boolean>} produits existants absents du fichier, à mettre à la corbeille */
@@ -80,7 +128,7 @@
 		}
 		if ((ex.nom ?? '') !== (l.nom ?? '')) d.push('Nom');
 		if ((ex.mention ?? '') !== (l.mention ?? '')) d.push(`Mention ${ex.mention || '–'} → ${l.mention || '–'}`);
-		if ((ex.appellation_id ?? '') !== (l.appellation_id ?? '')) d.push('Appellation');
+		if (l.code_inao && (ex.code_inao ?? '') !== l.code_inao) d.push('Référentiel');
 		return d;
 	}
 	/** @param {any} l */
@@ -93,7 +141,7 @@
 	const absents = $derived(produitsExistants.filter((p) => p.millesime === Number(millesime) && !lignes.some((l) => l.code.trim().toUpperCase() === p.code_produit)));
 	const choisies = $derived(lignes.filter((l) => l.garder));
 	const aRetirer = $derived(absents.filter((p) => retraits[p.id]));
-	const aRelire = (/** @type {any} */ l) => !l.appellation_id;
+	const aRelire = (/** @type {any} */ l) => l.statut !== 'ok';
 
 	/** Nombre affiché et modifiable (virgule) @param {number | null} v */
 	const champ = (v) => (v === null || v === undefined ? '' : String(v).replace('.', ','));
@@ -153,7 +201,7 @@
 						<th scope="col"><span class="visuellement-cache">Importer</span></th>
 						<th scope="col">Code</th>
 						<th scope="col">Produit</th>
-						<th scope="col">Appellation</th>
+						<th scope="col">Référentiel</th>
 						<th scope="col">Mention</th>
 						<th scope="col">Cave particulière (hl)</th>
 						<th scope="col">Vinification (hl)</th>
@@ -164,16 +212,26 @@
 					{#each lignes as l, i (i)}
 						<tr class:ecarte={!l.garder} class:relire={l.garder && aRelire(l)}>
 							<td><input type="checkbox" aria-label="Importer {l.code}" bind:checked={l.garder} /></td>
-							<td><input class="code" aria-label="Code produit" bind:value={l.code} /></td>
+							<td><input class="code" aria-label="Code produit" bind:value={l.code} onchange={() => rattacher([l])} /></td>
 							<td>
 								<input class="nom" aria-label="Nom du produit {l.code}" bind:value={l.nom} />
 								<span class="etat">{comparaison(l)}</span>
 							</td>
-							<td>
-								<select aria-label="Appellation de {l.code}" bind:value={l.appellation_id}>
-									<option value="">À choisir</option>
-									{#each listeAppellations as a (a.id)}<option value={a.id}>{a.libelle}</option>{/each}
-								</select>
+							<td class="ref">
+								{#if l.statut === 'ok'}
+									<span>{l.ref?.libelle}</span>{#if l.ref?.code_inao !== codeNormal(l.code)} <span class="doux">{l.ref?.code_inao}</span>{/if}
+								{:else if l.statut === 'proposition'}
+									<span>Le plus proche : <strong>{l.proposition.libelle}</strong> <span class="doux">{l.proposition.code_inao}</span></span>
+									<span class="choix-ref">
+										<button type="button" class="lien" onclick={() => accepter(l)}>Oui</button>
+										<button type="button" class="lien" onclick={() => (l.statut = 'introuvable')}>Non</button>
+									</span>
+								{:else if l.statut === 'introuvable'}
+									<span class="manquant">Introuvable</span>
+									<a class="lien" href={lienContact({ code: l.code, libelle: l.nom, entreprise: entrepriseNom })}>Contacter Gertrude & Josefa</a>
+								{:else if l.statut === 'indisponible'}
+									<span class="doux">Référentiel indisponible</span>
+								{/if}
 							</td>
 							<td><input class="mention" aria-label="Mention de {l.code}" bind:value={l.mention} /></td>
 							{#each /** @type {const} */ (['particuliere', 'vinification', 'revendicable']) as cle (cle)}
@@ -263,8 +321,7 @@
 		color: var(--texte-doux);
 		white-space: nowrap;
 	}
-	td input:not([type='checkbox']),
-	td select {
+	td input:not([type='checkbox']) {
 		padding: 0.35rem 0.45rem;
 		font-size: 0.9rem;
 	}
@@ -285,8 +342,25 @@
 		width: 5.5rem;
 		text-align: right;
 	}
-	td select {
-		width: 11rem;
+	.ref {
+		min-width: 14rem;
+		max-width: 22rem;
+		font-size: 0.88rem;
+	}
+	.ref > * {
+		margin-right: 0.4rem;
+	}
+	.choix-ref {
+		display: inline-flex;
+		gap: 0.75rem;
+	}
+	.manquant {
+		padding: 0.1rem 0.45rem;
+		border-radius: 999px;
+		background: var(--erreur-fond);
+		color: var(--erreur);
+		font-size: 0.75rem;
+		font-weight: 600;
 	}
 	.etat {
 		display: block;
@@ -317,7 +391,7 @@
 	.ecarte {
 		opacity: 0.45;
 	}
-	.relire td:nth-child(4) select {
-		border-color: var(--erreur);
+	.relire .ref {
+		box-shadow: inset 3px 0 0 var(--erreur);
 	}
 </style>

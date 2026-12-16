@@ -1,10 +1,10 @@
 <script>
 	import { confirmer } from '#lib/confirmation.svelte.js';
-	import ChoixCreation from '#lib/ChoixCreation.svelte';
+	import RechercheReferentiel from '#lib/RechercheReferentiel.svelte';
+	import { lignesParCode, codeNormal } from '#lib/referentielProduits.js';
 	import { supabase } from '#lib/supabase.js';
 	import { labels, chargerLabels, nomLabel } from '#lib/labels.svelte.js';
 	import { messageErreur } from '#lib/erreurs.js';
-	import { base, ongletParOrigine, colonneCle, chargerLignes, nomLigne } from '#lib/base.svelte.js';
 	import ChargementDeclaration from './ChargementDeclaration.svelte';
 
 	/** @type {{ entreprise: any }} */
@@ -24,7 +24,8 @@
 	/** @type {any | null} cuvée en cours de saisie */
 	let editionCuvee = $state(null);
 
-	const appellations = $derived(ongletParOrigine('appellations'));
+	/** @type {Map<string, any>} lignes du référentiel par code INAO */
+	let refs = $state(new Map());
 	const CONTENANTS = /** @type {const} */ ([
 		['Moins de 2 L', 'nc8_moins_2l'],
 		['2 à 10 L', 'nc8_2_10l'],
@@ -41,7 +42,10 @@
 			if (p.error) {
 				disponible = false;
 				erreur = "Produits : la base n'est pas encore à jour (migration 33 à passer dans Supabase).";
-			} else produits = p.data ?? [];
+			} else {
+				produits = p.data ?? [];
+				chargerRefs();
+			}
 			if (c.error) erreur = messageErreur(c.error);
 			else cuvees = c.data ?? [];
 		});
@@ -49,32 +53,21 @@
 	$effect(() => {
 		chargerLabels();
 	});
-	$effect(() => {
-		if (appellations) chargerLignes(appellations.id).catch(() => {});
-	});
-
-	/** Valeur d'une colonne (par son rôle) sur une ligne de la base Appellations @param {string | null} ligneId @param {string} cle */
-	function valeur(ligneId, cle) {
-		if (!appellations || !ligneId) return '';
-		const col = colonneCle(appellations.id, cle);
-		const l = (base.lignes[appellations.id] ?? []).find((x) => x.id === ligneId);
-		return col && l ? String(l.valeurs[col.id] ?? '') : '';
+	/** Lignes du référentiel des produits ; un produit pas encore rattaché l'est d'après son code */
+	async function chargerRefs() {
+		try {
+			const m = await lignesParCode(entreprise.espace_id, produits.map((p) => p.code_inao ?? p.code_produit));
+			refs = m;
+			for (const p of produits.filter((x) => !x.code_inao && m.has(codeNormal(x.code_produit)))) {
+				const { error } = await supabase.from('produits').update({ code_inao: codeNormal(p.code_produit) }).eq('id', p.id);
+				if (!error) p.code_inao = codeNormal(p.code_produit);
+			}
+		} catch {
+			// référentiel pas encore à jour (migration 47) : les produits restent affichés tels quels
+		}
 	}
-	const listeAppellations = $derived(
-		appellations
-			? (base.lignes[appellations.id] ?? [])
-					.map((l) => ({ id: l.id, libelle: nomLigne(l.id), detail: [valeur(l.id, 'siqo'), valeur(l.id, 'code_inao')].filter(Boolean).join(' · ') }))
-					.sort((a, b) => a.libelle.localeCompare(b.libelle, 'fr'))
-			: []
-	);
-	/** Appellation reconnue d'après le code produit douane (« 3R664 AI » → ligne de code 3R664) @param {string} code */
-	function appellationDuCode(code) {
-		if (!appellations) return '';
-		const lignesApp = base.lignes[appellations.id] ?? [];
-		const exact = lignesApp.find((l) => valeur(l.id, 'code_inao').trim() === code.trim());
-		const racine = code.trim().split(/\s+/)[0];
-		return (exact ?? lignesApp.find((l) => valeur(l.id, 'code_inao').trim() === racine))?.id ?? '';
-	}
+	/** @param {any} p */
+	const refDe = (p) => (p?.code_inao ? (refs.get(p.code_inao) ?? null) : null);
 
 	const millesimes = $derived([...new Set(produits.map((p) => p.millesime))].sort((a, b) => b - a));
 	$effect(() => {
@@ -85,8 +78,9 @@
 		/** @type {Map<string, { nom: string, produits: any[] }>} */
 		const m = new Map();
 		for (const p of produits.filter((x) => x.millesime === millesimeVu).sort((a, b) => a.code_produit.localeCompare(b.code_produit))) {
-			const cle = p.appellation_id ?? '';
-			if (!m.has(cle)) m.set(cle, { nom: p.appellation_id ? nomLigne(p.appellation_id) : 'Appellation à préciser', produits: [] });
+			const r = refDe(p);
+			const cle = r ? `${r.siqo ?? ''} ${r.appellation ?? ''}` : '';
+			if (!m.has(cle)) m.set(cle, { nom: r ? r.appellation || r.libelle : 'À rattacher au référentiel', produits: [] });
 			m.get(cle)?.produits.push(p);
 		}
 		return [...m.entries()].sort(([a, x], [b, y]) => (a ? 0 : 1) - (b ? 0 : 1) || x.nom.localeCompare(y.nom, 'fr'));
@@ -101,13 +95,10 @@
 	const contenance = (cl) => (!cl ? '' : cl < 100 ? `${String(cl).replace('.', ',')} cl` : `${String(cl / 100).replace('.', ',')} L`);
 	/** @param {any} c */
 	function codes(c) {
-		const p = produits.find((x) => x.id === c.produit_id);
-		const app = p?.appellation_id ?? c.appellation_id;
+		const r = refDe(produits.find((x) => x.id === c.produit_id));
 		const cont = tranche(c.contenance_cl) ?? c.contenant;
 		const nc8 = CONTENANTS.find(([nom]) => nom === cont)?.[1];
-		// code interpro du contenant (migration 35), sinon le code saisi pour l'appellation
-		const interpro = nc8 ? valeur(app, nc8.replace('nc8_', 'interpro_')) : '';
-		return { nc8: nc8 ? valeur(app, nc8) : '', interpro: interpro || valeur(app, 'code_interpro'), drm: valeur(app, 'code_drm') };
+		return { nc8: (nc8 && r?.[nc8]) || '', interpro: (nc8 && r?.[nc8.replace('nc8_', 'interpro_')]) || '', negociant: r?.code_negociant || '' };
 	}
 
 	/** @param {number | null} v */
@@ -133,12 +124,24 @@
 	// ------------------------------------------------ produits
 	function nouveauProduit() {
 		editionCuvee = null;
-		editionProduit = { millesime: String(millesimeVu ?? new Date().getFullYear()), code_produit: '', nom: '', appellation_id: '', mention: '', cave_particuliere_hl: '', revendicable_hl: '' };
+		editionProduit = { millesime: String(millesimeVu ?? new Date().getFullYear()), code_produit: '', code_inao: '', nom: '', mention: '', cave_particuliere_hl: '', revendicable_hl: '', chercher: true };
 	}
 	/** @param {any} p */
 	function editerProduit(p) {
 		editionCuvee = null;
-		editionProduit = { ...p, millesime: String(p.millesime), appellation_id: p.appellation_id ?? '', cave_particuliere_hl: p.cave_particuliere_hl ?? '', revendicable_hl: p.revendicable_hl ?? '' };
+		editionProduit = { ...p, millesime: String(p.millesime), code_inao: p.code_inao ?? '', cave_particuliere_hl: p.cave_particuliere_hl ?? '', revendicable_hl: p.revendicable_hl ?? '', chercher: !p.code_inao };
+	}
+	/** Produit confirmé dans le référentiel : un nouveau produit est créé tout de suite @param {any} r */
+	async function choisirRef(r) {
+		const e = editionProduit;
+		if (!e) return;
+		refs.set(r.code_inao, r);
+		refs = new Map(refs);
+		e.code_inao = r.code_inao;
+		e.code_produit = r.code_inao;
+		e.nom = r.libelle;
+		e.chercher = false;
+		if (!e.id) await enregistrerProduit();
 	}
 	async function enregistrerProduit() {
 		const e = editionProduit;
@@ -147,11 +150,15 @@
 			millesime: Number(e.millesime),
 			code_produit: e.code_produit.trim().toUpperCase(),
 			nom: e.nom?.trim() || null,
-			appellation_id: e.appellation_id || appellationDuCode(e.code_produit) || null,
+			...(e.code_inao ? { code_inao: e.code_inao } : {}),
 			mention: e.mention?.trim() || null,
 			cave_particuliere_hl: lireNombre(e.cave_particuliere_hl),
 			revendicable_hl: lireNombre(e.revendicable_hl)
 		};
+		if (produits.some((x) => x.id !== e.id && x.millesime === valeurs.millesime && x.code_produit === valeurs.code_produit)) {
+			erreur = `Le produit ${valeurs.code_produit} existe déjà pour ${valeurs.millesime}.`;
+			return;
+		}
 		const ok = await agir(async () => {
 			if (e.id) {
 				const { error } = await supabase.from('produits').update(valeurs).eq('id', e.id);
@@ -197,8 +204,9 @@
 			const valeurs = {
 				millesime,
 				code_produit: l.code.trim().toUpperCase(),
-				nom: l.nom?.trim() || null,
-				appellation_id: l.appellation_id || null,
+				nom: l.ref?.libelle || l.nom?.trim() || null,
+				code_inao: l.code_inao || null,
+				libelle_declaration: l.nom?.trim() || null,
 				mention: l.mention?.trim() || null,
 				cave_particuliere_hl: l.particuliere,
 				vinification_hl: l.vinification,
@@ -222,6 +230,7 @@
 			}
 		}
 		millesimeVu = millesime;
+		await chargerRefs();
 	}
 
 	// ------------------------------------------------ cuvées
@@ -245,7 +254,7 @@
 			produit_id: p?.id ?? null,
 			contenance_cl: cl,
 			// repris du produit et de la contenance : codes et revendication restent justes
-			...(p ? { appellation_id: p.appellation_id, millesime: String(p.millesime), couleur: valeur(p.appellation_id, 'couleur') || null, type: valeur(p.appellation_id, 'type') || null } : {}),
+			...(p ? { appellation_id: p.appellation_id, millesime: String(p.millesime), couleur: refDe(p)?.couleur || null, type: refDe(p)?.type || null } : {}),
 			...(cl ? { contenant: tranche(cl) } : {}),
 			...(p && 'millesimes' in (cuvees[0] ?? { millesimes: [] }) ? { millesimes: [p.millesime] } : {}),
 			bio: !!e.bio,
@@ -344,7 +353,7 @@
 		<span class="codes">
 			<span>NC8 {#if k.nc8}<span class="code">{k.nc8}</span>{:else}<span class="manquant">Manquant</span>{/if}</span>
 			<span>Interpro {#if k.interpro}<span class="code">{k.interpro}</span>{:else}<span class="manquant">Manquant</span>{/if}</span>
-			<span>DRM {#if k.drm}<span class="code">{k.drm}</span>{:else}<span class="manquant">Manquant</span>{/if}</span>
+			<span>Négociant {#if k.negociant}<span class="code">{k.negociant}</span>{:else}<span class="manquant">Manquant</span>{/if}</span>
 		</span>
 		{@render stylo(c.nom, () => editerCuvee(c))}
 	</li>
@@ -366,7 +375,7 @@
 	</div>
 
 	{#if chargement}
-		<ChargementDeclaration produitsExistants={produits} {appellationDuCode} {listeAppellations} onimport={importer} onfermer={() => (chargement = false)} />
+		<ChargementDeclaration produitsExistants={produits} espaceId={entreprise.espace_id} entrepriseNom={entreprise.nom} onimport={importer} onfermer={() => (chargement = false)} />
 	{/if}
 
 	{#if editionProduit && !editionProduit.id}
@@ -380,8 +389,9 @@
 				<article class="produit">
 					<div class="ligne-produit">
 						<div class="ident">
-							<span class="code-produit">{p.code_produit}</span>
-							<span>{p.nom ?? ''}</span>
+							<span class="code-produit">{p.code_inao ?? p.code_produit}</span>
+							<span>{refDe(p)?.libelle ?? p.nom ?? ''}</span>
+							{#if !p.code_inao}<button type="button" class="lien manquant" onclick={() => editerProduit(p)}>À rattacher</button>{/if}
 							{#if p.mention}<span class="label">{p.mention}</span>{/if}
 						</div>
 						<div class="chiffres doux">
@@ -418,22 +428,32 @@
 	<form class="carte formulaire" onsubmit={(ev) => (ev.preventDefault(), enregistrerProduit())}>
 		<div class="grille">
 			<div><label for="pr-mil">Millésime</label><input id="pr-mil" inputmode="numeric" bind:value={editionProduit.millesime} /></div>
-			<div><label for="pr-code">Code produit</label><input id="pr-code" bind:value={editionProduit.code_produit} onchange={() => editionProduit.appellation_id || (editionProduit.appellation_id = appellationDuCode(editionProduit.code_produit))} /></div>
-			<div><label for="pr-nom">Nom</label><input id="pr-nom" bind:value={editionProduit.nom} /></div>
-			<div>
-				<label for="pr-app">Appellation</label>
-				<ChoixCreation id="pr-app" bind:value={editionProduit.appellation_id} vide="Aucune" options={listeAppellations} />
+			<div class="large">
+				<span class="titre-champ">Produit</span>
+				{#if editionProduit.chercher}
+					<RechercheReferentiel id="pr-ref" espaceId={entreprise.espace_id} onchoisir={choisirRef} onannuler={editionProduit.id ? () => (editionProduit.chercher = false) : () => (editionProduit = null)} />
+				{:else}
+					<span class="produit-ref">
+						<span class="code-produit">{editionProduit.code_inao || editionProduit.code_produit}</span>
+						{refs.get(editionProduit.code_inao)?.libelle ?? editionProduit.nom ?? ''}
+						<button type="button" class="lien" onclick={() => (editionProduit.chercher = true)}>Changer</button>
+					</span>
+				{/if}
 			</div>
+			{#if editionProduit.id}
 			<div><label for="pr-men">Mention</label><input id="pr-men" bind:value={editionProduit.mention} /></div>
 			<div><label for="pr-cp">Cave particulière (hl)</label><input id="pr-cp" inputmode="decimal" bind:value={editionProduit.cave_particuliere_hl} /></div>
 			<div><label for="pr-rev">Revendicable (hl)</label><input id="pr-rev" inputmode="decimal" bind:value={editionProduit.revendicable_hl} /></div>
+			{/if}
 		</div>
-		<div class="actions">
-			{#if editionProduit.id}<button type="button" class="lien danger" onclick={supprimerProduit}>Supprimer</button>{/if}
-			<span class="espace"></span>
-			<button type="button" class="lien" onclick={() => (editionProduit = null)}>Annuler</button>
-			<button type="submit" class="bouton" disabled={!editionProduit.code_produit?.trim()}>Enregistrer</button>
-		</div>
+		{#if !editionProduit.chercher}
+			<div class="actions">
+				{#if editionProduit.id}<button type="button" class="lien danger" onclick={supprimerProduit}>Supprimer</button>{/if}
+				<span class="espace"></span>
+				<button type="button" class="lien" onclick={() => (editionProduit = null)}>Annuler</button>
+				<button type="submit" class="bouton" disabled={!editionProduit.code_produit?.trim()}>Enregistrer</button>
+			</div>
+		{/if}
 	</form>
 {/snippet}
 
@@ -562,6 +582,19 @@
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
 		gap: 0 1rem;
+	}
+	.large {
+		grid-column: 1 / -1;
+		margin-bottom: 0.75rem;
+	}
+	.produit-ref {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 0.6rem;
+	}
+	button.manquant {
+		font-size: 0.85rem;
 	}
 	.titre-champ {
 		display: block;
