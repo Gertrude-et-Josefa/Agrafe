@@ -1,5 +1,5 @@
 <script>
-	import { chercher, cepages } from '#lib/referentielProduits.js';
+	import { chercher, cepages, filtrer, valeursFiltres } from '#lib/referentielProduits.js';
 	import { messageErreur } from '#lib/erreurs.js';
 
 	/**
@@ -24,6 +24,39 @@
 	let erreur = $state('');
 	/** @type {ReturnType<typeof setTimeout> | undefined} */
 	let minuteur;
+	// Filtres : SIQO, vignoble, couleur, type ; dès qu'un filtre est choisi, toutes les lignes (cépages compris)
+	let filtres = $state({ siqo: '', vignoble: '', couleur: '', type: '' });
+	/** @type {{ siqo: string[], vignoble: string[], couleur: string[], type: string[] }} */
+	let listes = $state({ siqo: [], vignoble: [], couleur: [], type: [] });
+	valeursFiltres().then((v) => (listes = v)).catch(() => {});
+	const avecFiltre = $derived(Object.values(filtres).some(Boolean));
+	$effect(() => {
+		const f = { ...filtres };
+		if (!Object.values(f).some(Boolean)) return;
+		const t = texte;
+		lancer(t, f);
+	});
+	/** @param {string} t @param {any} f */
+	function lancer(t, f) {
+		clearTimeout(minuteur);
+		minuteur = setTimeout(async () => {
+			cherche = true;
+			try {
+				resultats = await filtrer(espaceId, t, f);
+				erreur = '';
+			} catch (e) {
+				erreur = messageErreur(e);
+			} finally {
+				cherche = false;
+			}
+		}, 250);
+	}
+	const FILTRES = /** @type {const} */ ([
+		['siqo', 'SIQO'],
+		['vignoble', 'Vignoble'],
+		['couleur', 'Couleur'],
+		['type', 'Type']
+	]);
 
 	const avecCepage = (/** @type {any} */ r) => r.cepage && r.cepage !== 'N/A';
 
@@ -33,6 +66,7 @@
 		base = null;
 		proposee = null;
 		clearTimeout(minuteur);
+		if (avecFiltre) return lancer(v, { ...filtres });
 		if (v.trim().length < 2) {
 			resultats = [];
 			return;
@@ -98,6 +132,16 @@
 			{/each}
 		</ul>
 	{:else}
+		<div class="filtres">
+			{#each FILTRES as [cle, nom] (cle)}
+				<label for="{id}-{cle}" class="visuellement-cache">{nom}</label>
+				<select id="{id}-{cle}" bind:value={filtres[cle]} class:actif={filtres[cle]}>
+					<option value="">{nom}</option>
+					{#each listes[cle] as v (v)}<option value={v}>{v}</option>{/each}
+				</select>
+			{/each}
+			{#if avecFiltre}<button type="button" class="lien" onclick={() => ((filtres = { siqo: '', vignoble: '', couleur: '', type: '' }), saisir(texte))}>Effacer</button>{/if}
+		</div>
 		<label for={id} class="visuellement-cache">Code INAO ou libellé</label>
 		<input {id} placeholder="Code INAO ou libellé" autocomplete="off" value={texte} oninput={(e) => saisir(e.currentTarget.value)} />
 		{#if resultats.length}
@@ -111,7 +155,7 @@
 					</li>
 				{/each}
 			</ul>
-		{:else if texte.trim().length >= 2 && !cherche}
+		{:else if (avecFiltre || texte.trim().length >= 2) && !cherche}
 			<p class="doux">Aucun produit.</p>
 		{/if}
 	{/if}
@@ -126,6 +170,24 @@
 		display: flex;
 		flex-direction: column;
 		gap: 0.6rem;
+	}
+	.filtres {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.4rem;
+	}
+	.filtres select {
+		flex: 1 1 8rem;
+		width: auto;
+		padding: 0.4rem 0.55rem;
+		font-size: 0.88rem;
+		color: var(--texte-doux);
+	}
+	.filtres select.actif {
+		color: var(--petrole);
+		border-color: var(--citron);
+		background: var(--accent-clair);
 	}
 	.liste {
 		list-style: none;

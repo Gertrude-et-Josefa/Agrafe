@@ -76,3 +76,34 @@ export function lienContact(p) {
 	const corps = `Code produit : ${p.code}\nLibellé lu : ${p.libelle || '–'}${p.entreprise ? `\nEntreprise : ${p.entreprise}` : ''}\n`;
 	return `mailto:contact@gertrudeetjosefa.fr?subject=${encodeURIComponent(sujet)}&body=${encodeURIComponent(corps)}`;
 }
+
+/** Listes pour les filtres : SIQO, vignobles, couleurs, types (une fois par session) */
+/** @type {Promise<{ siqo: string[], vignoble: string[], couleur: string[], type: string[] }> | null} */
+let valeursEnCours = null;
+export function valeursFiltres() {
+	valeursEnCours ??= Promise.resolve(supabase.rpc('valeurs_referentiel')).then(({ data, error }) => {
+		if (error) {
+			valeursEnCours = null;
+			throw error;
+		}
+		return data ?? { siqo: [], vignoble: [], couleur: [], type: [] };
+	});
+	return valeursEnCours;
+}
+
+/** Lignes du référentiel (cépages compris) selon le texte et les filtres
+ * @param {string} espaceId @param {string} texte @param {{ siqo?: string, vignoble?: string, couleur?: string, type?: string }} f
+ * @returns {Promise<any[]>} */
+export async function filtrer(espaceId, texte, f) {
+	const { data, error } = await supabase.rpc('filtrer_referentiel', {
+		p_espace: espaceId,
+		p_texte: texte,
+		p_siqo: f.siqo || null,
+		p_vignoble: f.vignoble || null,
+		p_couleur: f.couleur || null,
+		p_type: f.type || null,
+		p_limite: 80
+	});
+	if (error) throw error;
+	return data ?? [];
+}

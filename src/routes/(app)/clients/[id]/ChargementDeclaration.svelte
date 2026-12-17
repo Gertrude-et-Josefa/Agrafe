@@ -1,6 +1,7 @@
 <script>
 	import { analyserDeclaration, analyserCsv, motsPdf, motsImages } from '#lib/declarationRecolte.js';
 	import { messageErreur } from '#lib/erreurs.js';
+	import RechercheReferentiel from '#lib/RechercheReferentiel.svelte';
 	import { lignesParCode, proches, ressemblance, codeNormal, lienContact } from '#lib/referentielProduits.js';
 
 	/**
@@ -228,6 +229,7 @@
 									</span>
 								{:else if l.statut === 'introuvable'}
 									<span class="manquant">Introuvable</span>
+									<button type="button" class="lien" onclick={() => (l.choisir = !l.choisir)}>Choisir dans le référentiel</button>
 									<a class="lien" href={lienContact({ code: l.code, libelle: l.nom, entreprise: entrepriseNom })}>Contacter Gertrude & Josefa</a>
 								{:else if l.statut === 'indisponible'}
 									<span class="doux">Référentiel indisponible</span>
@@ -238,6 +240,19 @@
 								<td><input class="nombre" inputmode="decimal" aria-label="{cle} {l.code}" value={champ(l[cle])} onchange={(ev) => (l[cle] = nombre(ev.currentTarget.value))} /></td>
 							{/each}
 						</tr>
+						{#if l.choisir}
+							<tr class="ligne-choix">
+								<td></td>
+								<td colspan="7">
+									<RechercheReferentiel
+										id="ref-{i}"
+										{espaceId}
+										onchoisir={(r) => ((l.ref = r), (l.code_inao = r.code_inao), (l.statut = 'ok'), (l.choisir = false))}
+										onannuler={() => (l.choisir = false)}
+									/>
+								</td>
+							</tr>
+						{/if}
 					{/each}
 				</tbody>
 				<tfoot>
@@ -419,5 +434,9 @@
 		text-align: right;
 		padding-right: 0.75rem;
 		font-variant-numeric: tabular-nums;
+	}
+	.ligne-choix td {
+		padding: 0.5rem 0.4rem 1rem;
+		background: var(--accent-clair);
 	}
 </style>
