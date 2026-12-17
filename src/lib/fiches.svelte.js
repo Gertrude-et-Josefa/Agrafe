@@ -249,7 +249,7 @@ export async function retirerOption(optionId, actions) {
 /** @param {Record<string, any>} valeurs @param {string[]} [entreprises] */
 export async function creerContact(valeurs, entreprises = []) {
 	const data = await inserer('contacts', valeurs);
-	fiches.contacts = [...fiches.contacts, data].sort((a, b) => a.nom.localeCompare(b.nom));
+	fiches.contacts = [...fiches.contacts, data].sort((a, b) => (a.nom || a.prenom || '').localeCompare(b.nom || b.prenom || '', 'fr'));
 	for (const e of entreprises) await lierEntreprise(data.id, e);
 	return data;
 }

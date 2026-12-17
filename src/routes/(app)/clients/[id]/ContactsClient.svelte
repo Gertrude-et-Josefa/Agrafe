@@ -69,14 +69,14 @@
 	}
 
 	async function enregistrer() {
-		if (!edition.nom?.trim()) {
-			erreur = 'Le nom est obligatoire.';
+		if (!edition.nom?.trim() && !edition.prenom?.trim()) {
+			erreur = 'Indiquez un prénom ou un nom.';
 			return;
 		}
 		erreur = '';
 		const valeurs = {
 			prenom: edition.prenom?.trim() || null,
-			nom: edition.nom.trim(),
+			nom: edition.nom?.trim() || null,
 			fonction: edition.fonction?.trim() || null,
 			telephone: edition.telephone?.trim() || null,
 			email: edition.email?.trim() || null,
@@ -123,7 +123,7 @@
 			<form onsubmit={(e) => (e.preventDefault(), enregistrer())}>
 				<div class="deux">
 					<div><label for="ct-prenom">Prénom</label><input id="ct-prenom" bind:value={edition.prenom} /></div>
-					<div><label for="ct-nom">Nom</label><input id="ct-nom" bind:value={edition.nom} required /></div>
+					<div><label for="ct-nom">Nom</label><input id="ct-nom" bind:value={edition.nom} /></div>
 					<div><label for="ct-fonction">Fonction</label><input id="ct-fonction" bind:value={edition.fonction} /></div>
 					<div><label for="ct-tel">Téléphone</label><input id="ct-tel" type="tel" bind:value={edition.telephone} /></div>
 					<div class="large"><label for="ct-mail">E-mail</label><input id="ct-mail" type="email" bind:value={edition.email} /></div>

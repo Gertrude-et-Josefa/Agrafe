@@ -102,12 +102,12 @@
 	}
 
 	async function creer() {
-		if (!saisie.nom.trim()) return;
+		if (!saisie.nom.trim() && !saisie.prenom.trim()) return;
 		await agir(async () => {
 			const organisme_id = await organismeDe(saisie.organisme);
 			const c = await creerContact({
 				prenom: saisie.prenom.trim() || null,
-				nom: saisie.nom.trim(),
+				nom: saisie.nom.trim() || null,
 				fonction: saisie.fonction.trim() || null,
 				telephone: saisie.telephone.trim() || null,
 				email: saisie.email.trim() || null,
@@ -129,9 +129,9 @@
 	}
 
 	function renommer() {
-		if (!contact || !renommage.nom.trim()) return;
+		if (!contact || (!renommage.nom.trim() && !renommage.prenom.trim())) return;
 		agir(async () => {
-			await modifier('contacts', contact.id, { prenom: renommage.prenom.trim() || null, nom: renommage.nom.trim() });
+			await modifier('contacts', contact.id, { prenom: renommage.prenom.trim() || null, nom: renommage.nom.trim() || null });
 			renommage.actif = false;
 		});
 	}
@@ -254,7 +254,7 @@
 						<div class="actions">
 							<span class="espace"></span>
 							<button type="button" class="bouton secondaire" onclick={() => (nouveau = false)}>Fermer</button>
-							<button type="submit" class="bouton" disabled={!saisie.nom.trim()}>Créer</button>
+							<button type="submit" class="bouton" disabled={!saisie.nom.trim() && !saisie.prenom.trim()}>Créer</button>
 						</div>
 					</form>
 				</section>
@@ -273,7 +273,7 @@
 					{:else}
 						<div class="titre">
 							<h2>{nomContact(contact)}</h2>
-							<button class="icone" aria-label="Renommer" title="Renommer" onclick={() => (renommage = { actif: true, prenom: contact.prenom ?? '', nom: contact.nom })}>
+							<button class="icone" aria-label="Renommer" title="Renommer" onclick={() => (renommage = { actif: true, prenom: contact.prenom ?? '', nom: contact.nom ?? '' })}>
 								<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
 							</button>
 						</div>
