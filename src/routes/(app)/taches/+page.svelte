@@ -3,11 +3,12 @@
 	import PanneauTache from '#lib/PanneauTache.svelte';
 	import PanneauChose from '#lib/PanneauChose.svelte';
 	import Catalogue from './Catalogue.svelte';
+	import Statistiques from './Statistiques.svelte';
 	import AgendaSemaine from './AgendaSemaine.svelte';
 	import Historique from './Historique.svelte';
 	import { taches } from '#lib/taches.svelte.js';
 
-	/** @type {'agenda' | 'historique' | 'catalogue'} */
+	/** @type {'agenda' | 'historique' | 'catalogue' | 'statistiques'} */
 	let onglet = $state(/** @type {any} */ (page.url.searchParams.get('onglet')) ?? 'agenda');
 	/** @type {string | null} */
 	let ouverte = $state(null);
@@ -34,6 +35,7 @@
 	<button role="tab" aria-selected={onglet === 'agenda'} onclick={() => (onglet = 'agenda')}>Agenda</button>
 	<button role="tab" aria-selected={onglet === 'historique'} onclick={() => ((onglet = 'historique'), (ouverte = null))}>Historique</button>
 	<button role="tab" aria-selected={onglet === 'catalogue'} onclick={() => (onglet = 'catalogue')}>Catalogue</button>
+	<button role="tab" aria-selected={onglet === 'statistiques'} onclick={() => (onglet = 'statistiques')}>Statistiques</button>
 </div>
 
 {#if !taches.pret}
@@ -43,6 +45,8 @@
 {:else}
 	{#if onglet === 'catalogue'}
 		<Catalogue nouveau={nouvelleTache} />
+	{:else if onglet === 'statistiques'}
+		<Statistiques />
 	{:else}
 		<div class="disposition">
 			<div class="colonne">

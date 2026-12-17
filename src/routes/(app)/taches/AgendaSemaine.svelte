@@ -71,6 +71,11 @@
 		const client = ent?.client_id ?? e.o.client_id;
 		return client ? `/clients/${client}${ent ? `?onglet=${ent.id}` : ''}` : null;
 	};
+	/** Nom cliquable : ouvre la fenêtre de notes (la première non faite s'il y en a plusieurs) @param {any} g */
+	function ouvrirGroupe(g) {
+		const e = g.elements.find((/** @type {any} */ x) => !x.faite) ?? g.elements[0];
+		if (e) e.genre === 'chose' ? onouvrirChose(e.o) : onouvrir(e.o);
+	}
 	/** @param {any} e */
 	const statutDe = (e) => (e.genre === 'chose' ? statutChose(e.o) : statutAffiche(e.o));
 	/** @param {any} e */
@@ -97,7 +102,7 @@
 	<div class="groupe" class:chose={g.chose}>
 		<p class="groupe-titre">
 			{#if g.chose}<span class="genre">Chose à faire</span>{/if}
-			<span>{g.titre}</span>
+			<button type="button" class="titre-lien" onclick={() => ouvrirGroupe(g)}>{g.titre}</button>
 			{#if g.elements.length > 1}<span class="avancement">{g.elements.filter((/** @type {any} */ e) => e.faite).length}/{g.elements.length}</span>{/if}
 		</p>
 		<ul>
@@ -429,5 +434,18 @@
 		.titre-semaine {
 			min-width: 0;
 		}
+	}
+	.titre-lien {
+		padding: 0;
+		border: 0;
+		background: none;
+		font: inherit;
+		color: inherit;
+		text-align: left;
+		cursor: pointer;
+	}
+	.titre-lien:hover,
+	.titre-lien:focus-visible {
+		text-decoration: underline;
 	}
 </style>
