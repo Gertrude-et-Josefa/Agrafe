@@ -52,13 +52,15 @@
 	let ajoutProjet = $state(false);
 	/** @type {{ nom: string, fiche: string, infos: any }} */
 	let nouvelle = $state({ nom: '', fiche: '', infos: null });
-	let annuaire = $state(false);
 	/** @type {string} */
 	let sousOnglet = $state('informations');
 	let arret = $state(false);
 	// Sur téléphone, seules les premières informations sont dépliées
 	const petitEcran = typeof window !== 'undefined' && window.matchMedia('(max-width: 700px)').matches;
+	/** renommage du client depuis le titre */
 	let renommage = $state('');
+	/** nouvelle entreprise : annuaire d'abord, puis le formulaire (rempli ou manuel) */
+	let saisieManuelle = $state(false);
 
 	// Ouverture directe d'un onglet (?onglet=…)
 	$effect(() => {
@@ -221,6 +223,7 @@
 			const x = ref.entreprises.find((y) => y.id === e.id);
 			if (nouvelle.infos && x) await appliquerAnnuaire(x, nouvelle.infos, false);
 			nouvelle = { nom: '', fiche: '', infos: null };
+			saisieManuelle = false;
 			onglet = e.id;
 		});
 	}
@@ -237,15 +240,19 @@
 	}
 
 	/** @param {any} e @param {string} [nom] */
-	function renommer(e, nom = renommage) {
+	function renommer(e, nom) {
 		const n = String(nom ?? '').trim();
 		if (!n) return;
 		agir(async () => {
 			const { error } = await supabase.from('entreprises').update({ nom: n }).eq('id', e.id);
 			if (error) throw error;
 			e.nom = n;
-			renommage = '';
 		});
+	}
+	function renommerClient() {
+		const n = renommage.trim();
+		if (n) majClient('nom', n);
+		renommage = '';
 	}
 
 	/** @param {any} e */
@@ -287,7 +294,22 @@
 	<header class="entete">
 		<div>
 			<a href="/clients" class="retour">← Clients</a>
-			<h1>{client.nom}</h1>
+			{#if renommage}
+				<form class="renommage titre-client" onsubmit={(ev) => (ev.preventDefault(), renommerClient())}>
+					<label for="ren-client" class="visuellement-cache">Nom du client</label>
+					<!-- svelte-ignore a11y_autofocus -->
+					<input id="ren-client" bind:value={renommage} autofocus />
+					<button class="bouton" type="submit">OK</button>
+					<button class="lien" type="button" onclick={() => (renommage = '')}>Annuler</button>
+				</form>
+			{:else}
+				<div class="titre-client">
+					<h1>{client.nom}</h1>
+					<button class="icone" aria-label="Renommer le client" title="Renommer" onclick={() => (renommage = client?.nom ?? '')}>
+						<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+					</button>
+				</div>
+			{/if}
 			{#if entreprises.length}<p class="sous">{entreprises.map((e) => e.nom).join(' · ')}</p>{/if}
 		</div>
 		<div class="projets" aria-label="Projets">
@@ -307,7 +329,7 @@
 	<div class="onglets" role="tablist" aria-label="Fiche client">
 		<button role="tab" aria-selected={onglet === 'coordonnees'} onclick={() => (onglet = 'coordonnees')}>Coordonnées</button>
 		{#each entreprises as e (e.id)}
-			<button role="tab" aria-selected={onglet === e.id} onclick={() => ((onglet = e.id), (renommage = ''), (annuaire = false))}>{e.nom}</button>
+			<button role="tab" aria-selected={onglet === e.id} onclick={() => (onglet = e.id)}>{e.nom}</button>
 		{/each}
 		<button role="tab" aria-selected={onglet === 'contacts'} onclick={() => (onglet = 'contacts')}>Contacts</button>
 		<button role="tab" aria-selected={onglet === 'liens'} onclick={() => (onglet = 'liens')}>Liens</button>
@@ -358,7 +380,7 @@
 						<li class="doux">Aucune entreprise.</li>
 					{/each}
 				</ul>
-				<button type="button" class="bouton secondaire" onclick={() => (onglet = 'nouvelle')}>+ Nouvelle entreprise</button>
+				<button type="button" class="bouton secondaire" onclick={() => ((onglet = 'nouvelle'), (saisieManuelle = false), (nouvelle = { nom: '', fiche: '', infos: null }))}>+ Nouvelle entreprise</button>
 			</section>
 
 			<section class="carte">
@@ -387,7 +409,10 @@
 	{:else if onglet === 'nouvelle'}
 		<section class="carte etroite">
 			<h2>Nouvelle entreprise</h2>
-			<RechercheEntreprise onchoix={(infos) => ((nouvelle.nom = infos.nom), (nouvelle.infos = infos))} />
+			{#if !saisieManuelle && !nouvelle.infos}
+				<RechercheEntreprise focus onchoix={(infos) => ((nouvelle.nom = infos.nom), (nouvelle.infos = infos))} />
+				<button type="button" class="lien manuel" onclick={() => (saisieManuelle = true)}>Renseigner manuellement</button>
+			{:else}
 			<form onsubmit={(e) => (e.preventDefault(), ajouterEntreprise())}>
 				<label for="ne-nom">Nom</label>
 				<!-- svelte-ignore a11y_autofocus -->
@@ -400,9 +425,11 @@
 					</select>
 				{/if}
 				<div class="actions-bas">
+					<button type="button" class="lien" onclick={() => ((saisieManuelle = false), (nouvelle = { nom: '', fiche: '', infos: null }))}>Retour à l'annuaire</button>
 					<button class="bouton" type="submit" disabled={!nouvelle.nom.trim()}>Créer</button>
 				</div>
 			</form>
+			{/if}
 		</section>
 	{:else if entrepriseActive}
 		{@const e = entrepriseActive}
@@ -427,20 +454,6 @@
 			{#key e.id}<SuiviEntreprise entrepriseId={e.id} />{/key}
 		{:else}
 		<div class="barre">
-			{#if renommage}
-				<form class="renommage" onsubmit={(ev) => (ev.preventDefault(), renommer(e))}>
-					<label for="ren" class="visuellement-cache">Nom de l'entreprise</label>
-					<input id="ren" bind:value={renommage} />
-					<button class="bouton" type="submit">Enregistrer</button>
-					<button class="lien" type="button" onclick={() => (renommage = '')}>Annuler</button>
-				</form>
-			{:else}
-				<button class="lien" onclick={() => (renommage = e.nom)}>Renommer</button>
-				<button class="lien" onclick={() => (annuaire = !annuaire)}>Compléter depuis l'annuaire</button>
-				{#if rubriques.some((r) => champsDe(r.id).some((c) => /^cvi$/i.test(c.nom)))}
-					<button class="lien" onclick={() => copierDouanes(e, rubriques)}>{copieDouanes ? '✓ Copié' : 'Copier pour les douanes'}</button>
-				{/if}
-			{/if}
 			<span class="espace"></span>
 			{#if fiches.disponible && typesDe('entreprise').length > 1}
 				<label for="ft" class="inline">Fiche type</label>
@@ -451,18 +464,24 @@
 			{/if}
 		</div>
 
-		{#if annuaire}
-			<section class="carte etroite annuaire">
-				<RechercheEntreprise depart={e.nom} onchoix={(infos) => agir(async () => { await appliquerAnnuaire(e, infos, true); annuaire = false; })} />
-			</section>
-		{/if}
 		{#if !fiches.disponible}
 			<p class="message erreur">Fiches : la base n'est pas encore à jour (migration 10 à passer dans Supabase).</p>
 		{:else}
 			<div class="grille">
 				{#each rubriques as r, i (r.id)}
 					<details class="carte rubrique" open={!petitEcran || i === 0}>
-						<summary><h2>{r.nom}</h2></summary>
+						<summary>
+							<h2>{r.nom}</h2>
+							{#if champsDe(r.id).some((c) => /^cvi$/i.test(c.nom))}
+								<button type="button" class="icone copier-bloc" aria-label={copieDouanes ? 'Copié' : 'Copier pour les douanes'} title={copieDouanes ? 'Copié' : 'Copier pour les douanes'} onclick={(ev) => (ev.preventDefault(), copierDouanes(e, rubriques))}>
+									{#if copieDouanes}
+										<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+									{:else}
+										<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.8" /><path d="M5 15V6a2 2 0 0 1 2-2h9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" /></svg>
+									{/if}
+								</button>
+							{/if}
+						</summary>
 						<div class="deux">
 							{#if i === 0}
 								<div class="large">
@@ -651,9 +670,6 @@
 		border-color: var(--corail);
 		color: var(--petrole);
 	}
-	.annuaire {
-		margin-bottom: 1rem;
-	}
 	.colonne {
 		display: flex;
 		flex-direction: column;
@@ -764,6 +780,39 @@
 		width: auto;
 		min-width: 0;
 		max-width: 100%;
+	}
+	.icone {
+		width: 2.1rem;
+		height: 2.1rem;
+		display: grid;
+		place-items: center;
+		flex: none;
+		border: 0;
+		border-radius: var(--rayon-champ);
+		background: transparent;
+		color: var(--texte-doux);
+		cursor: pointer;
+	}
+	.icone:hover {
+		background: var(--gris-bleute);
+		color: var(--petrole);
+	}
+	.titre-client {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+	}
+	.rubrique > summary {
+		position: relative;
+	}
+	.copier-bloc {
+		position: absolute;
+		top: 50%;
+		right: 0;
+		transform: translateY(-50%);
+	}
+	.manuel {
+		margin-top: 0.75rem;
 	}
 	.renommage {
 		display: flex;

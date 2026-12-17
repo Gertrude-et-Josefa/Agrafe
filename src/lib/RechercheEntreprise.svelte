@@ -2,9 +2,9 @@
 	/**
 	 * Recherche dans l'annuaire public des entreprises (base Sirene, API Recherche
 	 * d'entreprises de l'État, gratuite et sans compte) pour pré-remplir une fiche.
-	 * @type {{ depart?: string, onchoix: (infos: { nom: string, siren: string, siret: string, adresse: string, tva: string, pappers: string, statut: string }) => void }}
+	 * @type {{ depart?: string, onchoix: (infos: { nom: string, siren: string, siret: string, adresse: string, tva: string, pappers: string, statut: string }) => void, focus?: boolean }}
 	 */
-	let { depart = '', onchoix } = $props();
+	let { depart = '', onchoix, focus = false } = $props();
 
 	// svelte-ignore state_referenced_locally
 	let texte = $state(depart);
@@ -49,8 +49,9 @@
 	/** Forme juridique d'après la catégorie juridique INSEE @param {string} code */
 	function statut(code) {
 		const c = String(code ?? '');
-		const exacts = { '5720': 'SASU', '5710': 'SAS', '5498': 'EURL', '5499': 'SARL', '6598': 'EARL', '6597': 'SCEA', '6533': 'GAEC', '6540': 'SCI' };
-		return /** @type {Record<string, string>} */ (exacts)[c] ?? (c.startsWith('57') ? 'SAS' : c.startsWith('54') ? 'SARL' : c.startsWith('55') || c.startsWith('56') ? 'SA' : c.startsWith('1') ? 'EI' : '');
+		// Seulement les correspondances certaines : rien n'est déduit d'un code approchant
+		const exacts = { '1000': 'EI', '5720': 'SASU', '5710': 'SAS', '5498': 'EURL', '5499': 'SARL', '6598': 'EARL', '6597': 'SCEA', '6533': 'GAEC', '6540': 'SCI' };
+		return /** @type {Record<string, string>} */ (exacts)[c] ?? '';
 	}
 
 	/** @param {any} e */
@@ -58,11 +59,11 @@
 		const siege = e.siege ?? {};
 		onchoix({
 			nom: diffusible(e.nom_raison_sociale) || diffusible(e.nom_complet),
-			siren: e.siren ?? '',
-			siret: siege.siret ?? '',
+			siren: diffusible(e.siren),
+			siret: diffusible(siege.siret),
 			adresse: diffusible(siege.geo_adresse) || diffusible(siege.adresse),
 			tva: '',
-			pappers: e.siren ? `https://www.pappers.fr/entreprise/${e.siren}` : '',
+			pappers: diffusible(e.siren) ? `https://www.pappers.fr/entreprise/${e.siren}` : '',
 			statut: statut(e.nature_juridique)
 		});
 		resultats = [];
@@ -70,16 +71,17 @@
 </script>
 
 <div class="recherche">
-	<label for="annuaire">Rechercher dans l'annuaire des entreprises</label>
-	<input id="annuaire" type="search" bind:value={texte} placeholder="Nom, SIREN ou SIRET" autocomplete="off" />
+	<label for="annuaire" class="visuellement-cache">Rechercher dans l'annuaire des entreprises</label>
+	<!-- svelte-ignore a11y_autofocus -->
+	<input id="annuaire" type="search" bind:value={texte} placeholder="Raison sociale, SIRET, Nom…" autocomplete="off" autofocus={focus} />
 	{#if erreur}<p class="message erreur">{erreur}</p>{/if}
 	{#if resultats.length}
 		<ul class="resultats">
 			{#each resultats as e (e.siren)}
 				<li>
 					<button type="button" onclick={() => choisir(e)}>
-						<strong>{e.nom_complet}</strong>
-						<span>{[e.siege?.libelle_commune, e.siege?.siret].filter(Boolean).join(' · ')}</span>
+						<strong>{diffusible(e.nom_complet) || diffusible(e.nom_raison_sociale) || 'Non diffusible'}</strong>
+						<span>{[diffusible(e.siege?.libelle_commune), diffusible(e.siege?.siret)].filter(Boolean).join(' · ')}</span>
 					</button>
 				</li>
 			{/each}
