@@ -61,6 +61,8 @@
 	let renommage = $state('');
 	/** nouvelle entreprise : annuaire d'abord, puis le formulaire (rempli ou manuel) */
 	let saisieManuelle = $state(false);
+	/** nom en cours de saisie sur une fiche entreprise : suggestions de l'annuaire */
+	let nomSaisi = $state({ id: '', texte: '' });
 
 	// Ouverture directe d'un onglet (?onglet=…)
 	$effect(() => {
@@ -485,7 +487,18 @@
 						<div class="deux">
 							{#if i === 0}
 								<div class="large">
-									<ChampFiche champ={{ id: `nom-${e.id}`, nom: 'Nom', type: 'texte' }} valeur={e.nom} onsave={(v) => renommer(e, String(v ?? ''))} />
+									<ChampFiche champ={{ id: `nom-${e.id}`, nom: 'Nom', type: 'texte' }} valeur={e.nom} onsave={(v) => renommer(e, String(v ?? ''))} onsaisie={(t) => (nomSaisi = { id: e.id, texte: t })} />
+									{#if nomSaisi.id === e.id && nomSaisi.texte.trim().length >= 3}
+										<RechercheEntreprise
+											requete={nomSaisi.texte}
+											onchoix={(infos) =>
+												agir(async () => {
+													nomSaisi = { id: '', texte: '' };
+													if (infos.nom) renommer(e, infos.nom);
+													await appliquerAnnuaire(e, infos, true);
+												})}
+										/>
+									{/if}
 								</div>
 							{/if}
 							{#each champsDe(r.id) as c (c.id)}

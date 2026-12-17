@@ -4,9 +4,9 @@
 	/**
 	 * Un champ de fiche, selon son type, avec le bouton copier en bout de champ
 	 * (et l'enveloppe pour un e-mail). Vide, il affiche la valeur héritée (du client).
-	 * @type {{ champ: { id: string, nom: string, type: string }, valeur: any, herite?: string | null, onsave: (v: any) => void }}
+	 * @type {{ champ: { id: string, nom: string, type: string }, valeur: any, herite?: string | null, onsave: (v: any) => void, onsaisie?: (texte: string) => void }}
 	 */
-	let { champ, valeur, herite = null, onsave } = $props();
+	let { champ, valeur, herite = null, onsave, onsaisie } = $props();
 
 	const id = $derived(`champ-${champ.id}`);
 	/** @param {any} v */
@@ -93,6 +93,7 @@
 					step={champ.type === 'nombre' ? 'any' : undefined}
 					bind:value={local}
 					onchange={sauver}
+					oninput={() => onsaisie?.(String(local ?? ''))}
 					placeholder={herite ?? ''}
 					class:herite={vide && herite}
 					title={vide && herite ? 'Repris de la fiche client' : undefined}

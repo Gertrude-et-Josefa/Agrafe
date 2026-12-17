@@ -2,9 +2,9 @@
 	/**
 	 * Recherche dans l'annuaire public des entreprises (base Sirene, API Recherche
 	 * d'entreprises de l'État, gratuite et sans compte) pour pré-remplir une fiche.
-	 * @type {{ depart?: string, onchoix: (infos: { nom: string, siren: string, siret: string, adresse: string, tva: string, pappers: string, statut: string }) => void, focus?: boolean }}
+	 * @type {{ depart?: string, onchoix: (infos: { nom: string, siren: string, siret: string, adresse: string, tva: string, pappers: string, statut: string }) => void, focus?: boolean, requete?: string | null }}
 	 */
-	let { depart = '', onchoix, focus = false } = $props();
+	let { depart = '', onchoix, focus = false, requete = null } = $props();
 
 	// svelte-ignore state_referenced_locally
 	let texte = $state(depart);
@@ -17,8 +17,12 @@
 
 	// L'annuaire masque certaines données (entreprises individuelles) : on ne les reprend pas
 	/** @param {any} v */
-	const diffusible = (v) => (typeof v === 'string' && !/NON.?DIFFUSIBLE/i.test(v) ? v.trim() : '');
+	const diffusible = (v) => (typeof v === 'string' && !/NON.?DIFFUSIBLE|\[ND\]/i.test(v) ? v.trim() : '');
 
+	// Texte fourni par un autre champ (le nom de l'entreprise) : pas de case de recherche ici
+	$effect(() => {
+		if (requete !== null) texte = requete;
+	});
 	$effect(() => {
 		const q = texte.trim();
 		clearTimeout(minuteur);
@@ -71,9 +75,11 @@
 </script>
 
 <div class="recherche">
-	<label for="annuaire" class="visuellement-cache">Rechercher dans l'annuaire des entreprises</label>
-	<!-- svelte-ignore a11y_autofocus -->
-	<input id="annuaire" type="search" bind:value={texte} placeholder="Raison sociale, SIRET, Nom…" autocomplete="off" autofocus={focus} />
+	{#if requete === null}
+		<label for="annuaire" class="visuellement-cache">Rechercher dans l'annuaire des entreprises</label>
+		<!-- svelte-ignore a11y_autofocus -->
+		<input id="annuaire" type="search" bind:value={texte} placeholder="Raison sociale, SIRET, Nom…" autocomplete="off" autofocus={focus} />
+	{/if}
 	{#if erreur}<p class="message erreur">{erreur}</p>{/if}
 	{#if resultats.length}
 		<ul class="resultats">
