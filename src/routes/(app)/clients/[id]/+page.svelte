@@ -810,6 +810,22 @@
 		top: 50%;
 		right: 0;
 		transform: translateY(-50%);
+		width: 2.4rem;
+		height: 2.4rem;
+		border: 1px solid var(--citron);
+		border-radius: var(--rayon-champ);
+		background: var(--accent-clair);
+		color: var(--petrole);
+		transition: background 0.15s, transform 0.15s;
+	}
+	.copier-bloc:hover,
+	.copier-bloc:focus-visible {
+		background: var(--citron);
+		color: var(--petrole);
+		transform: translateY(-50%) scale(1.06);
+	}
+	.copier-bloc[aria-label='Copié'] {
+		background: var(--citron);
 	}
 	.manuel {
 		margin-top: 0.75rem;
