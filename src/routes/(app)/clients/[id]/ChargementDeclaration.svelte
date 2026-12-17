@@ -240,6 +240,16 @@
 						</tr>
 					{/each}
 				</tbody>
+				<tfoot>
+					<tr class="total">
+						<td></td>
+						<th scope="row" colspan="4">Total des produits cochés</th>
+						{#each /** @type {const} */ (['particuliere', 'vinification', 'revendicable']) as cle (cle)}
+							{@const t = lignes.filter((l) => l.garder).reduce((s, l) => s + (Number(l[cle]) || 0), 0)}
+							<td class="nb">{t ? t.toLocaleString('fr-FR', { maximumFractionDigits: 2 }) : ''}</td>
+						{/each}
+					</tr>
+				</tfoot>
 			</table>
 		</div>
 
@@ -393,5 +403,21 @@
 	}
 	.relire .ref {
 		box-shadow: inset 3px 0 0 var(--erreur);
+	}
+	.total th,
+	.total td {
+		padding-top: 0.7rem;
+		border-top: 2px solid var(--bord);
+		font-weight: 700;
+		color: var(--petrole);
+	}
+	.total th {
+		text-align: right;
+		padding-right: 0.75rem;
+	}
+	.total .nb {
+		text-align: right;
+		padding-right: 0.75rem;
+		font-variant-numeric: tabular-nums;
 	}
 </style>
