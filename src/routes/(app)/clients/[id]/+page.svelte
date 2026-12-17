@@ -122,6 +122,33 @@
 	/** Champ vide : on montre celui du client (téléphone, e-mail) @param {any} e @param {any} champ */
 	const heriteDe = (e, champ) => (champ.cle === 'telephone' || champ.cle === 'email' ? client?.[champ.cle] || null : null);
 
+	/** Bloc à coller dans une demande aux douanes : raison sociale, représentant, CVI, accise
+	 * @param {any} e @param {any[]} rubriques */
+	function blocDouanes(e, rubriques) {
+		const champs = rubriques.flatMap((r) => champsDe(r.id));
+		const val = (/** @type {RegExp} */ motif) => {
+			const c = champs.find((x) => motif.test(x.nom));
+			return c ? String(valeurEntreprise(e, c) ?? '').trim() : '';
+		};
+		return [
+			`Raison sociale : ${e.nom}`,
+			`Représentant : ${val(/^repr[ée]sentant/i) || client?.nom || ''}`,
+			`CVI : ${val(/^cvi$/i)}`,
+			`Accise : ${val(/accise/i)}`
+		].join('\n');
+	}
+	let copieDouanes = $state(false);
+	/** @param {any} e @param {any[]} rubriques */
+	async function copierDouanes(e, rubriques) {
+		try {
+			await navigator.clipboard.writeText(blocDouanes(e, rubriques));
+			copieDouanes = true;
+			setTimeout(() => (copieDouanes = false), 1500);
+		} catch {
+			// presse-papiers refusé : rien à faire
+		}
+	}
+
 	/** @param {any} e @param {any} champ @param {any} v */
 	function majEntreprise(e, champ, v) {
 		if (!champ.cle) return majValeur(champ, e.id, v);
@@ -410,6 +437,9 @@
 			{:else}
 				<button class="lien" onclick={() => (renommage = e.nom)}>Renommer</button>
 				<button class="lien" onclick={() => (annuaire = !annuaire)}>Compléter depuis l'annuaire</button>
+				{#if rubriques.some((r) => champsDe(r.id).some((c) => /^cvi$/i.test(c.nom)))}
+					<button class="lien" onclick={() => copierDouanes(e, rubriques)}>{copieDouanes ? '✓ Copié' : 'Copier pour les douanes'}</button>
+				{/if}
 			{/if}
 			<span class="espace"></span>
 			{#if fiches.disponible && typesDe('entreprise').length > 1}
