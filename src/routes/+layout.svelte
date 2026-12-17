@@ -128,6 +128,29 @@
 		}
 	}
 	/* Cases à cocher aux couleurs de la charte */
+	/* Dates : couleurs de la charte (Safari les teinte en bleu sinon) */
+	:global(input[type='date'], input[type='time'], input[type='datetime-local']) {
+		accent-color: var(--corail);
+	}
+	:global(input::-webkit-datetime-edit-day-field),
+	:global(input::-webkit-datetime-edit-month-field),
+	:global(input::-webkit-datetime-edit-year-field),
+	:global(input::-webkit-datetime-edit-hour-field),
+	:global(input::-webkit-datetime-edit-minute-field) {
+		color: var(--corail);
+		border-radius: 4px;
+	}
+	:global(input::-webkit-datetime-edit-day-field:focus),
+	:global(input::-webkit-datetime-edit-month-field:focus),
+	:global(input::-webkit-datetime-edit-year-field:focus),
+	:global(input::-webkit-datetime-edit-hour-field:focus),
+	:global(input::-webkit-datetime-edit-minute-field:focus) {
+		background: var(--corail);
+		color: var(--carte);
+	}
+	:global(input::-webkit-calendar-picker-indicator) {
+		cursor: pointer;
+	}
 	:global(input[type='checkbox']) {
 		appearance: none;
 		-webkit-appearance: none;
