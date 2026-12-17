@@ -1,4 +1,5 @@
 <script>
+	import { untrack } from 'svelte';
 	import ChoixOrganisme from '#lib/ChoixOrganisme.svelte';
 	import { confirmer } from '#lib/confirmation.svelte.js';
 	import { page } from '$app/state';
@@ -178,10 +179,14 @@
 		choisi = null;
 	}
 
+	// Changement de contact : on referme le renommage et l'ajout de lien (sans suivre ces deux états)
 	$effect(() => {
 		organismeLibre = contact ? nomOrganisme(contact.organisme_id) : '';
-		renommage.actif = false;
-		lien.ouvert = false;
+		void contact?.id;
+		untrack(() => {
+			renommage.actif = false;
+			lien.ouvert = false;
+		});
 	});
 </script>
 
