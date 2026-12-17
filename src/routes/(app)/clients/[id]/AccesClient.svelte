@@ -169,27 +169,37 @@
 									{/if}
 								</div>
 							{/each}
-							{#each secondaires(site.id) as enfant (enfant.id)}
-								<div class="secondaire">
-									<a class="site-nom petit" href={enfant.url} target="_blank" rel="noopener">{enfant.type}</a>
-									{#each lignesEnfant(site, enfant) as { p, a }, j (a?.id ?? p?.id ?? `v${j}`)}
-										{@const cle = `${enfant.id}-${j}`}
-										<div class="site-ligne">
-											<label for="sc-{cle}" class="visuellement-cache">Identifiant {enfant.type}</label>
-											<input
-												id="sc-{cle}"
-												autocomplete="off"
-												class:herite={!a}
-												placeholder={p?.identifiant ?? 'Identifiant'}
-												value={a?.identifiant ?? ''}
-												onchange={(e) => majEnfant(enfant, p, a, e.currentTarget.value)}
-											/>
-											{#if entreprises.length > 1}<span class="entreprise-ligne">{nomEntreprise(a?.entreprise_id ?? p?.entreprise_id ?? null) || 'Toutes'}</span>{/if}
-											<button type="button" class="bouton secondaire petit" onclick={() => ouvrirEnfant(enfant, p, a, cle)}>{copie === cle ? 'Identifiant copié' : 'Ouvrir'}</button>
-										</div>
+							{#if secondaires(site.id).length}
+								<div class="enfants">
+									{#each secondaires(site.id) as enfant (enfant.id)}
+										{#each lignesEnfant(site, enfant) as { p, a }, j (a?.id ?? p?.id ?? `v${j}`)}
+											{@const cle = `${enfant.id}-${j}`}
+											<div class="enfant">
+												{#if j === 0}<a class="site-nom petit" href={enfant.url} target="_blank" rel="noopener">{enfant.type}</a>{:else}<span></span>{/if}
+												<div class="enfant-saisie">
+													{#if entreprises.length > 1 && lignesEnfant(site, enfant).length > 1}<span class="entreprise-ligne">{nomEntreprise(a?.entreprise_id ?? p?.entreprise_id ?? null) || 'Toutes'}</span>{/if}
+													<label for="sc-{cle}" class="visuellement-cache">Identifiant {enfant.type}</label>
+													<input
+														id="sc-{cle}"
+														autocomplete="off"
+														class:herite={!a}
+														placeholder={p?.identifiant ?? 'Identifiant'}
+														value={a?.identifiant ?? ''}
+														onchange={(e) => majEnfant(enfant, p, a, e.currentTarget.value)}
+													/>
+												</div>
+												<button type="button" class="ouvrir" aria-label="Ouvrir {enfant.type}" title={copie === cle ? 'Identifiant copié' : 'Ouvrir avec l\'identifiant copié'} onclick={() => ouvrirEnfant(enfant, p, a, cle)}>
+													{#if copie === cle}
+														<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+													{:else}
+														<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+													{/if}
+												</button>
+											</div>
+										{/each}
 									{/each}
 								</div>
-							{/each}
+							{/if}
 						</li>
 					{/each}
 				</ul>
@@ -309,13 +319,46 @@
 	.plus-ligne {
 		font-size: 0.82rem;
 	}
-	.secondaire {
-		margin-top: 0.6rem;
-		padding-top: 0.6rem;
-		border-top: 1px dashed var(--bord);
+	.enfants {
+		margin: 0.35rem 0 0 0.4rem;
+		padding-left: 0.8rem;
+		border-left: 2px solid var(--accent-clair);
 		display: flex;
 		flex-direction: column;
 		gap: 0.35rem;
+	}
+	.enfant {
+		display: grid;
+		grid-template-columns: 5.5rem minmax(0, 1fr) auto;
+		align-items: center;
+		gap: 0.5rem;
+	}
+	.enfant-saisie {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+	}
+	.enfant-saisie input {
+		width: 100%;
+		padding: 0.35rem 0.55rem;
+	}
+	.enfant-saisie .entreprise-ligne {
+		font-size: 0.75rem;
+	}
+	.ouvrir {
+		width: 2.1rem;
+		height: 2.1rem;
+		display: grid;
+		place-items: center;
+		border: 1px solid var(--bord);
+		border-radius: var(--rayon-champ);
+		background: var(--carte);
+		color: var(--petrole);
+		cursor: pointer;
+	}
+	.ouvrir:hover {
+		background: var(--accent-clair);
+		border-color: var(--citron);
 	}
 	.site-nom.petit {
 		font-size: 0.95rem;

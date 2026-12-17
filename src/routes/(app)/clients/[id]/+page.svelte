@@ -8,6 +8,7 @@
 	import RechercheEntreprise from '#lib/RechercheEntreprise.svelte';
 	import ContactsClient from './ContactsClient.svelte';
 	import AccesClient from './AccesClient.svelte';
+	import SitesRapides from './SitesRapides.svelte';
 	import TempsClient from './TempsClient.svelte';
 	import TachesEntreprise from './TachesEntreprise.svelte';
 	import ArretPrestation from './ArretPrestation.svelte';
@@ -446,6 +447,7 @@
 				<button role="tab" aria-selected={sousOnglet === 'destinataires'} onclick={() => (sousOnglet = 'destinataires')}>Destinataires</button>
 			{/if}
 		</div>
+		{#if client}<SitesRapides {client} entreprise={e} />{/if}
 		{#if sousOnglet === 'taches'}
 			{#key e.id}<TachesEntreprise entreprise={e} />{/key}
 		{:else if sousOnglet === 'cuvees' && espaceActif()?.pack === 'viticole'}
