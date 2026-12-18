@@ -165,8 +165,10 @@
 		if (!texte.trim() && !fichiers.length && !liensJoints.length && !tache) return;
 		envoi = true;
 		erreur = '';
+		// Safari n'ouvre une fenêtre que pendant le clic : on la réserve tout de suite, WhatsApp s'y chargera après l'enregistrement
+		const fenetre = mode === 'message' && whatsapp ? window.open('about:blank', '_blank') : null;
 		try {
-			const { principale, note } = await deposer({ entrepriseId: ent, type: mode, texte, date, tache, fichiers, liens: liensJoints, whatsapp: mode === 'message' && whatsapp });
+			const { principale, note } = await deposer({ entrepriseId: ent, type: mode, texte, date, tache, fichiers, liens: liensJoints, whatsapp: mode === 'message' && whatsapp, fenetre });
 			const minutes = principale && note ? dureeMentionnee(note) : null;
 			propositionTemps = minutes ? { e: principale, minutes } : null;
 			texte = '';
@@ -177,6 +179,7 @@
 			whatsapp = false;
 			ondepose();
 		} catch (e) {
+			if (fenetre && !fenetre.closed) fenetre.close();
 			erreur = messageErreur(e);
 		} finally {
 			envoi = false;

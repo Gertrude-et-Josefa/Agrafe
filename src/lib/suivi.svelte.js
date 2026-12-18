@@ -159,18 +159,30 @@ export function telephoneWhatsApp(entrepriseId) {
 	return n;
 }
 
-/** Ouvre WhatsApp avec le message @param {string | null} entrepriseId @param {string} texte */
-export function ouvrirWhatsApp(entrepriseId, texte) {
+/** Ouvre WhatsApp avec le message, dans la fenêtre réservée au moment du clic s'il y en a une (Safari)
+ * @param {string | null} entrepriseId @param {string} texte @param {Window | null} [fenetre] */
+export function ouvrirWhatsApp(entrepriseId, texte, fenetre = null) {
 	const tel = telephoneWhatsApp(entrepriseId);
 	const msg = `Voici ce que je viens de noter dans Agrafe :\n${texte}`;
-	window.open(`https://wa.me/${tel}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
+	const adresse = `https://wa.me/${tel}?text=${encodeURIComponent(msg)}`;
+	navigator.clipboard?.writeText(msg).catch(() => {});
+	if (fenetre && !fenetre.closed) {
+		try {
+			fenetre.opener = null;
+		} catch {
+			// sans importance
+		}
+		fenetre.location.href = adresse;
+		return;
+	}
+	if (!window.open(adresse, '_blank', 'noopener')) location.href = adresse;
 }
 
 // ---------------------------------------------------------------- écriture
 
 /**
  * Dépose une note ou un message.
- * @param {{ entrepriseId: string | null, clientId?: string | null, chose?: { id: string } | null, type: 'note' | 'message', texte: string, date?: string, tache?: { id?: string, nouvelle?: string } | null, fichiers?: File[], liens?: { nom: string, url: string, source: string, dossier: boolean }[], whatsapp?: boolean }} p
+ * @param {{ entrepriseId: string | null, clientId?: string | null, chose?: { id: string } | null, type: 'note' | 'message', texte: string, date?: string, tache?: { id?: string, nouvelle?: string } | null, fichiers?: File[], liens?: { nom: string, url: string, source: string, dossier: boolean }[], whatsapp?: boolean, fenetre?: Window | null }} p
  */
 export async function deposer(p) {
 	const espace = suivi.espaceId ?? taches.espaceId;
@@ -231,7 +243,8 @@ export async function deposer(p) {
 	suivi.nonLus = [...crees.filter((x) => !x.lu_le && x.created_by !== auth.session?.user?.id), ...suivi.nonLus];
 	if (tacheId) suivi.parTache[tacheId] = [...(suivi.parTache[tacheId] ?? []), ...crees.filter((x) => x.tache_id === tacheId)];
 	if (p.whatsapp && p.type === 'message' && (note || p.liens?.length))
-		ouvrirWhatsApp(p.entrepriseId, [note, ...(p.liens ?? []).map((l) => `${l.nom} : ${l.url}`)].filter(Boolean).join('\n'));
+		ouvrirWhatsApp(p.entrepriseId, [note, ...(p.liens ?? []).map((l) => `${l.nom} : ${l.url}`)].filter(Boolean).join('\n'), p.fenetre);
+	else if (p.fenetre && !p.fenetre.closed) p.fenetre.close();
 	return { principale, note, choses };
 }
 
