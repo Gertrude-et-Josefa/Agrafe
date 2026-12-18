@@ -27,28 +27,6 @@
 	const principaux = $derived(acces.sites.filter((x) => !x.parent_id || !acces.sites.some((p) => p.id === x.parent_id)));
 	/** @param {string} id */
 	const secondaires = (id) => acces.sites.filter((x) => x.parent_id === id);
-	/** Lignes d'un site secondaire : une par identifiant du site principal (repris par défaut),
-	 * plus les identifiants propres qui ne correspondent à aucune
-	 * @param {any} site @param {any} enfant */
-	function lignesEnfant(site, enfant) {
-		const parents = lignesSite(site.id);
-		const propres = lignesSite(enfant.id);
-		const base = (parents.length ? parents : [null]).map((p) => ({ p, a: propres.find((x) => (x.entreprise_id ?? null) === (p?.entreprise_id ?? null)) ?? null }));
-		const autres = propres.filter((x) => !base.some((b) => b.a === x)).map((a) => ({ p: null, a }));
-		return [...base, ...autres];
-	}
-	/** Identifiant propre d'un site secondaire ; vide = on reprend celui du site principal
-	 * @param {any} enfant @param {any} p ligne du principal @param {any} a ligne propre @param {string} v */
-	function majEnfant(enfant, p, a, v) {
-		const valeur = v.trim() || null;
-		if (a) {
-			if (!valeur) return void agir(() => supprimerAcces(a));
-			if (a.identifiant !== valeur) agir(() => modifierAcces(a, { identifiant: valeur }));
-			return;
-		}
-		if (!valeur || valeur === (p?.identifiant ?? null)) return;
-		agir(() => creerAcces(client.id, { site_id: enfant.id, entreprise_id: p?.entreprise_id ?? null, identifiant: valeur }));
-	}
 	/** @param {any} enfant @param {any} p @param {any} a @param {string} cle */
 	function ouvrirEnfant(enfant, p, a, cle) {
 		if (ouvrirAcces({ site_id: enfant.id, url: enfant.url, identifiant: a?.identifiant ?? p?.identifiant ?? null })) {
@@ -57,30 +35,39 @@
 		}
 	}
 	const nomEntreprise = (/** @type {string | null} */ id) => entreprises.find((e) => e.id === id)?.nom ?? '';
-	/** sites pour lesquels on a demandé une ligne de plus @type {Record<string, number>} */
-	let enPlus = $state({});
-
-	/** Identifiant (ou entreprise) saisi sur une ligne de site : crée l'accès s'il n'existe pas encore
-	 * @param {any} site @param {any} a @param {string} champ @param {any} v */
-	function majSite(site, a, champ, v) {
-		const valeur = typeof v === 'string' ? v.trim() || null : v;
-		if (a) {
-			if ((a[champ] ?? null) === valeur) return;
-			if (champ === 'identifiant' && !valeur && !a.entreprise_id) return void agir(() => supprimerAcces(a));
-			return void agir(() => modifierAcces(a, { [champ]: valeur }));
-		}
-		if (!valeur) return;
-		agir(async () => {
-			await creerAcces(client.id, { site_id: site.id, [champ]: valeur });
-			if (enPlus[site.id]) enPlus[site.id]--;
-		});
+	/** Un bloc par entreprise (plus « Toutes » s'il existe un identifiant commun) ; une seule entreprise : un seul bloc
+	 * @param {any} site @returns {{ id: string | null, nom: string }[]} */
+	function blocs(site) {
+		const lignes = lignesSite(site.id);
+		if (entreprises.length <= 1) return [{ id: lignes[0]?.entreprise_id ?? null, nom: '' }];
+		const b = entreprises.map((e) => ({ id: e.id, nom: e.nom }));
+		return lignes.some((x) => !x.entreprise_id) ? [...b, { id: null, nom: 'Toutes les entreprises' }] : b;
 	}
-	/** @param {any} site @param {any} a */
-	function ouvrirSite(site, a) {
-		if (ouvrirAcces(a ?? { site_id: site.id, url: site.url })) {
-			copie = a?.id ?? null;
-			setTimeout(() => copie === a?.id && (copie = null), 2500);
+	/** @param {string} siteId @param {string | null} entrepriseId */
+	const ligneDe = (siteId, entrepriseId) => lignesSite(siteId).find((x) => (x.entreprise_id ?? null) === entrepriseId) ?? null;
+	/** Identifiant d'un site principal pour une entreprise : crée, modifie ou retire la ligne
+	 * @param {any} site @param {string | null} entrepriseId @param {string} v */
+	function majBloc(site, entrepriseId, v) {
+		const valeur = v.trim() || null;
+		const a = ligneDe(site.id, entrepriseId);
+		if (a) {
+			if (!valeur) return void agir(() => supprimerAcces(a));
+			if (a.identifiant !== valeur) agir(() => modifierAcces(a, { identifiant: valeur }));
+			return;
 		}
+		if (valeur) agir(() => creerAcces(client.id, { site_id: site.id, entreprise_id: entrepriseId, identifiant: valeur }));
+	}
+	/** Identifiant propre d'un site secondaire pour une entreprise ; vide = celui du site principal
+	 * @param {any} enfant @param {string | null} entrepriseId @param {string | null} herite @param {string} v */
+	function majEnfantBloc(enfant, entrepriseId, herite, v) {
+		const valeur = v.trim() || null;
+		const a = ligneDe(enfant.id, entrepriseId);
+		if (a) {
+			if (!valeur || valeur === herite) return void agir(() => supprimerAcces(a));
+			if (a.identifiant !== valeur) agir(() => modifierAcces(a, { identifiant: valeur }));
+			return;
+		}
+		if (valeur && valeur !== herite) agir(() => creerAcces(client.id, { site_id: enfant.id, entreprise_id: entrepriseId, identifiant: valeur }));
 	}
 	const catalogue = $derived(taches.catalogue.filter((c) => !c.archived_at && !c.deleted_at).sort((a, b) => a.nom.localeCompare(b.nom, 'fr')));
 
@@ -134,6 +121,14 @@
 	}
 </script>
 
+{#snippet icone(/** @type {boolean} */ fait)}
+	{#if fait}
+		<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+	{:else}
+		<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+	{/if}
+{/snippet}
+
 {#if !acces.disponible}
 	<p class="message erreur">Liens : la base n'est pas encore à jour (migration 28 à passer dans Supabase).</p>
 {:else}
@@ -144,62 +139,44 @@
 			{#if acces.sites.length}
 				<ul class="sites">
 					{#each principaux as site (site.id)}
-						{@const lignes = [...lignesSite(site.id), ...Array.from({ length: (lignesSite(site.id).length ? 0 : 1) + (enPlus[site.id] ?? 0) }, () => null)]}
 						<li class="site">
 							<div class="site-tete">
 								<a class="site-nom" href={site.url} target="_blank" rel="noopener">{site.type}</a>
-								<button type="button" class="lien plus-ligne" onclick={() => (enPlus[site.id] = (enPlus[site.id] ?? 0) + 1)} title="Un autre identifiant (autre entreprise)">+ identifiant</button>
 							</div>
-							{#each lignes as a, i (a?.id ?? `v${i}`)}
-								<div class="site-ligne">
-									<label for="si-{site.id}-{i}" class="visuellement-cache">Identifiant {site.type}</label>
-									<input id="si-{site.id}-{i}" autocomplete="off" placeholder="Identifiant" value={a?.identifiant ?? ''} onchange={(e) => majSite(site, a, 'identifiant', e.currentTarget.value)} />
-									{#if entreprises.length > 1}
-										<label for="se-{site.id}-{i}" class="visuellement-cache">Entreprise</label>
-										<select id="se-{site.id}-{i}" value={a?.entreprise_id ?? ''} onchange={(e) => majSite(site, a, 'entreprise_id', e.currentTarget.value || null)}>
-											<option value="">Toutes</option>
-											{#each entreprises as e (e.id)}<option value={e.id}>{e.nom}</option>{/each}
-										</select>
-									{/if}
-									<button type="button" class="bouton secondaire petit" onclick={() => ouvrirSite(site, a)}>{a && copie === a.id ? 'Identifiant copié' : 'Ouvrir'}</button>
-									{#if a}
-										<button type="button" class="icone" aria-label="Supprimer cet identifiant" title="Supprimer" onclick={() => agir(() => supprimerAcces(a))}>
-											<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" /></svg>
+							{#each blocs(site) as bloc (bloc.id ?? 'toutes')}
+								{@const a = ligneDe(site.id, bloc.id)}
+								{@const cleP = `${site.id}-${bloc.id ?? 'toutes'}`}
+								<div class="bloc" class:multi={entreprises.length > 1}>
+									{#if bloc.nom}<span class="bloc-nom">{bloc.nom}</span>{/if}
+									<div class="ligne-id">
+										<span class="libelle-id">{site.type}</span>
+										<label for="si-{cleP}" class="visuellement-cache">Identifiant {site.type} {bloc.nom}</label>
+										<input id="si-{cleP}" autocomplete="off" placeholder="Identifiant" value={a?.identifiant ?? ''} onchange={(e) => majBloc(site, bloc.id, e.currentTarget.value)} />
+										<button type="button" class="ouvrir" aria-label="Ouvrir {site.type}" title={copie === cleP ? 'Identifiant copié' : 'Ouvrir avec l\'identifiant copié'} onclick={() => ouvrirEnfant(site, a, null, cleP)}>
+											{@render icone(copie === cleP)}
 										</button>
-									{/if}
-								</div>
-							{/each}
-							{#if secondaires(site.id).length}
-								<div class="enfants">
+									</div>
 									{#each secondaires(site.id) as enfant (enfant.id)}
-										{#each lignesEnfant(site, enfant) as { p, a }, j (a?.id ?? p?.id ?? `v${j}`)}
-											{@const cle = `${enfant.id}-${j}`}
-											<div class="enfant">
-												{#if j === 0}<a class="site-nom petit" href={enfant.url} target="_blank" rel="noopener">{enfant.type}</a>{:else}<span></span>{/if}
-												<div class="enfant-saisie">
-													{#if entreprises.length > 1 && lignesEnfant(site, enfant).length > 1}<span class="entreprise-ligne">{nomEntreprise(a?.entreprise_id ?? p?.entreprise_id ?? null) || 'Toutes'}</span>{/if}
-													<label for="sc-{cle}" class="visuellement-cache">Identifiant {enfant.type}</label>
-													<input
-														id="sc-{cle}"
-														autocomplete="off"
-														class:herite={!a}
-														placeholder={p?.identifiant ?? 'Identifiant'}
-														value={a?.identifiant ?? ''}
-														onchange={(e) => majEnfant(enfant, p, a, e.currentTarget.value)}
-													/>
-												</div>
-												<button type="button" class="ouvrir" aria-label="Ouvrir {enfant.type}" title={copie === cle ? 'Identifiant copié' : 'Ouvrir avec l\'identifiant copié'} onclick={() => ouvrirEnfant(enfant, p, a, cle)}>
-													{#if copie === cle}
-														<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M5 12l5 5 9-10" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg>
-													{:else}
-														<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
-													{/if}
-												</button>
-											</div>
-										{/each}
+										{@const propre = ligneDe(enfant.id, bloc.id)}
+										{@const cle = `${enfant.id}-${bloc.id ?? 'toutes'}`}
+										<div class="ligne-id enfant">
+											<a class="libelle-id" href={enfant.url} target="_blank" rel="noopener">{enfant.type}</a>
+											<label for="sc-{cle}" class="visuellement-cache">Identifiant {enfant.type} {bloc.nom}</label>
+											<input
+												id="sc-{cle}"
+												autocomplete="off"
+												class:herite={!propre}
+												placeholder={a?.identifiant ?? 'Identifiant'}
+												value={propre?.identifiant ?? ''}
+												onchange={(e) => majEnfantBloc(enfant, bloc.id, a?.identifiant ?? null, e.currentTarget.value)}
+											/>
+											<button type="button" class="ouvrir" aria-label="Ouvrir {enfant.type}" title={copie === cle ? 'Identifiant copié' : 'Ouvrir avec l\'identifiant copié'} onclick={() => ouvrirEnfant(enfant, a, propre, cle)}>
+												{@render icone(copie === cle)}
+											</button>
+										</div>
 									{/each}
 								</div>
-							{/if}
+							{/each}
 						</li>
 					{/each}
 				</ul>
@@ -316,34 +293,54 @@
 		font-weight: 700;
 		color: var(--petrole);
 	}
-	.plus-ligne {
-		font-size: 0.82rem;
-	}
-	.enfants {
-		margin: 0.35rem 0 0 0.4rem;
-		padding-left: 0.8rem;
-		border-left: 2px solid var(--accent-clair);
+	.bloc {
 		display: flex;
 		flex-direction: column;
 		gap: 0.35rem;
+	}
+	.bloc.multi {
+		padding: 0.6rem 0.7rem;
+		border: 1px solid var(--bord);
+		border-radius: var(--rayon-champ);
+	}
+	.bloc + .bloc {
+		margin-top: 0.5rem;
+	}
+	.bloc-nom {
+		font-size: 0.8rem;
+		font-weight: 700;
+		color: var(--petrole);
+		text-transform: uppercase;
+		letter-spacing: 0.02em;
+	}
+	.ligne-id {
+		display: grid;
+		grid-template-columns: 5.5rem minmax(0, 1fr) auto;
+		align-items: center;
+		gap: 0.5rem;
+	}
+	.ligne-id input {
+		width: 100%;
+		padding: 0.35rem 0.55rem;
+	}
+	.ligne-id.enfant {
+		margin-left: 0.6rem;
+		padding-left: 0.7rem;
+		border-left: 2px solid var(--accent-clair);
+		grid-template-columns: 4.9rem minmax(0, 1fr) auto;
+	}
+	.libelle-id {
+		font-weight: 600;
+		font-size: 0.88rem;
+		color: var(--petrole);
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 	.enfant {
 		display: grid;
 		grid-template-columns: 5.5rem minmax(0, 1fr) auto;
 		align-items: center;
 		gap: 0.5rem;
-	}
-	.enfant-saisie {
-		display: flex;
-		flex-direction: column;
-		min-width: 0;
-	}
-	.enfant-saisie input {
-		width: 100%;
-		padding: 0.35rem 0.55rem;
-	}
-	.enfant-saisie .entreprise-ligne {
-		font-size: 0.75rem;
 	}
 	.ouvrir {
 		width: 2.1rem;
@@ -360,39 +357,9 @@
 		background: var(--accent-clair);
 		border-color: var(--citron);
 	}
-	.site-nom.petit {
-		font-size: 0.95rem;
-	}
 	.herite::placeholder {
 		color: var(--texte);
 		opacity: 0.75;
-	}
-	.entreprise-ligne {
-		flex: 0 1 auto;
-		color: var(--texte-doux);
-		font-size: 0.9rem;
-	}
-	.site-ligne {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 0.4rem;
-	}
-	.site-ligne input {
-		flex: 1 1 9rem;
-		width: auto;
-		padding: 0.45rem 0.6rem;
-	}
-	.site-ligne select {
-		flex: 1 1 8rem;
-		width: auto;
-		padding: 0.45rem 0.6rem;
-	}
-	.site-ligne .icone {
-		border: 0;
-		background: none;
-		color: var(--texte-doux);
-		cursor: pointer;
 	}
 	.vide {
 		margin: 0;
