@@ -36,13 +36,21 @@
 	const enMarche = $derived(chrono.enCours?.tache_id === t.id);
 	const enPause = $derived(!enMarche && chrono.pause?.tache_id === t.id);
 
-	/** Stop : le temps est enregistré sur la tâche et la tâche est faite */
+	/** Stop : le chrono s'arrête et le temps est enregistré sur la tâche ; la tâche reste à faire */
 	function stop() {
 		agir(async () => {
 			if (enMarche) await arreter();
 			else if (enPause) await terminerPause();
-			const s = statutCle('faite');
-			if (s && (await changerStatut(t, s.id))) onouvrir(t);
+		});
+	}
+	/** Fait pendant le chrono : le chrono s'arrête, puis la tâche passe en faite (seule action qui la termine) */
+	function faiteAvecChrono() {
+		const s = statutCle('faite');
+		if (!s) return;
+		agir(async () => {
+			if (enMarche) await arreter();
+			else if (enPause) await terminerPause();
+			if (await changerStatut(t, s.id)) onouvrir(t);
 		});
 	}
 
@@ -126,9 +134,10 @@
 				<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M8 5l11 7-11 7z" fill="currentColor" /></svg>
 			</button>
 		{/if}
-		<button type="button" class="action" aria-label="Arrêter : tâche faite" title="Stop : tâche faite" onclick={stop}>
+		<button type="button" class="action" aria-label="Arrêter le chrono" title="Arrêter le chrono, la tâche reste à faire" onclick={stop}>
 			<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true" style="vertical-align: -1px"><path d="M6 6h12v12H6z" fill="currentColor" /></svg> Stop
 		</button>
+		<button type="button" class="action" aria-label="Marquer comme faite" title="Arrêter le chrono et marquer comme faite" onclick={faiteAvecChrono}>✓ Fait</button>
 	{:else}
 		<button type="button" class="lecture" aria-label="Lancer le chrono" title="Lancer le chrono" onclick={() => agir(() => chronoSurTache(t))}>
 			<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M8 5l11 7-11 7z" fill="currentColor" /></svg>
