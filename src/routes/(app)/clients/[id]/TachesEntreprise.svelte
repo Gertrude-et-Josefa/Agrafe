@@ -319,11 +319,16 @@
 		flex-direction: column;
 		gap: 1rem;
 	}
+	/* Le panneau défile seul : la molette sur lui ne fait pas défiler la liste, et inversement */
 	.cote {
 		flex: 1 1 340px;
 		max-width: 440px;
 		position: sticky;
 		top: 1rem;
+		max-height: calc(100vh - 2rem);
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		border-radius: var(--rayon);
 	}
 	.assigner {
 		display: grid;
@@ -388,6 +393,8 @@
 		.cote {
 			position: static;
 			max-width: none;
+			max-height: none;
+			overflow: visible;
 			order: -1;
 		}
 	}
