@@ -9,7 +9,7 @@
 	import ContactsClient from './ContactsClient.svelte';
 	import AccesClient from './AccesClient.svelte';
 	import SitesRapides from './SitesRapides.svelte';
-	import EntrepotsEntreprise from './EntrepotsEntreprise.svelte';
+	import DouanesEntreprise from './DouanesEntreprise.svelte';
 	import TempsClient from './TempsClient.svelte';
 	import TachesEntreprise from './TachesEntreprise.svelte';
 	import ArretPrestation from './ArretPrestation.svelte';
@@ -446,6 +446,7 @@
 			{#if espaceActif()?.pack === 'viticole'}
 				<button role="tab" aria-selected={sousOnglet === 'cuvees'} onclick={() => (sousOnglet = 'cuvees')}>Produits</button>
 				<button role="tab" aria-selected={sousOnglet === 'destinataires'} onclick={() => (sousOnglet = 'destinataires')}>Destinataires</button>
+				<button role="tab" aria-selected={sousOnglet === 'douanes'} onclick={() => (sousOnglet = 'douanes')}>Douanes</button>
 			{/if}
 		</div>
 		{#if client}<SitesRapides {client} entreprise={e} />{/if}
@@ -453,6 +454,9 @@
 			{#key e.id}<TachesEntreprise entreprise={e} />{/key}
 		{:else if sousOnglet === 'cuvees' && espaceActif()?.pack === 'viticole'}
 			{#key e.id}<ProduitsEntreprise entreprise={e} />{/key}
+		{:else if sousOnglet === 'douanes' && espaceActif()?.pack === 'viticole'}
+			{@const champAccise = rubriques.flatMap((r) => champsDe(r.id)).find((c) => /accise/i.test(c.nom)) ?? null}
+			<DouanesEntreprise entreprise={e} {champAccise} valeurAccise={champAccise ? valeurEntreprise(e, champAccise) : null} onsaveAccise={(v) => champAccise && majEntreprise(e, champAccise, v)} />
 		{:else if sousOnglet === 'destinataires' && espaceActif()?.pack === 'viticole'}
 			{#key e.id}<DestinatairesEntreprise entreprise={e} />{/key}
 		{:else if sousOnglet === 'suivi'}
@@ -510,9 +514,6 @@
 								</div>
 							{/each}
 						</div>
-						{#if champsDe(r.id).some((c) => /accise/i.test(c.nom))}
-							<EntrepotsEntreprise entreprise={e} />
-						{/if}
 						{#if r.id === rubriqueContacts(rubriques)?.id && contactsDeLEntreprise(e.id).length}
 							<div class="bulles-bloc">
 								<span class="libelle">Contacts</span>
