@@ -9,6 +9,7 @@
 	import ContactsClient from './ContactsClient.svelte';
 	import AccesClient from './AccesClient.svelte';
 	import SitesRapides from './SitesRapides.svelte';
+	import EntrepotsEntreprise from './EntrepotsEntreprise.svelte';
 	import TempsClient from './TempsClient.svelte';
 	import TachesEntreprise from './TachesEntreprise.svelte';
 	import ArretPrestation from './ArretPrestation.svelte';
@@ -509,6 +510,9 @@
 								</div>
 							{/each}
 						</div>
+						{#if champsDe(r.id).some((c) => /accise/i.test(c.nom))}
+							<EntrepotsEntreprise entreprise={e} />
+						{/if}
 						{#if r.id === rubriqueContacts(rubriques)?.id && contactsDeLEntreprise(e.id).length}
 							<div class="bulles-bloc">
 								<span class="libelle">Contacts</span>
