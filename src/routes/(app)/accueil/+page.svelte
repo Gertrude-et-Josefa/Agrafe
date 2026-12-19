@@ -287,7 +287,7 @@
 						<label for="nt-ent" class="visuellement-cache">Entreprise</label>
 						<div class="champ"><ChoixCreation id="nt-ent" bind:value={nt.entreprise} vide="Entreprise" options={entreprises} /></div>
 						<label for="nt-ech" class="visuellement-cache">Échéance</label>
-						<input id="nt-ech" type="date" bind:value={nt.echeance} />
+						<input id="nt-ech" type="date" class="date-vide-ios" class:vide={!nt.echeance} data-indication="Échéance" bind:value={nt.echeance} />
 						<button class="bouton" type="submit" disabled={!nt.catalogue || !nt.entreprise}>Ajouter</button>
 					</form>
 				{/if}
@@ -312,7 +312,7 @@
 						<label for="nc-ent" class="visuellement-cache">Entreprise</label>
 						<div class="champ"><ChoixCreation id="nc-ent" bind:value={nc.entreprise} vide="Sans client" options={entreprises} /></div>
 						<label for="nc-ech" class="visuellement-cache">Échéance</label>
-						<input id="nc-ech" type="date" bind:value={nc.echeance} />
+						<input id="nc-ech" type="date" class="date-vide-ios" class:vide={!nc.echeance} data-indication="Échéance" bind:value={nc.echeance} />
 						{#if agendaDisponible() && calendrierChoisi()}
 							<label class="case-agenda"><input type="checkbox" bind:checked={nc.agenda} /> Mettre à l'agenda</label>
 						{/if}

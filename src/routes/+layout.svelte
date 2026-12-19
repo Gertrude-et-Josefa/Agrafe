@@ -148,6 +148,16 @@
 		background: var(--corail);
 		color: var(--carte);
 	}
+	/* iPhone et iPad : une date vide s'affiche comme une case blanche ; on y écrit « Échéance » */
+	@supports (-webkit-touch-callout: none) {
+		:global(input.date-vide-ios.vide::before) {
+			content: attr(data-indication);
+			color: var(--texte-doux);
+		}
+		:global(input.date-vide-ios.vide:focus::before) {
+			content: '';
+		}
+	}
 	:global(input::-webkit-calendar-picker-indicator) {
 		cursor: pointer;
 	}
