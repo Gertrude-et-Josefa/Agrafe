@@ -4,7 +4,7 @@
 	import { messageErreur } from '#lib/erreurs.js';
 	import { nomEntreprise, nomClient, ref } from '#lib/referentiel.svelte.js';
 	import { taches, modifierTache, ouvrirFichier } from '#lib/taches.svelte.js';
-	import { agenda, agendaDisponible, calendrierChoisi, mettreAlAgenda, suivreAgenda } from '#lib/agenda.svelte.js';
+	import { agenda, agendaDisponible, calendrierChoisi, mettreAlAgenda, suivreAgenda, preparerAgenda } from '#lib/agenda.svelte.js';
 	import { auth } from '#lib/session.svelte.js';
 	import BlocNotes from '#lib/BlocNotes.svelte';
 	import { suivi, chargerParChose, deposer as deposerSuivi, modifierSuivi } from '#lib/suivi.svelte.js';
@@ -164,7 +164,7 @@
 					type="checkbox"
 					checked={!!c.agenda_evenement}
 					disabled={agendaEnCours || (!!c.agenda_evenement && c.agenda_par !== auth.session?.user?.id)}
-					onchange={(e) => basculerAgenda(e.currentTarget.checked)}
+					onchange={(e) => (e.currentTarget.checked && preparerAgenda(), basculerAgenda(e.currentTarget.checked))}
 				/>
 				Mettre à l'agenda
 			</label>

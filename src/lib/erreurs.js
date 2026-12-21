@@ -5,6 +5,7 @@
 export function messageErreur(erreur) {
 	const brut =
 		erreur instanceof Error ? erreur.message : typeof erreur === 'object' && erreur && 'message' in erreur ? String(erreur.message) : String(erreur ?? '');
+	if (erreur && typeof erreur === 'object' && /** @type {any} */ (erreur).lisible) return brut;
 	const texte = brut.toLowerCase();
 	if (/parent_id/.test(texte)) return "Sites : la base n'est pas encore à jour (migration 45 à passer dans Supabase).";
 	if (/charger_referentiel|apercu_referentiel|annuler_import_referentiel/.test(texte)) return "Référentiel : la base n'est pas encore à jour (migration 44 à passer dans Supabase).";

@@ -37,33 +37,70 @@ function chargerGoogle() {
 	return script;
 }
 
-/** @returns {Promise<string>} */
-async function jeton() {
+/** Jeton encore valable (50 minutes) @returns {string | null} */
+function jetonEnMemoire() {
 	try {
 		const j = JSON.parse(sessionStorage.getItem(CLE_JETON) ?? 'null');
 		if (j && j.expire > Date.now()) return j.valeur;
 	} catch {
 		/* stockage indisponible */
 	}
-	await chargerGoogle();
+	return null;
+}
+
+/** Demande en cours à Google @type {Promise<string> | null} */
+let demande = null;
+
+/** Ouvre la fenêtre Google. Safari ne l'autorise que pendant un clic : la page charge Google à l'avance
+ * et preparerAgenda() la déclenche au moment du clic. @returns {Promise<string>} */
+function demanderJeton() {
 	const g = /** @type {any} */ (window).google;
-	/** @type {string} */
-	const valeur = await new Promise((ok, ko) => {
+	demande = new Promise((ok, ko) => {
 		const client = g.accounts.oauth2.initTokenClient({
 			client_id: CLIENT_ID,
 			scope: PORTEE,
-			callback: (/** @type {any} */ r) => (r.error ? ko(new Error('Connexion à Google refusée.')) : ok(r.access_token)),
-			error_callback: () => ko(new Error('Connexion à Google annulée.'))
+			callback: (/** @type {any} */ r) => (r.error ? ko(lisible('Connexion à Google refusée.')) : ok(r.access_token)),
+			error_callback: (/** @type {any} */ r) =>
+				ko(lisible(r?.type === 'popup_failed_to_open' ? "Le navigateur a bloqué la fenêtre Google : autorisez les fenêtres pour Agrafe, puis recochez « Mettre à l'agenda »." : 'Connexion à Google annulée.'))
 		});
 		client.requestAccessToken({ prompt: '' });
+	}).then((valeur) => {
+		try {
+			sessionStorage.setItem(CLE_JETON, JSON.stringify({ valeur, expire: Date.now() + 50 * 60 * 1000 }));
+		} catch {
+			/* stockage indisponible */
+		}
+		return valeur;
 	});
-	try {
-		sessionStorage.setItem(CLE_JETON, JSON.stringify({ valeur, expire: Date.now() + 50 * 60 * 1000 }));
-	} catch {
-		/* stockage indisponible */
-	}
-	return valeur;
+	demande.finally(() => (demande = null)).catch(() => {});
+	return demande;
 }
+
+/** Message affiché tel quel à l'écran @param {string} m */
+function lisible(m) {
+	const e = new Error(m);
+	/** @type {any} */ (e).lisible = true;
+	return e;
+}
+
+/** À appeler pendant le clic (case « Mettre à l'agenda ») : obtient le jeton si besoin, sans attendre */
+export function preparerAgenda() {
+	if (!CLIENT_ID || jetonEnMemoire() || demande) return;
+	if (/** @type {any} */ (window).google?.accounts?.oauth2) demanderJeton().catch(() => {});
+	else chargerGoogle().catch(() => {});
+}
+
+/** @returns {Promise<string>} */
+async function jeton() {
+	const j = jetonEnMemoire();
+	if (j) return j;
+	if (demande) return demande;
+	await chargerGoogle();
+	return demanderJeton();
+}
+
+// Google chargé dès que la page s'ouvre, pour que la fenêtre puisse s'ouvrir au moment du clic
+if (typeof window !== 'undefined' && CLIENT_ID) setTimeout(() => chargerGoogle().catch(() => {}), 1500);
 
 /** @param {string} chemin @param {RequestInit} [options] */
 async function appel(chemin, options = {}) {

@@ -6,7 +6,7 @@
 	import { ref, nomClient, nomEntreprise, clientsActifs } from '#lib/referentiel.svelte.js';
 	import LigneTache from '#lib/LigneTache.svelte';
 	import PanneauTache from '#lib/PanneauTache.svelte';
-	import { agendaDisponible, calendrierChoisi, mettreAlAgenda } from '#lib/agenda.svelte.js';
+	import { agendaDisponible, calendrierChoisi, mettreAlAgenda, preparerAgenda } from '#lib/agenda.svelte.js';
 	import { taches, tachesAccueil, creerTache, creerChose, modifierTache, libelleTache, statutCle, estFaite } from '#lib/taches.svelte.js';
 	import { goto } from '$app/navigation';
 	import { auth } from '#lib/session.svelte.js';
@@ -314,7 +314,7 @@
 						<label for="nc-ech" class="visuellement-cache">Échéance</label>
 						<input id="nc-ech" type="date" class="date-vide-ios" class:vide={!nc.echeance} data-indication="Échéance" bind:value={nc.echeance} />
 						{#if agendaDisponible() && calendrierChoisi()}
-							<label class="case-agenda"><input type="checkbox" bind:checked={nc.agenda} /> Mettre à l'agenda</label>
+							<label class="case-agenda"><input type="checkbox" bind:checked={nc.agenda} onchange={(e) => e.currentTarget.checked && preparerAgenda()} /> Mettre à l'agenda</label>
 						{/if}
 						<button class="bouton" type="submit" disabled={!nc.titre.trim()}>Ajouter</button>
 					</form>

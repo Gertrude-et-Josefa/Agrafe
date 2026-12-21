@@ -286,6 +286,9 @@
 		position: sticky;
 		top: 0;
 		height: 100vh;
+		height: 100dvh;
+		overflow-y: auto;
+		overscroll-behavior: contain;
 		display: flex;
 		flex-direction: column;
 		gap: 0.25rem;
@@ -555,6 +558,7 @@
 		.navigation {
 			position: static;
 			height: auto;
+			overflow: visible;
 			flex-direction: row;
 			flex-wrap: wrap;
 			align-items: center;
