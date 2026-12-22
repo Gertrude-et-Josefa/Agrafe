@@ -41,9 +41,9 @@
 
 	const MENU = $derived([
 		{ href: '/accueil', libelle: 'Accueil' },
-		{ href: '/taches', libelle: 'Tâches' },
-		{ href: '/temps', libelle: 'Gestion des temps' },
 		{ href: '/clients', libelle: 'Clients' },
+		{ href: '/temps', libelle: 'Gestion des temps' },
+		{ href: '/taches', libelle: 'Tâches' },
 		{ href: '/partenaires', libelle: 'Partenaires' },
 		{ href: '/documents', libelle: 'Base documentaire' },
 		{ href: '/personnalisation', libelle: 'Personnalisation' },

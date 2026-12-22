@@ -1,4 +1,5 @@
 <script>
+	import { untrack } from 'svelte';
 	import { confirmer } from '#lib/confirmation.svelte.js';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
@@ -39,8 +40,13 @@
 		enregistrerValeur,
 		contactsDeLEntreprise,
 		nomContact,
-		initiales
+		initiales,
+		titulaireDuClient,
+		emailsDe,
+		enregistrerEmails,
+		modifier as modifierFiche
 	} from '#lib/fiches.svelte.js';
+	import EmailsContact from '#lib/EmailsContact.svelte';
 
 	const id = $derived(page.params.id ?? '');
 	const client = $derived(ref.clients.find((c) => c.id === id) ?? null);
@@ -113,6 +119,43 @@
 		{ id: 'date_debut', nom: 'Début de la mission', type: 'date' },
 		{ id: 'taux_horaire', nom: 'Taux horaire (€), si différent', type: 'nombre' }
 	];
+
+	// --- Coordonnées : la personne « titulaire » (un contact, migration 56) ---
+	const titulaire = $derived(client ? titulaireDuClient(client.id) : null);
+	/** @type {{ id?: string, email: string, libelle?: string | null }[]} */
+	let emailsTitulaire = $state([]);
+	// Recharge à l'arrivée sur une autre personne seulement (pas pendant la saisie)
+	const titulaireId = $derived(titulaire?.id ?? null);
+	$effect(() => {
+		void titulaireId;
+		untrack(() => {
+			const t = titulaire;
+			emailsTitulaire = t ? emailsDe(t).map((e) => ({ ...e })) : [];
+			if (t && !emailsTitulaire.length) emailsTitulaire = [{ email: '', libelle: '' }];
+		});
+	});
+	/** Champ du titulaire ; la fiche client suit (comme le fait la base) @param {string} colonne @param {any} v */
+	function majTitulaire(colonne, v) {
+		const t = titulaire;
+		if (!t || !client) return;
+		agir(async () => {
+			const valeur = typeof v === 'string' ? v.trim() || null : v;
+			const ancienNom = nomContact(t);
+			if ((colonne === 'prenom' || colonne === 'nom') && !valeur && !(colonne === 'prenom' ? t.nom : t.prenom)) throw new Error('Indiquez un prénom ou un nom.');
+			await modifierFiche('contacts', t.id, { [colonne]: valeur });
+			if (colonne === 'fonction') client.role = valeur;
+			if (colonne === 'telephone') client.telephone = valeur;
+			if ((colonne === 'prenom' || colonne === 'nom') && client.nom.trim().toLowerCase() === ancienNom.trim().toLowerCase() && nomContact(t)) client.nom = nomContact(t);
+		});
+	}
+	function majEmailsTitulaire() {
+		const t = titulaire;
+		if (!t || !client) return;
+		agir(async () => {
+			await enregistrerEmails(t, emailsTitulaire);
+			client.email = t.email ?? null;
+		});
+	}
 
 	/** @param {string} colonne @param {any} v */
 	function majClient(colonne, v) {
@@ -357,10 +400,21 @@
 		<div class="grille">
 			<section class="carte">
 				<h2>Coordonnées</h2>
-				<ChampFiche champ={{ id: 'nom', nom: 'Nom', type: 'texte' }} valeur={client.nom} onsave={(v) => v && majClient('nom', v)} />
-				{#each CHAMPS_CLIENT as c (c.id)}
-					<ChampFiche champ={c} valeur={client[c.id]} onsave={(v) => majClient(c.id, v)} />
-				{/each}
+				{#if titulaire}
+					<div class="deux">
+						<ChampFiche champ={{ id: 'prenom', nom: 'Prénom', type: 'texte' }} valeur={titulaire.prenom} onsave={(v) => majTitulaire('prenom', v)} />
+						<ChampFiche champ={{ id: 'nom', nom: 'Nom', type: 'texte' }} valeur={titulaire.nom} onsave={(v) => majTitulaire('nom', v)} />
+					</div>
+					<ChampFiche champ={{ id: 'fonction', nom: 'Rôle', type: 'texte' }} valeur={titulaire.fonction} onsave={(v) => majTitulaire('fonction', v)} />
+					<ChampFiche champ={{ id: 'telephone', nom: 'Téléphone', type: 'telephone' }} valeur={titulaire.telephone} onsave={(v) => majTitulaire('telephone', v)} />
+					<span class="etiquette-emails">E-mails</span>
+					<EmailsContact id="coord" bind:liste={emailsTitulaire} onchange={majEmailsTitulaire} />
+				{:else}
+					<ChampFiche champ={{ id: 'nom', nom: 'Nom', type: 'texte' }} valeur={client.nom} onsave={(v) => v && majClient('nom', v)} />
+					{#each CHAMPS_CLIENT as c (c.id)}
+						<ChampFiche champ={c} valeur={client[c.id]} onsave={(v) => majClient(c.id, v)} />
+					{/each}
+				{/if}
 				{#if fiches.disponible}
 					{#each rubriquesDe(typeParDefaut('client')?.id ?? '') as r (r.id)}
 						{#if champsDe(r.id).length}
@@ -662,6 +716,11 @@
 		flex-direction: column;
 		gap: 0.9rem;
 		min-width: 0;
+	}
+	.etiquette-emails {
+		display: block;
+		font-weight: 600;
+		margin: 0.5rem 0 0.35rem;
 	}
 	.barre-entreprise {
 		display: flex;

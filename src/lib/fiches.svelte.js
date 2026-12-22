@@ -13,6 +13,8 @@ export const fiches = $state({
 	/** @type {any[]} */ organismes: [],
 	/** @type {any[]} */ liensEntreprises: [],
 	/** @type {any[]} */ liensClients: [],
+	/** e-mails des contacts (migration 56) @type {any[]} */ emails: [],
+	emailsDisponibles: true,
 	/** la base a-t-elle la migration 10 ? */
 	disponible: true,
 	pret: false,
@@ -59,6 +61,7 @@ export async function chargerFiches(espaceId) {
 		sel('contacts_entreprises'),
 		sel('contacts_clients')
 	]);
+	const em = await sel('contacts_emails').is('deleted_at', null).order('ordre');
 	for (const res of [t, r, c, o, ct, org, le, lc]) if (res.error) throw res.error;
 	fiches.types = (t.data ?? []).sort(parOrdre);
 	fiches.rubriques = (r.data ?? []).sort(parOrdre);
@@ -68,8 +71,68 @@ export async function chargerFiches(espaceId) {
 	fiches.organismes = org.data ?? [];
 	fiches.liensEntreprises = le.data ?? [];
 	fiches.liensClients = lc.data ?? [];
+	fiches.emailsDisponibles = !em.error;
+	fiches.emails = em.data ?? [];
 	fiches.disponible = true;
 	fiches.pret = true;
+}
+
+/** E-mails d'un contact, dans l'ordre (sans la migration 56 : son e-mail unique) @param {any} c */
+export function emailsDe(c) {
+	if (!c) return [];
+	if (!fiches.emailsDisponibles) return c.email ? [{ email: c.email, libelle: null }] : [];
+	return fiches.emails.filter((e) => e.contact_id === c.id).sort((a, b) => a.ordre - b.ordre || a.created_at.localeCompare(b.created_at));
+}
+
+/** Contact « titulaire » d'un client : la personne de l'onglet Coordonnées @param {string} clientId */
+export function titulaireDuClient(clientId) {
+	const l = fiches.liensClients.find((x) => x.client_id === clientId && x.titulaire);
+	return l ? (fiches.contacts.find((c) => c.id === l.contact_id) ?? null) : null;
+}
+
+/**
+ * Enregistre la liste d'e-mails d'un contact : ajouts, modifications, retraits (corbeille), ordre.
+ * @param {any} contact @param {{ id?: string, email: string, libelle?: string | null }[]} liste
+ */
+export async function enregistrerEmails(contact, liste) {
+	if (!fiches.emailsDisponibles) {
+		const premier = liste.find((x) => x.email?.trim())?.email.trim() ?? null;
+		if (premier !== (contact.email ?? null)) await modifier('contacts', contact.id, { email: premier });
+		return;
+	}
+	const propres = liste.filter((x) => (x.email ?? '').trim());
+	const avant = emailsDe(contact);
+	for (const a of avant) {
+		if (!propres.some((x) => x.id === a.id)) {
+			const { error } = await supabase.from('contacts_emails').update({ deleted_at: new Date().toISOString() }).eq('id', a.id);
+			if (error) throw error;
+			fiches.emails = fiches.emails.filter((x) => x.id !== a.id);
+		}
+	}
+	for (const [ordre, x] of propres.entries()) {
+		const email = x.email.trim();
+		const libelle = x.libelle?.trim() || null;
+		const a = x.id ? avant.find((y) => y.id === x.id) : null;
+		if (a) {
+			if (a.email !== email || (a.libelle ?? null) !== libelle || a.ordre !== ordre) {
+				const valeurs = { email, libelle, ordre };
+				const { error } = await supabase.from('contacts_emails').update(valeurs).eq('id', a.id);
+				if (error) throw error;
+				Object.assign(a, valeurs);
+			}
+		} else {
+			const { data, error } = await supabase
+				.from('contacts_emails')
+				.insert({ espace_id: contact.espace_id ?? fiches.espaceId, contact_id: contact.id, email, libelle, ordre })
+				.select()
+				.single();
+			if (error) throw error;
+			x.id = data.id;
+			fiches.emails = [...fiches.emails, data];
+		}
+	}
+	// contacts.email suit le premier (recopié aussi par la base)
+	contact.email = propres[0]?.email.trim() ?? null;
 }
 
 // ---------------------------------------------------------------- lecture
@@ -101,7 +164,7 @@ export const entreprisesDuContact = (contactId) => fiches.liensEntreprises.filte
 export const clientsDuContact = (contactId) => fiches.liensClients.filter((l) => l.contact_id === contactId);
 /** Contacts du réseau liés à un client @param {string} clientId */
 export const reseauDuClient = (clientId) =>
-	fiches.contacts.filter((c) => !c.archived_at && fiches.liensClients.some((l) => l.contact_id === c.id && l.client_id === clientId));
+	fiches.contacts.filter((c) => !c.archived_at && fiches.liensClients.some((l) => l.contact_id === c.id && l.client_id === clientId && !l.titulaire));
 /** @param {any} c */
 export const nomContact = (c) => [c?.prenom, c?.nom].filter(Boolean).join(' ');
 /** @param {any} c */

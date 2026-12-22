@@ -12,8 +12,12 @@
 		modifier,
 		mettreALaCorbeille,
 		lierEntreprise,
-		delierEntreprise
+		delierEntreprise,
+		emailsDe,
+		enregistrerEmails,
+		titulaireDuClient
 	} from '#lib/fiches.svelte.js';
+	import EmailsContact from '#lib/EmailsContact.svelte';
 
 	/** @type {{ client: any, entreprises: any[] }} */
 	let { client, entreprises } = $props();
@@ -31,8 +35,12 @@
 	const sansAccent = (/** @type {string} */ t) => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 	const lignes = $derived.by(() => {
 		const q = sansAccent(recherche.trim());
-		return [...directs.map((c) => ({ c, reseau: false })), ...reseau.map((c) => ({ c, reseau: true }))].filter(
-			(l) => !q || sansAccent([nomContact(l.c), l.c.fonction, nomOrganisme(l.c.organisme_id), l.c.email, l.c.telephone].filter(Boolean).join(' ')).includes(q)
+		const tit = titulaireDuClient(client.id);
+		const propres = tit ? [tit, ...directs.filter((c) => c.id !== tit.id)] : directs;
+		return [...propres.map((c) => ({ c, reseau: false })), ...reseau.map((c) => ({ c, reseau: true }))].filter(
+			(l) =>
+				!q ||
+				sansAccent([nomContact(l.c), l.c.fonction, nomOrganisme(l.c.organisme_id), l.c.telephone, ...emailsDe(l.c).map((e) => `${e.email} ${e.libelle ?? ''}`)].filter(Boolean).join(' ')).includes(q)
 		);
 	});
 	/** @param {string} contactId */
@@ -50,17 +58,18 @@
 	}
 	/** @param {string} contactId */
 	const nomsEntreprises = (contactId) =>
-		entreprisesDuContact(contactId)
+		/** @type {string[]} */ (entreprisesDuContact(contactId)
 			.map((x) => entreprises.find((e) => e.id === x)?.nom)
-			.filter(Boolean)
-			.join(', ');
+			.filter(Boolean));
+	const estTitulaire = (/** @type {any} */ c) => titulaireDuClient(client.id)?.id === c.id;
 
 	/** @param {any} c */
 	function ouvrir(c) {
 		erreur = '';
 		edition = c
-			? { ...c, liens: entreprisesDuContact(c.id).filter((x) => ids.includes(x)) }
-			: { prenom: '', nom: '', fonction: '', telephone: '', email: '', note: '', liens: entreprises.length === 1 ? [entreprises[0].id] : [] };
+			? { ...c, liens: entreprisesDuContact(c.id).filter((x) => ids.includes(x)), emails: emailsDe(c).map((e) => ({ ...e })) }
+			: { prenom: '', nom: '', fonction: '', telephone: '', note: '', emails: [], liens: entreprises.length === 1 ? [entreprises[0].id] : [] };
+		if (!edition.emails.length) edition.emails = [{ email: '', libelle: '' }];
 	}
 
 	/** @param {string} x */
@@ -79,17 +88,18 @@
 			nom: edition.nom?.trim() || null,
 			fonction: edition.fonction?.trim() || null,
 			telephone: edition.telephone?.trim() || null,
-			email: edition.email?.trim() || null,
 			note: edition.note?.trim() || null
 		};
 		try {
 			if (edition.id) {
 				await modifier('contacts', edition.id, valeurs);
+				await enregistrerEmails(fiches.contacts.find((x) => x.id === edition.id) ?? edition, edition.emails);
 				const avant = entreprisesDuContact(edition.id).filter((x) => ids.includes(x));
 				for (const x of edition.liens) if (!avant.includes(x)) await lierEntreprise(edition.id, x);
 				for (const x of avant) if (!edition.liens.includes(x)) await delierEntreprise(edition.id, x);
 			} else {
-				await creerContact(valeurs, edition.liens);
+				const nouveau = await creerContact(valeurs, edition.liens);
+				await enregistrerEmails(nouveau, edition.emails);
 			}
 			edition = null;
 		} catch (e) {
@@ -126,8 +136,9 @@
 					<div><label for="ct-nom">Nom</label><input id="ct-nom" bind:value={edition.nom} /></div>
 					<div><label for="ct-fonction">Fonction</label><input id="ct-fonction" bind:value={edition.fonction} /></div>
 					<div><label for="ct-tel">Téléphone</label><input id="ct-tel" type="tel" bind:value={edition.telephone} /></div>
-					<div class="large"><label for="ct-mail">E-mail</label><input id="ct-mail" type="email" bind:value={edition.email} /></div>
 				</div>
+				<span class="etiquette">E-mails</span>
+				<EmailsContact id="ct" bind:liste={edition.emails} />
 				{#if entreprises.length}
 					<fieldset>
 						<legend>Entreprises</legend>
@@ -174,14 +185,29 @@
 										{#if contexte(c.id)}<em class="contexte">{contexte(c.id)}</em>{/if}
 									{:else}
 										<button class="nom" onclick={() => ouvrir(c)}>{nomContact(c)}</button>
+										{#if estTitulaire(c)}<span class="coord">Coordonnées</span>{/if}
 									{/if}
 									</span>
 									</span>
 								</th>
 								<td>{#if c.fonction}<span class="role">{c.fonction}</span>{/if}</td>
-								<td>{#if l.reseau ? nomOrganisme(c.organisme_id) : nomsEntreprises(c.id)}<span class="organisme">{l.reseau ? nomOrganisme(c.organisme_id) : nomsEntreprises(c.id)}</span>{/if}</td>
+								<td>
+									<span class="pastilles">
+										{#if l.reseau}
+											{#if nomOrganisme(c.organisme_id)}<span class="organisme">{nomOrganisme(c.organisme_id)}</span>{/if}
+										{:else}
+											{#each nomsEntreprises(c.id) as n (n)}<span class="organisme" title={n}>{n}</span>{/each}
+										{/if}
+									</span>
+								</td>
 								<td class="nowrap">{#if c.telephone}<a href="tel:{c.telephone}">{c.telephone}</a> {@render copier(c.telephone, 'le téléphone')}{/if}</td>
-								<td class="nowrap">{#if c.email}<a href="mailto:{c.email}">{c.email}</a> {@render copier(c.email, "l'e-mail")}{/if}</td>
+								<td>
+									<span class="mails">
+										{#each emailsDe(c) as m (m.id ?? m.email)}
+											<span class="nowrap"><a href="mailto:{m.email}">{m.email}</a>{#if m.libelle} <small class="libelle">{m.libelle}</small>{/if} {@render copier(m.email, "l'e-mail")}</span>
+										{/each}
+									</span>
+								</td>
 							</tr>
 						{/each}
 					</tbody>
@@ -220,13 +246,38 @@
 		font-weight: 600;
 		white-space: nowrap;
 	}
+	.pastilles {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 0.25rem;
+	}
 	.organisme {
 		display: inline-block;
-		padding: 0.15rem 0.6rem;
+		max-width: 14rem;
+		padding: 0.1rem 0.55rem;
 		border-radius: 999px;
 		background: var(--gris-bleute);
 		color: var(--petrole);
-		font-size: 0.85rem;
+		font-size: 0.8rem;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.mails {
+		display: flex;
+		flex-direction: column;
+		gap: 0.2rem;
+	}
+	.libelle {
+		margin-left: 0.35rem;
+		color: var(--texte-doux);
+		font-size: 0.78rem;
+	}
+	.etiquette {
+		display: block;
+		font-weight: 600;
+		margin: 0.75rem 0 0.35rem;
 	}
 	tbody tr:hover {
 		background: color-mix(in srgb, var(--accent-clair) 40%, transparent);
@@ -290,9 +341,6 @@
 		grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
 		gap: 0 1rem;
 	}
-	.large {
-		grid-column: 1 / -1;
-	}
 	fieldset {
 		border: 0;
 		padding: 0;
@@ -353,6 +401,15 @@
 		cursor: pointer;
 		text-align: left;
 		text-decoration: none;
+	}
+	.coord {
+		padding: 0.1rem 0.5rem;
+		border-radius: 999px;
+		background: var(--accent-clair);
+		border: 1px solid var(--citron);
+		color: var(--petrole);
+		font-size: 0.75rem;
+		font-weight: 600;
 	}
 	.reseau {
 		padding: 0.1rem 0.5rem;

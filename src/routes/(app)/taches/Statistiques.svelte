@@ -132,8 +132,6 @@
 						{#if !sansTaux}<th scope="col" class="nb">Montant moyen</th>{/if}
 						<th scope="col" class="nb">Plus court</th>
 						<th scope="col" class="nb">Plus long</th>
-						<th scope="col" class="nb">Temps total</th>
-						{#if !sansTaux}<th scope="col" class="nb">Montant total</th>{/if}
 						{#if !clientId}<th scope="col" class="nb">Clients</th>{/if}
 					</tr>
 				</thead>
@@ -146,8 +144,6 @@
 							{#if !sansTaux}<td class="nb fort">{euros(l.montant / l.nombre)}</td>{/if}
 							<td class="nb">{hm(l.min)}</td>
 							<td class="nb">{hm(l.max)}</td>
-							<td class="nb">{hm(l.minutes)}</td>
-							{#if !sansTaux}<td class="nb">{euros(l.montant)}</td>{/if}
 							{#if !clientId}<td class="nb">{l.clients.size}</td>{/if}
 						</tr>
 					{/each}
