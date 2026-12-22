@@ -443,6 +443,7 @@
 		{@const e = entrepriseActive}
 		{@const fiche = typeDeLEntreprise(e)}
 		{@const rubriques = fiche ? rubriquesDe(fiche.id) : []}
+		<div class="barre-entreprise">
 		<div class="sous-onglets" role="tablist" aria-label="Entreprise">
 			<button role="tab" aria-selected={sousOnglet === 'informations'} onclick={() => (sousOnglet = 'informations')}>Informations</button>
 			<button role="tab" aria-selected={sousOnglet === 'suivi'} onclick={() => (sousOnglet = 'suivi')}>Suivi</button>
@@ -454,6 +455,7 @@
 			{/if}
 		</div>
 		{#if client}<SitesRapides {client} entreprise={e} />{/if}
+		</div>
 		{#if sousOnglet === 'taches'}
 			{#key e.id}<TachesEntreprise entreprise={e} />{/key}
 		{:else if sousOnglet === 'cuvees' && espaceActif()?.pack === 'viticole'}
@@ -661,33 +663,44 @@
 		gap: 0.9rem;
 		min-width: 0;
 	}
+	.barre-entreprise {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.6rem 1rem;
+		margin-bottom: 1rem;
+	}
 	.sous-onglets {
 		display: inline-flex;
 		flex-wrap: wrap;
-		gap: 0.4rem;
+		gap: 0.15rem;
 		max-width: 100%;
-		margin-bottom: 1rem;
-	}
-	.sous-onglets button {
-		font: inherit;
-		font-size: 0.92rem;
-		padding: 0.4rem 1rem;
+		padding: 0.2rem;
 		border: 1px solid var(--bord);
 		border-radius: 999px;
 		background: var(--carte);
-		color: var(--petrole);
+	}
+	.sous-onglets button {
+		font: inherit;
+		font-size: 0.9rem;
+		padding: 0.35rem 0.9rem;
+		border: 0;
+		border-radius: 999px;
+		background: transparent;
+		color: var(--texte-doux);
 		cursor: pointer;
 		transition:
 			background 0.15s,
-			border-color 0.15s;
+			color 0.15s;
 	}
 	.sous-onglets button:hover {
-		border-color: var(--petrole);
+		color: var(--petrole);
+		background: var(--accent-clair);
 	}
 	.sous-onglets button[aria-selected='true'] {
 		background: var(--petrole);
-		border-color: var(--petrole);
-		color: #fff;
+		color: var(--carte);
 		font-weight: 600;
 	}
 	.arret {
