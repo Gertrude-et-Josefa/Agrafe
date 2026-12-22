@@ -22,6 +22,13 @@
 	/** @type {HTMLInputElement | undefined} */
 	let champFichier = $state();
 	let surbrillance = $state('');
+	/** pièces jointes des notes @type {any[]} */
+	let fichiers = $state([]);
+	/** note à laquelle on joint un fichier @type {string | null} */
+	let cibleJointe = $state(null);
+	/** @type {HTMLInputElement | undefined} */
+	let champJointe = $state();
+	const fichiersDe = (/** @type {string} */ nid) => fichiers.filter((f) => f.relation_id === nid);
 
 	/** @param {() => Promise<void>} action */
 	async function agir(action) {
@@ -46,6 +53,15 @@
 				if (error) erreur = /notes_relation/.test(error.message) ? "Relations : la base n'est pas encore à jour (migration 53 à passer dans Supabase)." : messageErreur(error);
 				notes = data ?? [];
 				charge = true;
+				const ids = notes.map((n) => n.id);
+				if (ids.length)
+					supabase
+						.from('fichiers')
+						.select('*')
+						.in('relation_id', ids)
+						.is('deleted_at', null)
+						.order('created_at')
+						.then((f) => (fichiers = f.data ?? []));
 			});
 	});
 
@@ -81,39 +97,110 @@
 		return { titre, contenu, fichier_nom: nom.split('/').pop() ?? nom };
 	}
 
-	/** @param {Event} e */
+	const estTexte = (/** @type {string} */ nom) => /\.(md|markdown|txt)$/i.test(nom);
+
+	/** Envoie un fichier dans le stockage et le rattache à une note @param {File} f @param {string} relationId */
+	async function joindre(f, relationId) {
+		const id = crypto.randomUUID();
+		const chemin = `${client.espace_id}/${id}/${f.name.replace(/[^\w.\-]+/g, '_')}`;
+		const envoi = await supabase.storage.from('fichiers').upload(chemin, f, { contentType: f.type || undefined });
+		if (envoi.error) throw envoi.error;
+		const { data, error } = await supabase
+			.from('fichiers')
+			.insert({ espace_id: client.espace_id, chemin, nom: f.name, taille: f.size, type: f.type || null, relation_id: relationId })
+			.select()
+			.single();
+		if (error) throw error;
+		fichiers = [...fichiers, data];
+	}
+
+	/** .md et export Notion : notes lisibles ; tout autre fichier (PDF, devis…) : pièce jointe d'une note @param {Event} e */
 	async function importer(e) {
 		const input = /** @type {HTMLInputElement} */ (e.currentTarget);
-		const fichiers = [...(input.files ?? [])];
+		const choisis = [...(input.files ?? [])];
 		input.value = '';
-		if (!fichiers.length) return;
+		if (!choisis.length) return;
 		lecture = true;
 		await agir(async () => {
 			/** @type {{ titre: string, contenu: string, fichier_nom: string }[]} */
-			const res = [];
-			for (const f of fichiers) {
+			const textes = [];
+			/** @type {File[]} */
+			const joints = [];
+			for (const f of choisis) {
 				if (/\.zip$/i.test(f.name)) {
 					const JSZip = (await import('jszip')).default;
+					const avant = textes.length;
 					/** @param {any} zip */
 					const parcourir = async (zip) => {
 						for (const ent of /** @type {any[]} */ (Object.values(zip.files))) {
 							if (ent.dir) continue;
 							if (/\.zip$/i.test(ent.name)) await parcourir(await JSZip.loadAsync(await ent.async('arraybuffer')));
-							else if (/\.(md|markdown|txt)$/i.test(ent.name)) res.push(versNote(ent.name, await ent.async('string')));
+							else if (estTexte(ent.name)) textes.push(versNote(ent.name, await ent.async('string')));
 						}
 					};
 					await parcourir(await JSZip.loadAsync(f));
-				} else if (/\.(md|markdown|txt)$/i.test(f.name)) res.push(versNote(f.name, await f.text()));
+					if (textes.length === avant) joints.push(f);
+				} else if (estTexte(f.name)) textes.push(versNote(f.name, await f.text()));
+				else joints.push(f);
 			}
-			if (!res.length) throw new Error('Aucune note trouvée dans ce fichier (.md attendu).');
-			const { data, error } = await supabase
-				.from('notes_relation')
-				.insert(res.map((n) => ({ ...n, espace_id: client.espace_id, client_id: client.id })))
-				.select();
-			if (error) throw error;
-			notes = [...(data ?? []), ...notes];
+			if (textes.length) {
+				const { data, error } = await supabase
+					.from('notes_relation')
+					.insert(textes.map((n) => ({ ...n, espace_id: client.espace_id, client_id: client.id })))
+					.select();
+				if (error) throw error;
+				notes = [...(data ?? []), ...notes];
+			}
+			for (const f of joints) {
+				const { data, error } = await supabase
+					.from('notes_relation')
+					.insert({ titre: f.name.replace(/\.[^.]+$/, ''), contenu: '', fichier_nom: f.name, espace_id: client.espace_id, client_id: client.id })
+					.select()
+					.single();
+				if (error) throw error;
+				notes = [data, ...notes];
+				await joindre(f, data.id);
+			}
 		});
 		lecture = false;
+	}
+
+	/** Fichier joint à une note existante @param {Event} e */
+	async function joindreA(e) {
+		const input = /** @type {HTMLInputElement} */ (e.currentTarget);
+		const choisis = [...(input.files ?? [])];
+		input.value = '';
+		const nid = cibleJointe;
+		if (!nid || !choisis.length) return;
+		lecture = true;
+		await agir(async () => {
+			for (const f of choisis) await joindre(f, nid);
+		});
+		lecture = false;
+	}
+
+	/** Ouverture d'une pièce jointe (fenêtre réservée pendant le clic : Safari) @param {any} f */
+	function ouvrir(f) {
+		const fenetre = window.open('about:blank', '_blank');
+		agir(async () => {
+			const { data, error } = await supabase.storage.from('fichiers').createSignedUrl(f.chemin, 300);
+			if (error) {
+				fenetre?.close();
+				throw error;
+			}
+			if (fenetre) fenetre.location.href = data.signedUrl;
+			else window.location.href = data.signedUrl;
+		});
+	}
+
+	/** @param {any} f */
+	async function retirerFichier(f) {
+		if (!(await confirmer(`Supprimer « ${f.nom} » ?`))) return;
+		agir(async () => {
+			const { error } = await supabase.from('fichiers').update({ deleted_at: new Date().toISOString() }).eq('id', f.id);
+			if (error) throw error;
+			fichiers = fichiers.filter((x) => x.id !== f.id);
+		});
 	}
 
 	function enregistrer() {
@@ -178,10 +265,11 @@
 <div class="barre">
 	<h2>Notes</h2>
 	<div class="boutons">
-		<button type="button" class="bouton secondaire" disabled={lecture} onclick={() => champFichier?.click()}>{lecture ? 'Lecture…' : 'Importer un fichier .md'}</button>
+		<button type="button" class="bouton secondaire" disabled={lecture} onclick={() => champFichier?.click()}>{lecture ? 'Envoi…' : 'Importer un fichier'}</button>
 		<button type="button" class="bouton secondaire" onclick={() => (edition = { id: null, titre: '', contenu: '' })}>+ Note</button>
 	</div>
-	<input bind:this={champFichier} class="cache" type="file" accept=".md,.markdown,.txt,.zip,text/markdown" multiple onchange={importer} />
+	<input bind:this={champFichier} class="cache" type="file" multiple onchange={importer} />
+	<input bind:this={champJointe} class="cache" type="file" multiple onchange={joindreA} />
 </div>
 
 {#if edition && !edition.id}
@@ -199,6 +287,9 @@
 					<small class="doux">{date(n.created_at)}{n.fichier_nom ? ` · ${n.fichier_nom}` : ''}</small>
 				</div>
 				<div class="actions">
+					<button type="button" class="icone" aria-label="Joindre un fichier" title="Joindre un fichier" onclick={() => ((cibleJointe = n.id), champJointe?.click())}>
+						<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M20 11.5l-7.8 7.8a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+					</button>
 					<button type="button" class="icone" aria-label="Modifier la note" title="Modifier" onclick={() => (edition = { id: n.id, titre: n.titre, contenu: n.contenu })}>
 						<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d={crayon} fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
 					</button>
@@ -207,8 +298,20 @@
 					</button>
 				</div>
 			</header>
-			<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-			<div class="contenu-md" onclick={(ev) => clicContenu(n, ev)}>{@html versHTML(n.contenu)}</div>
+			{#if fichiersDe(n.id).length}
+				<ul class="joints">
+					{#each fichiersDe(n.id) as f (f.id)}
+						<li>
+							<button type="button" class="joint" title={f.nom} onclick={() => ouvrir(f)}>{f.nom}</button>
+							<button type="button" class="icone" aria-label="Supprimer {f.nom}" title="Supprimer" onclick={() => retirerFichier(f)}>×</button>
+						</li>
+					{/each}
+				</ul>
+			{/if}
+			{#if n.contenu?.trim()}
+				<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+				<div class="contenu-md" onclick={(ev) => clicContenu(n, ev)}>{@html versHTML(n.contenu)}</div>
+			{/if}
 		{/if}
 	</article>
 {:else}
@@ -327,6 +430,38 @@
 		justify-content: flex-end;
 		gap: 0.75rem;
 		margin-top: 0.75rem;
+	}
+	.joints {
+		list-style: none;
+		padding: 0;
+		margin: 0.75rem 0 0;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+	}
+	.joints li {
+		display: flex;
+		align-items: center;
+		gap: 0.15rem;
+		background: var(--accent-clair);
+		border: 1px solid var(--citron);
+		border-radius: 999px;
+		padding: 0.1rem 0.3rem 0.1rem 0.8rem;
+		max-width: 100%;
+	}
+	.joint {
+		background: none;
+		border: 0;
+		padding: 0.25rem 0;
+		font: inherit;
+		color: var(--texte);
+		cursor: pointer;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.joint:hover {
+		text-decoration: underline;
 	}
 	.contenu-md {
 		margin-top: 0.75rem;

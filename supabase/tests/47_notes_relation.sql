@@ -18,3 +18,11 @@ insert into notes_relation (espace_id, client_id, titre) values (:'esp', :'cl', 
 select 'R6 ajout refusé (erreur ci-dessus)' x;
 reset role;
 select 'R7 journal' x, count(*) > 0 from journal where table_nom = 'notes_relation';
+-- Migration 54 : pièces jointes
+set role authenticated; set request.jwt.claim.sub = '47474747-0000-0000-0000-000000000047';
+insert into fichiers (espace_id, chemin, nom, relation_id) values (:'esp', :'esp' || '/f1/devis.pdf', 'devis.pdf', :'nr') returning id as f1 \gset
+select 'R8 pièce jointe rattachée' x, count(*) from fichiers where relation_id = :'nr';
+select creer_espace('prestataire','Cab R2') as esp2 \gset
+insert into fichiers (espace_id, chemin, nom, relation_id) values (:'esp2', :'esp2' || '/f2/x.pdf', 'x.pdf', :'nr');
+select 'R9 note d''un autre espace refusée (erreur ci-dessus)' x;
+reset role;
