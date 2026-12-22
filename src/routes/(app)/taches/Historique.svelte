@@ -1,11 +1,25 @@
 <script>
-	import { nomEntreprise } from '#lib/referentiel.svelte.js';
+	import { ref, nomEntreprise } from '#lib/referentiel.svelte.js';
+	import ChoixCreation from '#lib/ChoixCreation.svelte';
 	import { taches, estFaite, libelleTache } from '#lib/taches.svelte.js';
 
 	/** @type {{ onouvrir: (t: any) => void, ouverte?: string | null }} */
 	let { onouvrir, ouverte = null } = $props();
 
-	let recherche = $state('');
+	let filtreTache = $state('');
+	let filtreEntreprise = $state('');
+	const optionsTaches = $derived(
+		taches.catalogue
+			.filter((c) => !c.archived_at)
+			.map((c) => ({ id: c.id, libelle: c.nom }))
+			.sort((a, b) => a.libelle.localeCompare(b.libelle, 'fr'))
+	);
+	const optionsEntreprises = $derived(
+		ref.entreprises
+			.filter((e) => !e.deleted_at)
+			.map((e) => ({ id: e.id, libelle: e.nom }))
+			.sort((a, b) => a.libelle.localeCompare(b.libelle, 'fr'))
+	);
 	const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 	const simple = (/** @type {string} */ s) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 
@@ -13,10 +27,9 @@
 	const quand = (t) => new Date(t.fait_le ?? `${t.echeance}T00:00:00`);
 
 	const mois = $derived.by(() => {
-		const q = simple(recherche.trim());
 		const faites = taches.liste
 			.filter(estFaite)
-			.filter((t) => !q || simple(`${libelleTache(t)} ${t.complement ?? ''} ${nomEntreprise(t.entreprise_id)}`).includes(q))
+			.filter((t) => (!filtreTache || t.catalogue_id === filtreTache) && (!filtreEntreprise || t.entreprise_id === filtreEntreprise))
 			.sort((a, b) => quand(b).getTime() - quand(a).getTime());
 		/** @type {Map<string, { cle: string, titre: string, liste: any[] }>} */
 		const groupes = new Map();
@@ -30,9 +43,15 @@
 	});
 </script>
 
-<div class="recherche">
-	<label for="hist-recherche" class="visuellement-cache">Rechercher une tâche faite</label>
-	<input id="hist-recherche" type="search" bind:value={recherche} placeholder="Tâche ou entreprise" />
+<div class="filtres">
+	<div>
+		<label for="hist-tache">Tâche</label>
+		<ChoixCreation id="hist-tache" bind:value={filtreTache} vide="Toutes" options={optionsTaches} />
+	</div>
+	<div>
+		<label for="hist-entreprise">Entreprise</label>
+		<ChoixCreation id="hist-entreprise" bind:value={filtreEntreprise} vide="Toutes" options={optionsEntreprises} />
+	</div>
 </div>
 
 {#each mois as m (m.cle)}
@@ -57,16 +76,19 @@
 		</ul>
 	</section>
 {:else}
-	<p class="doux">{recherche.trim() ? 'Aucune tâche faite ne correspond.' : 'Aucune tâche faite.'}</p>
+	<p class="doux">{filtreTache || filtreEntreprise ? 'Aucune tâche faite ne correspond.' : 'Aucune tâche faite.'}</p>
 {/each}
 
 <style>
-	.recherche {
+	.filtres {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+		gap: 0.5rem 1rem;
 		margin-bottom: 1rem;
-		max-width: 420px;
+		max-width: 560px;
 	}
-	.recherche input {
-		width: 100%;
+	.filtres > div {
+		min-width: 0;
 	}
 	.mois {
 		margin-bottom: 1.25rem;

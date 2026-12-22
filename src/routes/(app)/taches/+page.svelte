@@ -4,12 +4,11 @@
 	import PanneauChose from '#lib/PanneauChose.svelte';
 	import Catalogue from './Catalogue.svelte';
 	import Statistiques from './Statistiques.svelte';
-	import AgendaSemaine from './AgendaSemaine.svelte';
 	import Historique from './Historique.svelte';
 	import { taches } from '#lib/taches.svelte.js';
 
-	/** @type {'agenda' | 'historique' | 'catalogue' | 'statistiques'} */
-	let onglet = $state(/** @type {any} */ (page.url.searchParams.get('onglet')) ?? 'agenda');
+	/** @type {'catalogue' | 'historique' | 'statistiques'} */
+	let onglet = $state(/** @type {any} */ (['catalogue', 'historique', 'statistiques'].includes(page.url.searchParams.get('onglet') ?? '') ? page.url.searchParams.get('onglet') : 'catalogue'));
 	/** @type {string | null} */
 	let ouverte = $state(null);
 	// Ouverture demandée ailleurs (fin de chrono, « est faite ? » : oui)
@@ -17,7 +16,7 @@
 		const o = taches.aOuvrir;
 		if (!o?.tache) return;
 		taches.aOuvrir = null;
-		onglet = 'agenda';
+		onglet = 'historique';
 		ouverte = o.tache;
 	});
 	let nouvelleTache = $state(0);
@@ -32,9 +31,8 @@
 </div>
 
 <div class="onglets" role="tablist" aria-label="Tâches">
-	<button role="tab" aria-selected={onglet === 'agenda'} onclick={() => (onglet = 'agenda')}>Agenda</button>
-	<button role="tab" aria-selected={onglet === 'historique'} onclick={() => ((onglet = 'historique'), (ouverte = null))}>Historique</button>
 	<button role="tab" aria-selected={onglet === 'catalogue'} onclick={() => (onglet = 'catalogue')}>Catalogue</button>
+	<button role="tab" aria-selected={onglet === 'historique'} onclick={() => ((onglet = 'historique'), (ouverte = null))}>Historique</button>
 	<button role="tab" aria-selected={onglet === 'statistiques'} onclick={() => (onglet = 'statistiques')}>Statistiques</button>
 </div>
 
@@ -50,11 +48,7 @@
 	{:else}
 		<div class="disposition">
 			<div class="colonne">
-				{#if onglet === 'agenda'}
-					<AgendaSemaine {ouverte} onouvrir={(t) => (ouverte = ouverte === t.id ? null : t.id)} onouvrirChose={(c) => (ouverte = ouverte === c.id ? null : c.id)} />
-				{:else}
-					<Historique {ouverte} onouvrir={(t) => (ouverte = ouverte === t.id ? null : t.id)} />
-				{/if}
+				<Historique {ouverte} onouvrir={(t) => (ouverte = ouverte === t.id ? null : t.id)} />
 			</div>
 			{#if tache}
 				<div class="cote"><PanneauTache t={tache} onfermer={() => (ouverte = null)} /></div>

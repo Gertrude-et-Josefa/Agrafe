@@ -16,6 +16,7 @@
 	import LigneChose from '#lib/LigneChose.svelte';
 	import PanneauChose from '#lib/PanneauChose.svelte';
 	import RechercheGlobale from './RechercheGlobale.svelte';
+	import AgendaSemaine from '../taches/AgendaSemaine.svelte';
 	import { suivi, auteur, modifierSuivi } from '#lib/suivi.svelte.js';
 
 	const MOIS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
@@ -23,6 +24,22 @@
 	let erreur = $state('');
 	/** @type {string | null} */
 	let ouverte = $state(null);
+	// Encart Agenda : replié par défaut, l'état est retenu sur cet appareil
+	let agendaOuvert = $state((() => {
+		try {
+			return localStorage.getItem('agrafe-accueil-agenda') === '1';
+		} catch {
+			return false;
+		}
+	})());
+	function basculerAgendaAccueil() {
+		agendaOuvert = !agendaOuvert;
+		try {
+			localStorage.setItem('agrafe-accueil-agenda', agendaOuvert ? '1' : '0');
+		} catch {
+			/* stockage indisponible */
+		}
+	}
 	const tache = $derived(taches.liste.find((t) => t.id === ouverte) ?? null);
 	/** @type {string | null} */
 	let choseOuverte = $state(null);
@@ -250,6 +267,21 @@
 
 	<div class="disposition">
 		<div class="colonne">
+			<section class="carte agenda-accueil" class:replie={!agendaOuvert}>
+				<button type="button" class="deplier" aria-expanded={agendaOuvert} onclick={basculerAgendaAccueil}>
+					<h2>Agenda</h2>
+					<svg class="chevron" class:retourne={agendaOuvert} viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+				</button>
+				{#if agendaOuvert}
+					<div class="contenu-agenda">
+						<AgendaSemaine
+							ouverte={ouverte ?? choseOuverte}
+							onouvrir={(t) => ((ouverte = ouverte === t.id ? null : t.id), (choseOuverte = null))}
+							onouvrirChose={(c) => ((choseOuverte = choseOuverte === c.id ? null : c.id), (ouverte = null))}
+						/>
+					</div>
+				{/if}
+			</section>
 			{#if suivi.nonLus.length}
 				<section class="carte">
 					<h2>Messages et notes</h2>
@@ -539,6 +571,39 @@
 		height: 0.6rem;
 		border-radius: 50%;
 		background: var(--corail);
+	}
+	.agenda-accueil.replie {
+		padding-top: 0.6rem;
+		padding-bottom: 0.6rem;
+	}
+	.deplier {
+		width: 100%;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: inherit;
+		font: inherit;
+		cursor: pointer;
+	}
+	.deplier h2 {
+		margin: 0;
+	}
+	.deplier:hover .chevron {
+		color: var(--corail);
+	}
+	.chevron {
+		color: var(--texte-doux);
+		transition: transform 0.15s;
+	}
+	.chevron.retourne {
+		transform: rotate(180deg);
+	}
+	.contenu-agenda {
+		margin-top: 0.75rem;
 	}
 	.disposition {
 		display: flex;

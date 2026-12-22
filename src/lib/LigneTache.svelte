@@ -162,7 +162,7 @@
 		display: flex;
 		align-items: center;
 		gap: 0.6rem;
-		padding: 0.6rem 0.25rem;
+		padding: 0.45rem 0.25rem;
 		border-bottom: 1px solid var(--bord);
 	}
 	.corps {
@@ -176,6 +176,8 @@
 		max-width: 100%;
 		text-align: left;
 		font: inherit;
+		font-size: 0.93rem;
+		line-height: 1.3;
 		background: none;
 		border: 0;
 		padding: 0;
@@ -200,7 +202,7 @@
 		font-weight: 400;
 	}
 	.sous {
-		font-size: 0.85rem;
+		font-size: 0.8rem;
 	}
 	.statut {
 		position: relative;
@@ -307,8 +309,8 @@
 	}
 	.lecture {
 		flex: none;
-		width: 2.2rem;
-		height: 2.2rem;
+		width: 1.9rem;
+		height: 1.9rem;
 		display: grid;
 		place-items: center;
 		border-radius: 999px;

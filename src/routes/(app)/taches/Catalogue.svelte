@@ -115,6 +115,9 @@
 	let edition = $state(null);
 
 	const liste = $derived(taches.catalogue.filter((c) => !c.archived_at));
+	let rechercheCatalogue = $state('');
+	const sansAccentCat = (/** @type {string} */ t) => t.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+	const listeFiltree = $derived(rechercheCatalogue.trim() ? liste.filter((c) => sansAccentCat(c.nom).includes(sansAccentCat(rechercheCatalogue.trim()))) : liste);
 	const assignees = $derived(edition?.id ? taches.assignations.filter((a) => a.catalogue_id === edition.id) : []);
 
 	/** @param {any | null} c */
@@ -249,9 +252,13 @@
 </script>
 
 <div class="disposition">
-	<div class="liste-col">
+	<div class="liste-col" class:pleine={!edition}>
+		{#if liste.length > 8}
+			<label for="cat-rech" class="visuellement-cache">Rechercher une tâche</label>
+			<input id="cat-rech" type="search" class="recherche" placeholder="Rechercher une tâche" bind:value={rechercheCatalogue} />
+		{/if}
 		<ul class="liste">
-			{#each liste as c (c.id)}
+			{#each listeFiltree as c (c.id)}
 				<li class="element">
 					<button class:actif={c.id === choisie} onclick={() => ouvrir(c)}>
 						<strong>{c.nom}</strong>
@@ -490,6 +497,20 @@
 		gap: 1.25rem;
 		align-items: flex-start;
 	}
+	.liste-col.pleine {
+		flex: 1 1 100%;
+		max-width: none;
+	}
+	.liste-col.pleine .liste {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
+		gap: 0.5rem;
+	}
+	.recherche {
+		width: 100%;
+		max-width: 22rem;
+		box-sizing: border-box;
+	}
 	.liste-col {
 		flex: 1 1 240px;
 		max-width: 300px;
@@ -510,10 +531,11 @@
 	}
 	.liste .element .dupliquer {
 		position: absolute;
-		top: 0.5rem;
-		right: 0.5rem;
-		width: 2rem;
-		height: 2rem;
+		top: 50%;
+		transform: translateY(-50%);
+		right: 0.4rem;
+		width: 1.8rem;
+		height: 1.8rem;
 		padding: 0;
 		display: grid;
 		place-items: center;
@@ -543,7 +565,10 @@
 		flex-direction: column;
 		text-align: left;
 		font: inherit;
-		padding: 0.7rem 0.9rem;
+		font-size: 0.92rem;
+		line-height: 1.3;
+		gap: 0.1rem;
+		padding: 0.5rem 2.6rem 0.5rem 0.75rem;
 		border: 1px solid var(--bord);
 		border-radius: var(--rayon);
 		background: var(--carte);
@@ -557,7 +582,7 @@
 	.vide,
 	.doux {
 		color: var(--texte-doux);
-		font-size: 0.85rem;
+		font-size: 0.8rem;
 	}
 	.carte {
 		flex: 999 1 460px;

@@ -148,6 +148,8 @@
 		max-width: 100%;
 		text-align: left;
 		font: inherit;
+		font-size: 0.93rem;
+		line-height: 1.3;
 		background: none;
 		border: 0;
 		padding: 0;
@@ -178,7 +180,7 @@
 	}
 	.sous {
 		color: var(--texte-doux);
-		font-size: 0.85rem;
+		font-size: 0.8rem;
 	}
 	.badge {
 		flex: none;
@@ -266,8 +268,8 @@
 	}
 	.lecture {
 		flex: none;
-		width: 2.1rem;
-		height: 2.1rem;
+		width: 1.9rem;
+		height: 1.9rem;
 		display: grid;
 		place-items: center;
 		border: 0;
