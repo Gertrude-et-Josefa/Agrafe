@@ -10,6 +10,8 @@
 	import NoteRapide from '#lib/NoteRapide.svelte';
 	import { ouvrirClavier } from '#lib/clavier.js';
 	import EtiquettesChoix from '#lib/EtiquettesChoix.svelte';
+	import { supabase } from '#lib/supabase.js';
+	import { taches, deposerJustificatif } from '#lib/taches.svelte.js';
 
 	/** @type {{ espaceId: string }} */
 	let { espaceId } = $props();
@@ -123,6 +125,36 @@
 		agir(() => supprimerChrono());
 	}
 
+	// Pièce jointe : rangée sur la tâche (justificatif) ou la chose à faire d'où vient le chrono
+	/** @type {HTMLInputElement | undefined} */
+	let champJointe = $state();
+	let jointe = $state('');
+	/** @param {Event} e */
+	function joindre(e) {
+		const input = /** @type {HTMLInputElement} */ (e.currentTarget);
+		const liste = [...(input.files ?? [])];
+		input.value = '';
+		const c = chrono.enCours;
+		if (!c || !liste.length) return;
+		agir(async () => {
+			for (const f of liste) {
+				if (c.tache_id) {
+					await deposerJustificatif(taches.liste.find((t) => t.id === c.tache_id) ?? { id: c.tache_id }, f);
+				} else if (c.chose_id) {
+					const chemin = `${espaceId}/${crypto.randomUUID()}/${f.name.replace(/[^\w.\-]+/g, '_')}`;
+					const envoi = await supabase.storage.from('fichiers').upload(chemin, f, { contentType: f.type || undefined });
+					if (envoi.error) throw envoi.error;
+					const { error } = await supabase
+						.from('fichiers')
+						.insert({ espace_id: espaceId, chemin, nom: f.name, taille: f.size, type: f.type || null, chose_id: c.chose_id });
+					if (error) throw error;
+				}
+			}
+			jointe = liste.length > 1 ? `${liste.length} pièces jointes ajoutées` : 'Pièce jointe ajoutée';
+			setTimeout(() => (jointe = ''), 2500);
+		});
+	}
+
 	/** Arrêter : la question « terminée ? » est posée partout de la même façon */
 	/** @param {Date} [fin] */
 	const arreterAvecTache = (fin) => demanderArret(fin);
@@ -170,6 +202,12 @@
 				<span class="icone" aria-hidden="true">€</span>
 				<span class="glissiere"><span class="bouton-rond"></span></span>
 			</button>
+			{#if chrono.enCours.tache_id || chrono.enCours.chose_id}
+				<button type="button" class="bouton secondaire joindre" disabled={occupe} aria-label="Ajouter une pièce jointe" title={jointe || 'Ajouter une pièce jointe'} onclick={() => champJointe?.click()}>
+					{#if jointe}✓{:else}<svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M20 11.5l-7.8 7.8a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.7 1.7 0 0 1-2.4-2.4l7.8-7.8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>{/if}
+				</button>
+				<input bind:this={champJointe} class="cache-jointe" type="file" multiple onchange={joindre} />
+			{/if}
 			<button class="bouton secondaire pause" disabled={occupe} onclick={() => agir(pauser)}>⏸ Pause</button>
 			<button class="bouton arreter" disabled={occupe} onclick={() => agir(() => arreterAvecTache())}>■ Arrêter</button>
 		</div>
@@ -290,6 +328,17 @@
 	.chrono.actif {
 		border-color: var(--petrole);
 		box-shadow: inset 4px 0 0 var(--citron);
+	}
+	.joindre {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		min-width: 2.6rem;
+		padding-left: 0.7rem;
+		padding-right: 0.7rem;
+	}
+	.cache-jointe {
+		display: none;
 	}
 	.arreter {
 		background: var(--petrole);
