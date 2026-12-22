@@ -7,6 +7,11 @@
 	import { agenda, agendaDisponible, calendrierChoisi, mettreAlAgenda, suivreAgenda, preparerAgenda } from '#lib/agenda.svelte.js';
 	import { auth } from '#lib/session.svelte.js';
 	import BlocNotes from '#lib/BlocNotes.svelte';
+	import SaisieTemps from '#lib/SaisieTemps.svelte';
+	import TempsFormulaire from '#lib/TempsFormulaire.svelte';
+	import { chrono } from '#lib/chrono.svelte.js';
+	import { chronoSurChose } from '#lib/taches.svelte.js';
+	import { hms, secondes } from '#lib/duree.js';
 	import { suivi, chargerParChose, deposer as deposerSuivi, modifierSuivi } from '#lib/suivi.svelte.js';
 
 	/**
@@ -44,6 +49,32 @@
 	$effect(() => {
 		chargerParChose(c.id);
 	});
+
+	// Temps passés sur la chose à faire (chrono ou saisie)
+	/** @type {any[]} */
+	let temps = $state([]);
+	/** @type {any} */
+	let tempsEdite = $state(null);
+	let rechargement = $state(0);
+	$effect(() => {
+		const id = c.id;
+		void rechargement;
+		void chrono.version;
+		supabase
+			.from('temps')
+			.select('*, temps_etiquettes(etiquette_id)')
+			.eq('chose_id', id)
+			.is('deleted_at', null)
+			.order('debut')
+			.then(({ data }) => (temps = data ?? []));
+	});
+	const totalTemps = $derived(temps.reduce((s, x) => s + (x.fin ? secondes(x.debut, x.fin) : 0), 0));
+	/** @param {any} x */
+	const quandTemps = (x) => {
+		const d = new Date(x.debut);
+		const h = (/** @type {Date} */ v) => v.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+		return `${d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' })} · ${h(d)}${x.fin ? `-${h(new Date(x.fin))}` : ''}`;
+	};
 
 	$effect(() => {
 		const id = c.id;
@@ -172,6 +203,31 @@
 	</div>
 
 	<div class="bloc">
+		<span class="titre">Temps</span>
+		{#if temps.length}<p class="valeur">{hms(Math.round(totalTemps))}</p>{/if}
+		<div class="boutons-temps">
+			{#if !c.fait_le}
+				<button type="button" class="bouton secondaire petit" onclick={() => agir(() => chronoSurChose(c))}>▶ Lancer le chrono</button>
+			{/if}
+			<SaisieTemps
+				espaceId={c.espace_id}
+				lien={{ client_id: c.client_id ?? ref.entreprises.find((e) => e.id === c.entreprise_id)?.client_id ?? null, entreprise_id: c.entreprise_id ?? null, chose_id: c.id, note: c.titre }}
+			/>
+		</div>
+		{#if temps.length}
+			<ul class="temps-liste">
+				{#each temps as x (x.id)}
+					<li class="temps-ligne">
+						<span class="quand">{quandTemps(x)}</span>
+						<strong>{x.fin ? hms(secondes(x.debut, x.fin)) : 'en cours'}</strong>
+						{#if x.fin}<button type="button" class="icone" aria-label="Modifier ce temps" title="Modifier" onclick={() => (tempsEdite = x)}>{@render crayon()}</button>{/if}
+					</li>
+				{/each}
+			</ul>
+		{/if}
+	</div>
+
+	<div class="bloc">
 		<label for="note-chose" class="titre">Note</label>
 		<BlocNotes
 			bind:this={blocNotes}
@@ -216,7 +272,59 @@
 	<button class="bouton" onclick={enregistrer}>Enregistrer</button>
 </section>
 
+{#if tempsEdite}
+	<TempsFormulaire
+		espaceId={tempsEdite.espace_id}
+		temps={tempsEdite}
+		etiquettesDuTemps={(tempsEdite.temps_etiquettes ?? []).map((/** @type {any} */ e) => e.etiquette_id)}
+		fermer={(change) => {
+			tempsEdite = null;
+			if (change) rechargement++;
+		}}
+	/>
+{/if}
+
 <style>
+	.boutons-temps {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-start;
+		gap: 0.5rem;
+		width: 100%;
+	}
+	.boutons-temps :global(form) {
+		flex: 1 1 100%;
+	}
+	.valeur {
+		margin: 0;
+		font-family: var(--police-titre);
+		font-size: 1.3rem;
+	}
+	.petit {
+		padding: 0.4rem 0.8rem;
+		font-size: 0.9rem;
+	}
+	.temps-liste {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+		width: 100%;
+		display: flex;
+		flex-direction: column;
+		gap: 0.5rem;
+	}
+	.temps-ligne {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		padding-bottom: 0.5rem;
+		border-bottom: 1px solid var(--bord);
+	}
+	.temps-ligne .quand {
+		flex: 1;
+		color: var(--texte-doux);
+		font-size: 0.85rem;
+	}
 	.agenda {
 		display: flex;
 		align-items: center;

@@ -10,8 +10,8 @@
 	import { taches, libelleTache, statutAffiche, creerTache } from '#lib/taches.svelte.js';
 	import { suivi, chargerEntreprise, fichiersDuSuivi, auteur, modifierSuivi, cocher, ouvrirWhatsApp, ouvrirPieceJointe } from '#lib/suivi.svelte.js';
 
-	/** @type {{ entrepriseId: string }} */
-	let { entrepriseId } = $props();
+	/** @type {{ entrepriseId: string, onrelation?: (id: string) => void }} */
+	let { entrepriseId, onrelation } = $props();
 
 	const MOIS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
 	let erreur = $state('');
@@ -204,6 +204,11 @@
 						<span class="texte" class:barre={it.e.coche}>{it.e.texte}</span>
 						{@render poubelle(it.e)}
 					</li>
+				{:else if it.e.relation_id}
+					<li class="note">
+						<span class="date">{quand(it.e)}</span>
+						<button type="button" class="texte lien-relation" onclick={() => onrelation?.(it.e.relation_id)}>{it.e.texte}</button>
+					</li>
 				{:else}
 					<li class="note">
 						<span class="date">{quand(it.e)}</span>
@@ -226,6 +231,20 @@
 {/each}
 
 <style>
+	.lien-relation {
+		background: none;
+		border: 0;
+		padding: 0;
+		font: inherit;
+		color: inherit;
+		text-align: left;
+		text-decoration: underline;
+		text-underline-offset: 3px;
+		cursor: pointer;
+	}
+	.lien-relation:hover {
+		color: var(--corail);
+	}
 	.carte {
 		background: var(--carte);
 		border: 1px solid var(--bord);

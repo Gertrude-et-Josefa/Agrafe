@@ -7,6 +7,7 @@
 	import { hms, secondes } from '#lib/duree.js';
 	import StatutTemps from '#lib/StatutTemps.svelte';
 	import TempsFormulaire from '#lib/TempsFormulaire.svelte';
+	import SaisieTemps from '#lib/SaisieTemps.svelte';
 	import { chrono } from '#lib/chrono.svelte.js';
 	import { acces, chargerAcces, accesDeTache, ouvrirAcces, typeDe } from '#lib/acces.svelte.js';
 	import { suivi, chargerParTache, cocher, modifierSuivi, deposer as deposerSuivi } from '#lib/suivi.svelte.js';
@@ -278,9 +279,15 @@
 			<p class="valeur">{hms(duree * 60)} <span class="sous">forfait</span></p>
 		{:else}
 			<p class="valeur">{hms(Math.round(total * 60))}</p>
-			{#if !estFaite(t)}
-				<button type="button" class="bouton secondaire petit" onclick={() => agir(() => chronoSurTache(t))}>▶ Lancer le chrono</button>
-			{/if}
+			<div class="boutons-temps">
+				{#if !estFaite(t)}
+					<button type="button" class="bouton secondaire petit" onclick={() => agir(() => chronoSurTache(t))}>▶ Lancer le chrono</button>
+				{/if}
+				<SaisieTemps
+					espaceId={t.espace_id}
+					lien={{ client_id: t.client_id ?? ref.entreprises.find((e) => e.id === t.entreprise_id)?.client_id ?? null, entreprise_id: t.entreprise_id ?? null, tache_id: t.id, note: libelleTache(t) }}
+				/>
+			</div>
 		{/if}
 		{#if temps.length}
 			<ul class="temps-liste">
@@ -488,6 +495,15 @@
 		background: none;
 		color: var(--petrole);
 		cursor: pointer;
+	}
+	.boutons-temps {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-start;
+		gap: 0.5rem;
+	}
+	.boutons-temps :global(form) {
+		flex: 1 1 100%;
 	}
 	.bloc {
 		display: flex;

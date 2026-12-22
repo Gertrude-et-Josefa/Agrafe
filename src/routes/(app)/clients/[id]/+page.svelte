@@ -14,6 +14,7 @@
 	import TachesEntreprise from './TachesEntreprise.svelte';
 	import ArretPrestation from './ArretPrestation.svelte';
 	import SuiviEntreprise from './SuiviEntreprise.svelte';
+	import RelationsClient from './RelationsClient.svelte';
 	import ProduitsEntreprise from './ProduitsEntreprise.svelte';
 	import DestinatairesEntreprise from './DestinatairesEntreprise.svelte';
 	import { espaceActif } from '#lib/espace.svelte.js';
@@ -47,6 +48,13 @@
 
 	/** onglet : 'coordonnees', 'contacts', 'temps', 'nouvelle' ou l'id d'une entreprise */
 	let onglet = $state('coordonnees');
+	/** note de relation mise en avant (arrivée depuis le Suivi) @type {string | null} */
+	let noteRelation = $state(null);
+	/** @param {string} n */
+	function ouvrirRelation(n) {
+		noteRelation = n;
+		onglet = 'relations';
+	}
 	let erreur = $state('');
 	/** @type {Record<string, Record<string, any>>} */
 	let valeurs = $state({});
@@ -70,6 +78,8 @@
 	$effect(() => {
 		const o = page.url.searchParams.get('onglet');
 		if (o) onglet = o;
+		const n = page.url.searchParams.get('note');
+		if (n) noteRelation = n;
 		const sous = page.url.searchParams.get('sous');
 		if (sous) sousOnglet = sous;
 	});
@@ -332,6 +342,7 @@
 
 	<div class="onglets" role="tablist" aria-label="Fiche client">
 		<button role="tab" aria-selected={onglet === 'coordonnees'} onclick={() => (onglet = 'coordonnees')}>Coordonnées</button>
+		<button role="tab" aria-selected={onglet === 'relations'} onclick={() => ((noteRelation = null), (onglet = 'relations'))}>Relations</button>
 		{#each entreprises as e (e.id)}
 			<button role="tab" aria-selected={onglet === e.id} onclick={() => (onglet = e.id)}>{e.nom}</button>
 		{/each}
@@ -387,15 +398,6 @@
 				<button type="button" class="bouton secondaire" onclick={() => ((onglet = 'nouvelle'), (saisieManuelle = false), (nouvelle = { nom: '', fiche: '', infos: null }))}>+ Nouvelle entreprise</button>
 			</section>
 
-			<section class="carte">
-				<h2>Relation</h2>
-				<div class="deux">
-					{#each CHAMPS_RELATION as c (c.id)}
-						<ChampFiche champ={c} valeur={client[c.id]} onsave={(v) => majClient(c.id, v)} />
-					{/each}
-				</div>
-				<ChampFiche champ={{ id: 'note', nom: 'Note', type: 'texte_long' }} valeur={client.note} onsave={(v) => majClient('note', v)} />
-			</section>
 			</div>
 		</div>
 
@@ -410,6 +412,8 @@
 			{/if}
 			<button class="lien danger" onclick={supprimerClient}>Supprimer</button>
 		</div>
+	{:else if onglet === 'relations'}
+		<RelationsClient {client} champs={CHAMPS_RELATION} onmaj={majClient} noteOuverte={noteRelation} />
 	{:else if onglet === 'nouvelle'}
 		<section class="carte etroite">
 			<h2>Nouvelle entreprise</h2>
@@ -460,7 +464,7 @@
 		{:else if sousOnglet === 'destinataires' && espaceActif()?.pack === 'viticole'}
 			{#key e.id}<DestinatairesEntreprise entreprise={e} />{/key}
 		{:else if sousOnglet === 'suivi'}
-			{#key e.id}<SuiviEntreprise entrepriseId={e.id} />{/key}
+			{#key e.id}<SuiviEntreprise entrepriseId={e.id} onrelation={ouvrirRelation} />{/key}
 		{:else}
 		<div class="barre">
 			<span class="espace"></span>
