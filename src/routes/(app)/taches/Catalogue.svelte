@@ -51,10 +51,10 @@
 			.sort((a, b) => a.libelle.localeCompare(b.libelle, 'fr'));
 	});
 	async function assignerIci() {
-		if (!assignation?.choisies.length || (!assignation.premiere && !edition?.special) || !edition?.id) return;
+		if (!assignation?.choisies.length || (!assignation.premiere && edition?.recurrente && !edition?.special) || !edition?.id) return;
 		try {
 			// Revendication : les échéances viennent des règles des appellations, pas d'une date choisie
-			for (const ent of assignation.choisies) await assigner(edition.id, ent, assignation.premiere || versChampJour(new Date()));
+			for (const ent of assignation.choisies) await assigner(edition.id, ent, edition.recurrente || edition.special ? assignation.premiere || versChampJour(new Date()) : null);
 			assignation = null;
 		} catch (err) {
 			erreur = messageErreur(err);
@@ -455,11 +455,11 @@
 								{/each}
 							</div>
 							<div class="ligne">
-								{#if !edition.special}
-									<label for="ca-prem" class="lib-prem">{edition.recurrente ? 'Première échéance' : 'Échéance'}</label>
+								{#if edition.recurrente && !edition.special}
+									<label for="ca-prem" class="lib-prem">Première échéance</label>
 									<input id="ca-prem" class="auto" type="date" bind:value={assignation.premiere} />
 								{/if}
-								<button type="button" class="bouton secondaire" disabled={!assignation.choisies.length || (!assignation.premiere && !edition.special)} onclick={assignerIci}>
+								<button type="button" class="bouton secondaire" disabled={!assignation.choisies.length || (!assignation.premiere && edition.recurrente && !edition.special)} onclick={assignerIci}>
 									Assigner{assignation.choisies.length > 1 ? ` (${assignation.choisies.length})` : ''}
 								</button>
 								<button type="button" class="lien" onclick={() => (assignation = null)}>Annuler</button>

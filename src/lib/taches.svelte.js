@@ -257,8 +257,7 @@ export async function creerStatut(nom) {
 	return data;
 }
 
-/** @param {string} catalogueId @param {string} entrepriseId @param {string} premiere */
-/** @param {string} catalogueId @param {string} entrepriseId @param {string} premiere @param {string | null} [fin] */
+/** Ponctuelle : premiere à null = sans échéance (migration 55) @param {string} catalogueId @param {string} entrepriseId @param {string | null} premiere @param {string | null} [fin] */
 export async function assigner(catalogueId, entrepriseId, premiere, fin = null) {
 	/** @type {Record<string, any>} */
 	const args = { p_catalogue: catalogueId, p_entreprise: entrepriseId, p_premiere: premiere || null };
