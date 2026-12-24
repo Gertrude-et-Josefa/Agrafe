@@ -366,3 +366,35 @@ export async function activerPackViticole(actif) {
 	if (error) throw error;
 	await chargerFiches(fiches.espaceId);
 }
+
+// --- Partenaires proposés pour une chose à faire (migration 57) ---
+// Valeur du choix : « pc:<id> » pour une personne du réseau, « po:<id> » pour un organisme.
+
+/** Personnes du réseau et organismes, pour une liste déroulante */
+export function optionsPartenaires() {
+	const personnes = fiches.contacts
+		.filter((c) => c.reseau && !c.archived_at && !c.deleted_at)
+		.map((c) => ({ id: `pc:${c.id}`, libelle: [nomContact(c), nomOrganisme(c.organisme_id)].filter(Boolean).join(' · '), detail: 'Partenaire' }));
+	const organismes = fiches.organismes.filter((o) => !o.archived_at && !o.deleted_at).map((o) => ({ id: `po:${o.id}`, libelle: o.nom, detail: 'Partenaire' }));
+	return [...personnes, ...organismes].sort((a, b) => a.libelle.localeCompare(b.libelle, 'fr'));
+}
+
+/** « pc:… » / « po:… » → colonnes de la chose à faire @param {string} valeur */
+export function colonnesPartenaire(valeur) {
+	if (valeur.startsWith('pc:')) return { contact_id: valeur.slice(3), organisme_id: null };
+	if (valeur.startsWith('po:')) return { contact_id: null, organisme_id: valeur.slice(3) };
+	return null;
+}
+
+/** Nom du partenaire d'une chose à faire, ou '' @param {any} c */
+export function partenaireDeChose(c) {
+	if (c?.contact_id) {
+		const ct = fiches.contacts.find((x) => x.id === c.contact_id);
+		return ct ? nomContact(ct) : '';
+	}
+	if (c?.organisme_id) return nomOrganisme(c.organisme_id);
+	return '';
+}
+
+/** Lien vers la fiche partenaire d'une chose à faire @param {any} c */
+export const lienPartenaire = (c) => (c?.contact_id ? `/partenaires?contact=${c.contact_id}` : '/partenaires?onglet=organismes');

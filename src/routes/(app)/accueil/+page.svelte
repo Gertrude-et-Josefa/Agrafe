@@ -18,6 +18,7 @@
 	import RechercheGlobale from './RechercheGlobale.svelte';
 	import AgendaSemaine from '../taches/AgendaSemaine.svelte';
 	import { suivi, auteur, modifierSuivi } from '#lib/suivi.svelte.js';
+	import { optionsPartenaires, colonnesPartenaire } from '#lib/fiches.svelte.js';
 
 	const MOIS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
 
@@ -62,6 +63,8 @@
 			.sort((a, b) => a.libelle.localeCompare(b.libelle, 'fr'));
 	});
 	const clientDe = (/** @type {string} */ id) => ref.entreprises.find((e) => e.id === id)?.client_id ?? null;
+	// Chose à faire : un client ou un partenaire
+	const entreprisesEtPartenaires = $derived([...entreprises.map((e) => ({ id: e.id, libelle: e.libelle })), ...optionsPartenaires()]);
 
 	// ------------------------------------------------------------ tâches
 	let formTache = $state(false);
@@ -87,7 +90,15 @@
 	async function ajouterChose() {
 		if (!nc.titre.trim()) return;
 		await agir(async () => {
-			const c = await creerChose({ espace_id: taches.espaceId, titre: nc.titre.trim(), entreprise_id: nc.entreprise || null, client_id: nc.entreprise ? clientDe(nc.entreprise) : null, echeance: nc.echeance || null });
+			const partenaire = colonnesPartenaire(nc.entreprise);
+			const c = await creerChose({
+				espace_id: taches.espaceId,
+				titre: nc.titre.trim(),
+				entreprise_id: partenaire ? null : nc.entreprise || null,
+				client_id: partenaire || !nc.entreprise ? null : clientDe(nc.entreprise),
+				...(partenaire ?? {}),
+				echeance: nc.echeance || null
+			});
 			const agendaDemande = nc.agenda;
 			nc = { titre: '', entreprise: '', echeance: '', agenda: false };
 			if (agendaDemande) await modifierTache('choses_a_faire', c.id, await mettreAlAgenda(c, true));
@@ -342,7 +353,7 @@
 						<label for="nc-titre" class="visuellement-cache">Chose à faire</label>
 						<input id="nc-titre" class="large" bind:value={nc.titre} placeholder="Chose à faire" />
 						<label for="nc-ent" class="visuellement-cache">Entreprise</label>
-						<div class="champ"><ChoixCreation id="nc-ent" bind:value={nc.entreprise} vide="Sans client" options={entreprises} /></div>
+						<div class="champ"><ChoixCreation id="nc-ent" bind:value={nc.entreprise} vide="Sans client" options={entreprisesEtPartenaires} /></div>
 						<label for="nc-ech" class="visuellement-cache">Échéance</label>
 						<input id="nc-ech" type="date" class="date-vide-ios" class:vide={!nc.echeance} data-indication="Échéance" bind:value={nc.echeance} />
 						{#if agendaDisponible() && calendrierChoisi()}

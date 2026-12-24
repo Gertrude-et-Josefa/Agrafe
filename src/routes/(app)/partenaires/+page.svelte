@@ -1,6 +1,8 @@
 <script>
 	import { untrack } from 'svelte';
 	import ChoixOrganisme from '#lib/ChoixOrganisme.svelte';
+	import SuiviCabinet from '../prestataire/SuiviCabinet.svelte';
+	import { espaces } from '#lib/espace.svelte.js';
 	import { confirmer } from '#lib/confirmation.svelte.js';
 	import { page } from '$app/state';
 	import { supabase } from '#lib/supabase.js';
@@ -171,6 +173,46 @@
 			nouvelOrganisme = '';
 			organismeChoisi = o.id;
 		});
+	}
+
+	// --- Fiche organisme : onglets, logo ---
+	let ongletOrg = $state('contacts');
+	$effect(() => {
+		void organismeChoisi;
+		ongletOrg = 'contacts';
+	});
+	/** @type {HTMLInputElement | undefined} */
+	let champLogo = $state();
+	let logoUrl = $state('');
+	$effect(() => {
+		const chemin = organisme?.logo_chemin;
+		logoUrl = '';
+		if (!chemin) return;
+		supabase.storage
+			.from('fichiers')
+			.createSignedUrl(chemin, 3600)
+			.then(({ data }) => {
+				if (organisme?.logo_chemin === chemin) logoUrl = data?.signedUrl ?? '';
+			});
+	});
+	/** @param {Event} e */
+	function deposerLogo(e) {
+		const input = /** @type {HTMLInputElement} */ (e.currentTarget);
+		const f = input.files?.[0];
+		input.value = '';
+		const o = organisme;
+		if (!f || !o) return;
+		agir(async () => {
+			const chemin = `${o.espace_id}/${crypto.randomUUID()}/${f.name.replace(/[^\w.\-]+/g, '_')}`;
+			const envoi = await supabase.storage.from('fichiers').upload(chemin, f, { contentType: f.type || undefined });
+			if (envoi.error) throw envoi.error;
+			await modifier('organismes', o.id, { logo_chemin: chemin });
+		});
+	}
+	function contactDansOrganisme() {
+		const nom = organisme?.nom ?? '';
+		nouveauContact();
+		saisie.organisme = nom;
 	}
 
 	function nouveauContact() {
@@ -366,24 +408,48 @@
 			{#if organisme}
 				<section class="carte">
 					<button class="lien retour" onclick={() => (organismeChoisi = null)}>← Liste</button>
-					<h2>{organisme.nom}</h2>
-					<div class="trois">
-						<ChampFiche champ={{ id: 'o-nom', nom: 'Nom', type: 'texte' }} valeur={organisme.nom} onsave={(v) => majOrganisme('nom', v)} />
-						<ChampFiche champ={{ id: 'o-type', nom: 'Type', type: 'texte' }} valeur={organisme.type} onsave={(v) => majOrganisme('type', v)} />
-						<ChampFiche champ={{ id: 'o-tva', nom: 'N° TVA', type: 'texte' }} valeur={organisme.tva} onsave={(v) => majOrganisme('tva', v)} />
-						<ChampFiche champ={{ id: 'o-tel', nom: 'Téléphone', type: 'telephone' }} valeur={organisme.telephone} onsave={(v) => majOrganisme('telephone', v)} />
-						<ChampFiche champ={{ id: 'o-mail', nom: 'E-mail', type: 'email' }} valeur={organisme.email} onsave={(v) => majOrganisme('email', v)} />
-						<div class="large"><ChampFiche champ={{ id: 'o-adr', nom: 'Adresse', type: 'adresse' }} valeur={organisme.adresse} onsave={(v) => majOrganisme('adresse', v)} /></div>
+					<div class="entete-org">
+						<button type="button" class="logo" title={logoUrl ? 'Changer le logo' : 'Ajouter un logo'} aria-label={logoUrl ? 'Changer le logo' : 'Ajouter un logo'} onclick={() => champLogo?.click()}>
+							{#if logoUrl}<img src={logoUrl} alt="" />{:else}<span>{organisme.nom.slice(0, 2).toUpperCase()}</span><small>+ Logo</small>{/if}
+						</button>
+						<input bind:this={champLogo} class="cache" type="file" accept="image/*" onchange={deposerLogo} />
+						<div>
+							<h2>{organisme.nom}</h2>
+							{#if organisme.type}<p class="doux">{organisme.type}</p>{/if}
+						</div>
 					</div>
-					<ChampFiche champ={{ id: 'o-note', nom: 'Note', type: 'texte_long' }} valeur={organisme.note} onsave={(v) => majOrganisme('note', v)} />
-					<h3>Contacts</h3>
-					<div class="pastilles">
-						{#each fiches.contacts.filter((c) => c.organisme_id === organisme.id && !c.archived_at) as c (c.id)}
-							<button type="button" class="pastille" onclick={() => ((onglet = 'contacts'), (choisi = c.id))}>{nomContact(c)}</button>
-						{:else}
-							<span class="vide">Aucun contact.</span>
-						{/each}
+					<div class="onglets-org" role="tablist" aria-label="Organisme">
+						<button role="tab" aria-selected={ongletOrg === 'contacts'} onclick={() => (ongletOrg = 'contacts')}>Contacts</button>
+						<button role="tab" aria-selected={ongletOrg === 'coordonnees'} onclick={() => (ongletOrg = 'coordonnees')}>Coordonnées</button>
+						<button role="tab" aria-selected={ongletOrg === 'suivi'} onclick={() => (ongletOrg = 'suivi')}>Suivi</button>
 					</div>
+					{#if ongletOrg === 'contacts'}
+						<ul class="personnes">
+							{#each fiches.contacts.filter((c) => c.organisme_id === organisme.id && !c.archived_at) as c (c.id)}
+								<li>
+									<button type="button" onclick={() => ((onglet = 'contacts'), (choisi = c.id))}>
+										<strong>{nomContact(c)}</strong>
+										{#if c.fonction}<span class="doux">{c.fonction}</span>{/if}
+									</button>
+								</li>
+							{:else}
+								<li class="vide">Aucun contact.</li>
+							{/each}
+						</ul>
+						<button type="button" class="lien" onclick={contactDansOrganisme}>+ Contact</button>
+					{:else if ongletOrg === 'coordonnees'}
+						<div class="trois compact">
+							<ChampFiche champ={{ id: 'o-nom', nom: 'Nom', type: 'texte' }} valeur={organisme.nom} onsave={(v) => majOrganisme('nom', v)} />
+							<ChampFiche champ={{ id: 'o-type', nom: 'Type', type: 'texte' }} valeur={organisme.type} onsave={(v) => majOrganisme('type', v)} />
+							<ChampFiche champ={{ id: 'o-tva', nom: 'N° TVA', type: 'texte' }} valeur={organisme.tva} onsave={(v) => majOrganisme('tva', v)} />
+							<ChampFiche champ={{ id: 'o-tel', nom: 'Téléphone', type: 'telephone' }} valeur={organisme.telephone} onsave={(v) => majOrganisme('telephone', v)} />
+							<ChampFiche champ={{ id: 'o-mail', nom: 'E-mail', type: 'email' }} valeur={organisme.email} onsave={(v) => majOrganisme('email', v)} />
+							<div class="large"><ChampFiche champ={{ id: 'o-adr', nom: 'Adresse', type: 'adresse' }} valeur={organisme.adresse} onsave={(v) => majOrganisme('adresse', v)} /></div>
+							<div class="large"><ChampFiche champ={{ id: 'o-note', nom: 'Note', type: 'texte_long' }} valeur={organisme.note} onsave={(v) => majOrganisme('note', v)} /></div>
+						</div>
+					{:else}
+						<SuiviCabinet espaceId={espaces.actifId} organismeId={organisme.id} titre={false} />
+					{/if}
 				</section>
 			{/if}
 		</div>
@@ -518,6 +584,109 @@
 		display: grid;
 		grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
 		gap: 0 1rem;
+	}
+	.entete-org {
+		display: flex;
+		align-items: center;
+		gap: 1rem;
+		margin: 0.5rem 0 1rem;
+	}
+	.entete-org h2 {
+		margin: 0;
+	}
+	.doux {
+		color: var(--texte-doux);
+		font-size: 0.85rem;
+	}
+	.entete-org .doux {
+		margin: 0.15rem 0 0;
+	}
+	.logo {
+		flex: none;
+		width: 4.2rem;
+		height: 4.2rem;
+		border-radius: var(--rayon);
+		border: 1px dashed var(--bord);
+		background: var(--accent-clair);
+		color: var(--petrole);
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		overflow: hidden;
+		padding: 0;
+		cursor: pointer;
+		font: inherit;
+		font-weight: 600;
+	}
+	.logo img {
+		width: 100%;
+		height: 100%;
+		object-fit: contain;
+		background: var(--carte);
+	}
+	.logo small {
+		font-size: 0.65rem;
+		font-weight: 500;
+		color: var(--texte-doux);
+	}
+	.cache {
+		display: none;
+	}
+	.onglets-org {
+		display: inline-flex;
+		align-self: flex-start;
+		width: fit-content;
+		flex-wrap: wrap;
+		gap: 0.15rem;
+		padding: 0.2rem;
+		margin-bottom: 1rem;
+		border: 1px solid var(--bord);
+		border-radius: 999px;
+	}
+	.onglets-org button {
+		font: inherit;
+		font-size: 0.9rem;
+		padding: 0.35rem 0.9rem;
+		border: 0;
+		border-radius: 999px;
+		background: transparent;
+		color: var(--texte-doux);
+		cursor: pointer;
+	}
+	.onglets-org button[aria-selected='true'] {
+		background: var(--petrole);
+		color: var(--carte);
+		font-weight: 600;
+	}
+	.personnes {
+		list-style: none;
+		margin: 0 0 0.6rem;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 0.35rem;
+	}
+	.personnes button {
+		width: 100%;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 0.25rem 0.6rem;
+		text-align: left;
+		font: inherit;
+		padding: 0.5rem 0.75rem;
+		border: 1px solid var(--bord);
+		border-radius: var(--rayon);
+		background: var(--carte);
+		color: var(--petrole);
+		cursor: pointer;
+	}
+	.personnes button:hover {
+		border-color: var(--citron);
+	}
+	.trois.compact {
+		gap: 0.5rem 1rem;
 	}
 	.trois {
 		display: grid;

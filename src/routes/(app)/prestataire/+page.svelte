@@ -1,15 +1,17 @@
 <script>
+	import { page } from '$app/state';
 	import { VERSION } from '#lib/version.js';
 	import { chargerBase } from '#lib/base.svelte.js';
 	import { supabase } from '#lib/supabase.js';
 	import { messageErreur } from '#lib/erreurs.js';
 	import ChampFiche from '#lib/ChampFiche.svelte';
+	import SuiviCabinet from './SuiviCabinet.svelte';
 	import RechercheEntreprise from '#lib/RechercheEntreprise.svelte';
 	import { espaces, chargerEspaces } from '#lib/espace.svelte.js';
 	import { activerPackViticole } from '#lib/fiches.svelte.js';
 
-	/** @type {'cabinet' | 'packs' | 'modules' | 'contact'} */
-	let section = $state('cabinet');
+	/** @type {'cabinet' | 'packs' | 'modules' | 'contact' | 'suivi'} */
+	let section = $state(page.url.searchParams.get('onglet') === 'suivi' ? 'suivi' : 'cabinet');
 
 	// Demande à Gertrude & Josefa : mise à jour du référentiel, problème, autre
 	const OBJETS = ['Mise à jour du référentiel', 'Signaler un problème', 'Autre demande'];
@@ -126,12 +128,15 @@
 		<button aria-current={section === 'cabinet' ? 'page' : undefined} onclick={() => (section = 'cabinet')}>Mon cabinet</button>
 		<button aria-current={section === 'packs' ? 'page' : undefined} onclick={() => (section = 'packs')}>Packs</button>
 		<button aria-current={section === 'modules' ? 'page' : undefined} onclick={() => (section = 'modules')}>Modules</button>
+		<button aria-current={section === 'suivi' ? 'page' : undefined} onclick={() => (section = 'suivi')}>Suivi</button>
 		<button aria-current={section === 'contact' ? 'page' : undefined} onclick={() => (section = 'contact')}>Nous contacter</button>
 	</nav>
 
 	<div class="contenu">
 		{#if erreur}<p class="message erreur" role="alert">{erreur}</p>{/if}
-		{#if section === 'contact'}
+		{#if section === 'suivi'}
+			<SuiviCabinet espaceId={espaces.actifId} />
+		{:else if section === 'contact'}
 			<section class="carte">
 				<h2>Nous contacter</h2>
 				<form onsubmit={(e) => (e.preventDefault(), envoyerDemande())}>

@@ -1,4 +1,5 @@
 <script>
+	import { partenaireDeChose, lienPartenaire } from '#lib/fiches.svelte.js';
 	import { imagesCollees } from '#lib/imagesCollees.js';
 	import { supabase } from '#lib/supabase.js';
 	import { messageErreur } from '#lib/erreurs.js';
@@ -167,7 +168,7 @@
 	}
 
 	const clientFiche = $derived(c.client_id ?? ref.entreprises.find((e) => e.id === c.entreprise_id)?.client_id ?? null);
-	const lieA = $derived(c.entreprise_id ? nomEntreprise(c.entreprise_id) : c.client_id ? nomClient(c.client_id) : '');
+	const lieA = $derived(c.entreprise_id ? nomEntreprise(c.entreprise_id) : c.client_id ? nomClient(c.client_id) : partenaireDeChose(c));
 </script>
 
 {#snippet crayon()}
@@ -182,7 +183,7 @@
 	</div>
 	{#if lieA}
 		<p class="sous">
-			{#if clientFiche}<a class="vers-fiche" href="/clients/{clientFiche}{c.entreprise_id ? `?onglet=${c.entreprise_id}` : ''}">{lieA}</a>{:else}{lieA}{/if}
+			{#if clientFiche}<a class="vers-fiche" href="/clients/{clientFiche}{c.entreprise_id ? `?onglet=${c.entreprise_id}` : ''}">{lieA}</a>{:else if lieA}<a class="vers-fiche" href={lienPartenaire(c)}>{lieA}</a>{/if}
 		</p>
 	{/if}
 

@@ -1,4 +1,5 @@
 <script>
+	import { partenaireDeChose, lienPartenaire } from '#lib/fiches.svelte.js';
 	import { messageErreur } from '#lib/erreurs.js';
 	import { confirmer } from '#lib/confirmation.svelte.js';
 	import { nomEntreprise, nomClient, ref } from '#lib/referentiel.svelte.js';
@@ -77,7 +78,7 @@
 			<strong class:barre={faite}>{c.titre}{#if c.note}<span class="indice" title="Note"> ✎</span>{/if}</strong>
 		</button>
 		<span class="sous">
-			{#if avecClient && ficheClient}<a href="/clients/{ficheClient}{c.entreprise_id ? `?onglet=${c.entreprise_id}` : ''}">{c.entreprise_id ? nomEntreprise(c.entreprise_id) : nomClient(c.client_id)}</a>{(faite ? c.fait_le : c.echeance) ? ' · ' : ''}{/if}{faite ? (c.fait_le ? `fait le ${date(c.fait_le)}` : '') : date(c.echeance)}
+			{#if avecClient && ficheClient}<a href="/clients/{ficheClient}{c.entreprise_id ? `?onglet=${c.entreprise_id}` : ''}">{c.entreprise_id ? nomEntreprise(c.entreprise_id) : nomClient(c.client_id)}</a>{(faite ? c.fait_le : c.echeance) ? ' · ' : ''}{/if}{#if avecClient && !ficheClient && partenaireDeChose(c)}<a href={lienPartenaire(c)}>{partenaireDeChose(c)}</a>{(faite ? c.fait_le : c.echeance) ? ' · ' : ''}{/if}{faite ? (c.fait_le ? `fait le ${date(c.fait_le)}` : '') : date(c.echeance)}
 		</span>
 	</span>
 	<span class="statut">
